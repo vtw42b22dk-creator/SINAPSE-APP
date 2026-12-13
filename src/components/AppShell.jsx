@@ -467,7 +467,7 @@ export default function AppShell(props) {
 }
 
 var SHELL_CSS = [
-  ".shell{display:flex;flex-direction:row;gap:0;isolation:isolate;height:100vh;height:100dvh;max-height:100dvh;width:100%;max-width:100%;background:transparent;color:var(--page-text,#F4F2EF);overflow:hidden;position:relative;overscroll-behavior:none;touch-action:manipulation;padding:12px 12px 12px 0;box-sizing:border-box}",
+  ".shell{display:flex;flex-direction:row;gap:0;isolation:isolate;height:100vh;height:100dvh;max-height:100dvh;width:100%;max-width:100%;background:transparent;color:var(--page-text,#F4F2EF);overflow:clip;position:relative;overscroll-behavior:none;touch-action:manipulation;padding:12px 12px 12px 0;box-sizing:border-box}",
   ".sh-aurora{position:absolute;inset:-22%;pointer-events:none;z-index:0;background-repeat:no-repeat;background-size:150% 150%,140% 140%,160% 160%,120% 120%;background-image:radial-gradient(ellipse 55% 45% at 6% 10%,rgba(79,109,255,.5),transparent 60%),radial-gradient(ellipse 48% 40% at 96% 20%,rgba(180,76,255,.38),transparent 58%),radial-gradient(ellipse 50% 42% at 80% 92%,rgba(255,90,122,.34),transparent 56%),radial-gradient(ellipse 40% 34% at 20% 88%,rgba(196,165,124,.28),transparent 60%)}",
   ".shell-stage{position:relative;flex:1;min-width:0;min-height:0;height:100%;max-width:100%;overflow-x:hidden;overflow-y:auto;overscroll-behavior:none;-webkit-overflow-scrolling:touch;touch-action:pan-y;border-radius:28px;isolation:isolate}",
   ".shell-stage>.ch-root,.shell-stage>.pj-page,.shell-stage>.pw,.shell-stage>.fs-root,.shell-stage>.hub-scroll,.shell-stage>.tk-page,.shell-stage>.nt-root,.shell-stage>.vin-root{height:100%!important;max-height:100%!important;min-height:0!important}",
@@ -528,7 +528,7 @@ var SHELL_CSS = [
   "#root .sh-side .sh-sub-rm,#root .sh-side .sh-collapse{border-radius:999px!important}",
 
   "@media(max-width:719px){",
-  ".shell{--sh-dock:96px;position:relative;inset:auto;flex-direction:column;padding:0;overflow:hidden}",
+  ".shell{--sh-dock:96px;position:relative;inset:auto;flex-direction:column;padding:0;overflow:clip}",
   ".shell-stage{z-index:1;flex:1 1 auto;min-height:0;height:auto;border-radius:0;overflow-x:hidden;overflow-y:auto}",
   ".sh-dock{position:relative;z-index:30;pointer-events:auto;isolation:isolate;flex:0 0 auto;align-self:stretch;width:auto;min-width:0;display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;margin:8px 12px max(12px,env(safe-area-inset-bottom));min-height:56px;border-radius:999px;padding:6px 10px;background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05) 42%,rgba(8,8,14,.55));border:1px solid transparent;backdrop-filter:blur(48px) saturate(1.9);-webkit-backdrop-filter:blur(48px) saturate(1.9);overflow:hidden}",
   ".sh-dock::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:3;background:linear-gradient(155deg,rgba(255,255,255,.7),rgba(255,255,255,.18) 28%,rgba(255,255,255,.04) 52%,rgba(255,255,255,.26));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}",

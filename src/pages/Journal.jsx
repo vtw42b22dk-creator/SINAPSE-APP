@@ -93,15 +93,15 @@ var JR_CSS = [
   ".nt-row{display:flex;align-items:flex-start;gap:6px;padding:10px 8px;border-bottom:1px solid rgba(255,255,255,.05)}",
   ".nt-row.is-on{background:color-mix(in srgb,var(--nc,#EDE8DF) 12%,rgba(255,255,255,.04))}",
   ".nt-row:hover{background:rgba(255,255,255,.04)}",
-  ".nt-note{flex:1;min-width:0;display:flex;align-items:flex-start;gap:10px;padding:2px 0;border:none;background:transparent;color:inherit;text-align:left;cursor:pointer;font-family:inherit;-webkit-touch-callout:none}",
+  ".nt-note{flex:1;min-width:0;display:flex;align-items:flex-start;gap:10px;padding:2px 0;border:none;background:transparent;color:inherit;text-align:left;cursor:pointer;font-family:inherit;-webkit-touch-callout:none;touch-action:manipulation}",
   ".nt-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:6px}",
   ".nt-note-body{min-width:0;flex:1}",
   ".nt-note-t{display:block;font-size:14px;font-weight:600;letter-spacing:-.02em;color:#EDE8DF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
   ".nt-note-s{margin-top:3px;font-size:12px;line-height:1.4;color:#7A756C;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}",
   ".nt-drag{cursor:grab;color:#5A5A62;font-size:12px;line-height:1;user-select:none;flex-shrink:0;margin-top:5px}",
   ".nt-note-x{display:none}",
-  ".nt-menu-bg{position:fixed;inset:0;z-index:90}",
-  ".nt-menu{position:fixed;isolation:isolate;z-index:91;min-width:214px;max-width:min(280px,calc(100vw - 16px));padding:8px;background:rgba(255,255,255,.06);border:1px solid transparent;border-radius:16px;backdrop-filter:blur(40px) saturate(1.85);-webkit-backdrop-filter:blur(40px) saturate(1.85);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -1px 1px rgba(0,0,0,.3),inset 0 0 24px rgba(255,255,255,.04);overflow:hidden}",
+  ".nt-menu-bg{position:fixed;inset:0;z-index:240}",
+  ".nt-menu{position:fixed;isolation:isolate;z-index:241;min-width:214px;max-width:min(280px,calc(100vw - 16px));max-height:min(420px,calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px));padding:8px;background:rgba(255,255,255,.06);border:1px solid transparent;border-radius:16px;backdrop-filter:blur(40px) saturate(1.85);-webkit-backdrop-filter:blur(40px) saturate(1.85);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -1px 1px rgba(0,0,0,.3),inset 0 0 24px rgba(255,255,255,.04);overflow-x:hidden;overflow-y:auto}",
   ".nt-menu::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:3;background:linear-gradient(145deg,rgba(255,255,255,.55),rgba(255,255,255,.1) 40%,rgba(255,255,255,.2));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}",
   ".nt-menu > *{position:relative;z-index:4}",
   ".nt-menu p{margin:0 0 4px;padding:6px 10px 4px;font-family:'Manrope',sans-serif;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:#7A756C}",
@@ -260,7 +260,7 @@ var JR_CSS = [
   ".gn-sheet li{margin:0 0 .2em}",
   ".gn-sheet blockquote{margin:.8em 0;padding:0 0 0 14px;border-left:3px solid #C4B48A;color:#3F3A34}",
   ".gn-sheet a{color:#2A3D66}",
-  ".gn-summary.is-full{position:fixed;inset:0;z-index:240;margin:0;width:100%;height:100%;max-height:100%;border-radius:0;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom));background:#0E0E12;overflow:hidden;box-shadow:none}",
+  ".gn-summary.is-full{position:fixed;inset:0;z-index:280;margin:0;width:100%;height:100%;max-height:100%;border-radius:0;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom));background:#0E0E12;overflow:hidden;box-shadow:none}",
   ".gn-summary.is-full::before,.gn-summary.is-full::after{display:none}",
   ".gn-summary.is-full .gn-block-fold{display:none}",
   ".gn-summary.is-full .gn-x{opacity:1}",
@@ -342,7 +342,48 @@ var JR_CSS = [
   "}",
 ].join("");
 
-var SAVE_DEBOUNCE_MS = 1800;
+var SAVE_DEBOUNCE_MS = 400;
+
+function rectOf(el) {
+  if (!el || !el.getBoundingClientRect) return null;
+  var r = el.getBoundingClientRect();
+  return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+}
+
+function placeFloatingMenu(x, y, width, height, anchor) {
+  var vv = window.visualViewport;
+  var ox = vv ? vv.offsetLeft : 0;
+  var oy = vv ? vv.offsetTop : 0;
+  var vw = vv ? vv.width : window.innerWidth;
+  var vh = vv ? vv.height : window.innerHeight;
+  var pad = 8;
+  var floor = vh - pad;
+  try {
+    var dock = document.querySelector(".sh-dock");
+    if (dock) {
+      var dr = dock.getBoundingClientRect();
+      var wide = dr.width >= Math.min(vw, 320) * 0.7;
+      if (dr.height > 24 && wide && dr.top > vh * 0.4 && dr.top < vh) {
+        floor = Math.min(floor, dr.top - pad);
+      }
+    }
+  } catch (e) {}
+  var left = Number(x) || 0;
+  var top = Number(y) || 0;
+  var coarse = false;
+  try { coarse = window.matchMedia("(pointer: coarse)").matches; } catch (e) {}
+  var useAnchor = !!(anchor && (coarse || vw < 900 || top < 8 || left < 2));
+  if (useAnchor) {
+    left = anchor.left;
+    top = anchor.bottom + 6;
+    if (top + height > floor) top = anchor.top - height - 6;
+  }
+  if (left + width > vw - pad) left = vw - width - pad;
+  if (left < pad) left = pad;
+  if (top + height > floor) top = Math.max(pad, floor - height);
+  if (top < pad) top = pad;
+  return { x: Math.round(left + ox), y: Math.round(top + oy) };
+}
 
 function newNoteBlockId() {
   return "nb" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -606,7 +647,9 @@ export default function Journal() {
 
   function applyNoteLayout(layout) {
     if (!layout) return;
-    if (noteLayoutDirtyRef.current) return;
+    var cur = noteBlocksRef.current || {};
+    if ((cur.updated || 0) > (layout.updated || 0)) return;
+    if (noteLayoutDirtyRef.current && (cur.updated || 0) >= (layout.updated || 0)) return;
     var next = {
       blocks: layout.blocks || [],
       assign: layout.assign || {},
@@ -616,17 +659,67 @@ export default function Journal() {
       schema: layout.schema || 0,
     };
     noteBlocksRef.current = next;
+    journalStore.holdLayout(next);
     setNoteBlocks(next);
   }
 
   function applyJournalData(spacesList, blocksList) {
-    setSpaces((spacesList || []).filter(function(s) { return s && s.id !== "__journal_cats__"; }));
-    setBlocks(blocksList);
+    var spaceMap = {};
+    (spacesList || []).forEach(function(s) {
+      if (s && s.id && s.id !== "__journal_cats__") spaceMap[s.id] = s;
+    });
+    (spacesRef.current || []).forEach(function(s) {
+      if (!s || !s.id || s.id === "__journal_cats__") return;
+      var cur = spaceMap[s.id];
+      if (!cur) {
+        if (Date.now() - (s.updated || 0) < 90 * 1000) spaceMap[s.id] = s;
+        return;
+      }
+      if ((s.updated || 0) > (cur.updated || 0)) spaceMap[s.id] = s;
+    });
+    var seenSpaces = {};
+    var nextSpaces = [];
+    (spacesList || []).forEach(function(s) {
+      if (!s || !s.id || s.id === "__journal_cats__" || seenSpaces[s.id]) return;
+      seenSpaces[s.id] = true;
+      nextSpaces.push(spaceMap[s.id] || s);
+    });
+    Object.keys(spaceMap).forEach(function(id) {
+      if (!seenSpaces[id]) nextSpaces.push(spaceMap[id]);
+    });
+    spacesRef.current = nextSpaces;
+    setSpaces(nextSpaces);
+    var blockMap = {};
+    (blocksList || []).forEach(function(b) {
+      if (b && b.id) blockMap[b.id] = b;
+    });
+    (blocksRef.current || []).forEach(function(b) {
+      if (!b || !b.id) return;
+      var cur = blockMap[b.id];
+      if (!cur) {
+        if (Date.now() - (b.updated || 0) < 90 * 1000) blockMap[b.id] = b;
+        return;
+      }
+      if ((b.updated || 0) > (cur.updated || 0)) blockMap[b.id] = Object.assign({}, cur, b);
+    });
+    var seenBlocks = {};
+    var nextBlocks = [];
+    (blocksList || []).forEach(function(b) {
+      if (!b || !b.id || seenBlocks[b.id]) return;
+      seenBlocks[b.id] = true;
+      nextBlocks.push(blockMap[b.id] || b);
+    });
+    Object.keys(blockMap).forEach(function(id) {
+      if (!seenBlocks[id]) nextBlocks.push(blockMap[id]);
+    });
+    blocksRef.current = nextBlocks;
+    journalStore.holdBlocks(nextBlocks);
+    setBlocks(nextBlocks);
     setActive(function(prev) {
-      if (prev && spacesList.some(function(s) { return s.id === prev; })) return prev;
+      if (prev && nextSpaces.some(function(s) { return s.id === prev; })) return prev;
       var saved = loadJournalLast();
-      if (saved.id && spacesList.some(function(s) { return s.id === saved.id; })) return saved.id;
-      return spacesList[0] ? spacesList[0].id : null;
+      if (saved.id && nextSpaces.some(function(s) { return s.id === saved.id; })) return saved.id;
+      return nextSpaces[0] ? nextSpaces[0].id : null;
     });
   }
 
@@ -776,22 +869,33 @@ export default function Journal() {
   }
 
   async function persistSpaces(nextSpaces) {
-    if (!isHydratedRef.current || skipSaveRef.current) return;
-    reportSave(await journalStore.saveSpaces(nextSpaces || spacesRef.current, noteBlocksRef.current));
+    if (!isHydratedRef.current) return;
+    var rows = nextSpaces || spacesRef.current;
+    spacesRef.current = rows;
+    lastSaveAt.current = Date.now();
+    reportSave(await journalStore.saveSpaces(rows, noteBlocksRef.current));
   }
 
   async function persistBlocks(nextBlocks) {
-    if (!isHydratedRef.current || skipSaveRef.current) return;
-    reportSave(await journalStore.saveBlocks(nextBlocks || blocksRef.current, noteBlocksRef.current));
+    if (!isHydratedRef.current) return;
+    var rows = nextBlocks || blocksRef.current;
+    blocksRef.current = rows;
+    journalStore.holdBlocks(rows);
+    lastSaveAt.current = Date.now();
+    pauseCloudPull(5000, "journal_blocks");
+    reportSave(await journalStore.saveBlocks(rows, noteBlocksRef.current));
   }
 
   async function persistAll(nextSpaces, nextBlocks) {
-    if (!isHydratedRef.current || skipSaveRef.current) return;
-    reportSave(await journalStore.saveAll(
-      nextSpaces || spacesRef.current,
-      nextBlocks || blocksRef.current,
-      noteBlocksRef.current
-    ));
+    if (!isHydratedRef.current) return;
+    var spaceRows = nextSpaces || spacesRef.current;
+    var blockRows = nextBlocks || blocksRef.current;
+    spacesRef.current = spaceRows;
+    blocksRef.current = blockRows;
+    journalStore.holdBlocks(blockRows);
+    journalStore.holdLayout(noteBlocksRef.current);
+    lastSaveAt.current = Date.now();
+    reportSave(await journalStore.saveAll(spaceRows, blockRows, noteBlocksRef.current));
   }
 
   useEffect(function() {
@@ -821,9 +925,11 @@ export default function Journal() {
     };
   }, []);
 
-  useEffect(function() { blocksRef.current = blocks; }, [blocks]);
   useEffect(function() { spacesRef.current = spaces; }, [spaces]);
-  useEffect(function() { noteBlocksRef.current = noteBlocks; }, [noteBlocks]);
+  useEffect(function() {
+    var cur = noteBlocksRef.current || {};
+    if ((noteBlocks.updated || 0) >= (cur.updated || 0)) noteBlocksRef.current = noteBlocks;
+  }, [noteBlocks]);
   useEffect(function() { catFormRef.current = catForm; }, [catForm]);
 
   useEffect(function() {
@@ -834,6 +940,8 @@ export default function Journal() {
       syncFromCloud();
     });
   }, [isHydrated, syncFromCloud]);
+
+  var layoutSaveToken = useRef(0);
 
   function commitNoteLayout(updater) {
     var prev = noteBlocksRef.current || { blocks: [], assign: {}, collapsed: {}, hidden: {} };
@@ -846,7 +954,9 @@ export default function Journal() {
       schema: (next && next.schema) || 2,
       updated: Date.now(),
     };
+    var token = ++layoutSaveToken.current;
     noteBlocksRef.current = next;
+    journalStore.holdLayout(next);
     noteLayoutDirtyRef.current = true;
     lastSaveAt.current = Date.now();
     pauseCloudPull(8000, "journal_note_layout");
@@ -856,57 +966,34 @@ export default function Journal() {
     journalStore.saveNoteLayout(next).then(function(res) {
       reportSave(res);
     }).finally(function() {
-      noteLayoutDirtyRef.current = false;
+      if (layoutSaveToken.current === token) noteLayoutDirtyRef.current = false;
     });
   }
 
-  useEffect(function() {
-    if (!isHydrated) return;
-    var list = noteBlocks.blocks || [];
-    if (!list.some(function(block) { return block && !block.color; })) return;
-    commitNoteLayout(function(prev) {
-      var blocks = prev.blocks || [];
-      if (!blocks.some(function(block) { return block && !block.color; })) return prev;
-      return Object.assign({}, prev, {
-        blocks: blocks.map(function(block, index) {
-          return block && block.color ? block : Object.assign({}, block, { color: categoryColor(block, index) });
-        }),
-      });
-    });
-  }, [isHydrated, noteBlocks.blocks]);
-
-  useEffect(function() {
-    if (!isHydrated || skipSaveRef.current) return;
-    clearTimeout(saveSpacesTimer.current);
-    saveSpacesTimer.current = setTimeout(function() {
-      persistSpaces(spacesRef.current);
-    }, SAVE_DEBOUNCE_MS);
-    return function() { clearTimeout(saveSpacesTimer.current); };
-  }, [spaces, isHydrated]);
-
-  useEffect(function() {
-    if (!isHydrated || skipSaveRef.current) return;
+  var flushNowRef = useRef(function() {});
+  flushNowRef.current = function() {
+    flushAllEditors();
+    if (!isHydratedRef.current) return Promise.resolve();
     clearTimeout(saveBlocksTimer.current);
-    saveBlocksTimer.current = setTimeout(function() {
-      flushAllEditors();
-      persistBlocks(blocksRef.current);
-    }, SAVE_DEBOUNCE_MS);
-    return function() { clearTimeout(saveBlocksTimer.current); };
-  }, [blocks, isHydrated]);
+    clearTimeout(saveSpacesTimer.current);
+    return persistAll(spacesRef.current, blocksRef.current);
+  };
 
   useEffect(function() {
-    if (!isHydrated) return;
-    function flush() {
-      if (!isHydratedRef.current) return;
-      flushAllEditors();
-      persistAll();
+    function onLeave() { flushNowRef.current(); }
+    function onVis() {
+      if (document.visibilityState === "hidden") onLeave();
     }
-    window.addEventListener("beforeunload", flush);
-    document.addEventListener("visibilitychange", function() {
-      if (document.visibilityState === "hidden") flush();
-    });
-    return function() { window.removeEventListener("beforeunload", flush); };
-  }, [isHydrated]);
+    window.addEventListener("pagehide", onLeave);
+    window.addEventListener("beforeunload", onLeave);
+    document.addEventListener("visibilitychange", onVis);
+    return function() {
+      window.removeEventListener("pagehide", onLeave);
+      window.removeEventListener("beforeunload", onLeave);
+      document.removeEventListener("visibilitychange", onVis);
+      onLeave();
+    };
+  }, []);
 
   function registerFlush(id, fn) {
     flushHandlersRef.current[id] = fn;
@@ -967,7 +1054,7 @@ export default function Journal() {
   function createSpace() {
     if (!isHydrated) return;
     if (!newTitle.trim()) return;
-    var s = { id: journalStore.newBlock("x").id.replace("jb", "js"), title: newTitle.trim(), color: COLORS[spaces.length % COLORS.length] };
+    var s = { id: journalStore.newBlock("x").id.replace("jb", "js"), title: newTitle.trim(), color: COLORS[spaces.length % COLORS.length], updated: Date.now() };
     var next = spaces.concat([s]);
     spacesRef.current = next;
     lastSaveAt.current = Date.now();
@@ -997,15 +1084,11 @@ export default function Journal() {
     setMenu(null);
   }
 
-  function openNoteMenu(space, x, y) {
+  function openNoteMenu(space, x, y, anchor) {
     if (!space) return;
     setCatMenu(null);
-    var mw = 228;
-    var mh = 220;
-    var pad = 10;
-    var left = Math.max(pad, Math.min(x, window.innerWidth - mw - pad));
-    var top = Math.max(pad, Math.min(y, window.innerHeight - mh - pad));
-    setMenu({ id: space.id, x: left, y: top, view: "root" });
+    var pos = placeFloatingMenu(x, y, 228, 210, anchor || null);
+    setMenu({ id: space.id, x: pos.x, y: pos.y, view: "root", anchor: anchor || null });
   }
 
   function openCatMenu(block, event) {
@@ -1013,9 +1096,9 @@ export default function Journal() {
     event.preventDefault();
     setMenu(null);
     var rect = event.currentTarget.getBoundingClientRect();
-    var left = Math.max(8, Math.min(rect.right - 168, window.innerWidth - 176));
-    var top = Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - 110));
-    setCatMenu({ id: block.id, x: left, y: top });
+    var anchor = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
+    var pos = placeFloatingMenu(rect.left, rect.bottom, 176, 96, anchor);
+    setCatMenu({ id: block.id, x: pos.x, y: pos.y });
   }
 
   function clearPressTimer() {
@@ -1037,7 +1120,7 @@ export default function Journal() {
       return Object.assign({}, prev, { assign: assign, hidden: hidden });
     });
     var nextSpaces = spaces.filter(function(s) { return s.id !== space.id; });
-    if (!nextSpaces.length) nextSpaces = [{ id: journalStore.newBlock("x").id.replace("jb", "js"), title: "Livre", color: ACCENT }];
+    if (!nextSpaces.length) nextSpaces = [{ id: journalStore.newBlock("x").id.replace("jb", "js"), title: "Livre", color: ACCENT, updated: Date.now() }];
     blocks.filter(function(b) { return b.space_id === space.id && b.meta && b.meta.attachment; }).forEach(function(b) {
       attachmentsStore.deleteAttachment(b.meta.attachment);
     });
@@ -1045,8 +1128,10 @@ export default function Journal() {
     var nextBlocks = blocks.filter(function(b) { return b.space_id !== space.id; });
     clearTimeout(saveSpacesTimer.current);
     clearTimeout(saveBlocksTimer.current);
-    skipSaveRef.current = true;
     flushAllEditors();
+    spacesRef.current = nextSpaces;
+    blocksRef.current = nextBlocks;
+    journalStore.holdBlocks(nextBlocks);
     setSpaces(nextSpaces);
     setBlocks(nextBlocks);
     if (active === space.id) setActive(nextSpaces[0] ? nextSpaces[0].id : null);
@@ -1058,18 +1143,52 @@ export default function Journal() {
 
   function addBlock(type) {
     if (!isHydrated || !active) return;
-    var next = blocks.concat([journalStore.newBlock(active, type)]);
+    var next = blocksRef.current.concat([journalStore.newBlock(active, type)]);
+    blocksRef.current = next;
+    journalStore.holdBlocks(next);
     setBlocks(next);
     persistBlocks(next);
   }
 
-  function updateBlock(id, patch) {
-    if (!isHydrated) return;
-    setBlocks(function(prev) {
-      return prev.map(function(b) {
-        return b.id === id ? Object.assign({}, b, patch, { updated: Date.now() }) : b;
-      });
+  function patchBlockNow(id, patch) {
+    var updated = patch && patch.updated ? patch.updated : Date.now();
+    var found = false;
+    var next = (blocksRef.current || []).map(function(b) {
+      if (!b || b.id !== id) return b;
+      found = true;
+      return Object.assign({}, b, patch || {}, { updated: updated });
     });
+    if (!found) return null;
+    blocksRef.current = next;
+    journalStore.holdBlocks(next);
+    return next;
+  }
+
+  function scheduleBlocksSave() {
+    clearTimeout(saveBlocksTimer.current);
+    saveBlocksTimer.current = setTimeout(function() {
+      persistBlocks(blocksRef.current);
+    }, SAVE_DEBOUNCE_MS);
+  }
+
+  function updateBlock(id, patch) {
+    if (!isHydratedRef.current) return;
+    var next = patchBlockNow(id, patch);
+    if (!next) return;
+    setBlocks(next);
+    scheduleBlocksSave();
+  }
+
+  function onLiveDraft(id, html, commit) {
+    if (!isHydratedRef.current) return;
+    var cur = (blocksRef.current || []).find(function(b) { return b && b.id === id; });
+    if (!cur || (cur.content || "") === (html || "")) {
+      if (commit) scheduleBlocksSave();
+      return;
+    }
+    var next = patchBlockNow(id, { content: html });
+    if (commit && next) setBlocks(next);
+    scheduleBlocksSave();
   }
 
   async function removeBlock(id) {
@@ -1077,12 +1196,12 @@ export default function Journal() {
     if (block && block.meta && block.meta.attachment) attachmentsStore.deleteAttachment(block.meta.attachment);
     var next = blocksRef.current.filter(function(b) { return b.id !== id; });
     clearTimeout(saveBlocksTimer.current);
-    skipSaveRef.current = true;
+    blocksRef.current = next;
+    journalStore.holdBlocks(next);
     setBlocks(next);
     lastDeleteAt.current = Date.now();
     await journalStore.deleteRemoteBlock(id);
     await persistBlocks(next);
-    setTimeout(function() { skipSaveRef.current = false; }, 200);
   }
 
   function addNoteBlock() {
@@ -1209,29 +1328,50 @@ export default function Journal() {
             onContextMenu={function(e) {
               e.preventDefault();
               e.stopPropagation();
+              if (pressTimerRef.current) {
+                clearTimeout(pressTimerRef.current);
+                pressTimerRef.current = 0;
+              }
               skipClickRef.current = true;
-              openNoteMenu(s, e.clientX, e.clientY);
+              var anchor = rectOf(e.currentTarget);
+              openNoteMenu(s, e.clientX, e.clientY, anchor);
             }}
             onPointerDown={function(e) {
               if (e.pointerType === "mouse" && e.button !== 0) return;
+              var el = e.currentTarget;
               pressPosRef.current = { x: e.clientX, y: e.clientY };
-              clearPressTimer();
+              if (pressTimerRef.current) clearTimeout(pressTimerRef.current);
               pressTimerRef.current = setTimeout(function() {
-                skipClickRef.current = true;
-                var pos = pressPosRef.current || { x: 24, y: 24 };
-                openNoteMenu(s, pos.x, pos.y);
                 pressTimerRef.current = 0;
+                skipClickRef.current = true;
+                var anchor = rectOf(el);
+                openNoteMenu(s, anchor ? anchor.left : 16, anchor ? anchor.bottom : 16, anchor);
               }, 480);
             }}
             onPointerMove={function(e) {
               var start = pressPosRef.current;
-              if (!start) return;
+              if (!start || !pressTimerRef.current) return;
               var dx = e.clientX - start.x;
               var dy = e.clientY - start.y;
-              if ((dx * dx + dy * dy) > 64) clearPressTimer();
+              if ((dx * dx + dy * dy) > 100) {
+                clearTimeout(pressTimerRef.current);
+                pressTimerRef.current = 0;
+              }
             }}
-            onPointerUp={clearPressTimer}
-            onPointerCancel={clearPressTimer}
+            onPointerUp={function() {
+              if (pressTimerRef.current) {
+                clearTimeout(pressTimerRef.current);
+                pressTimerRef.current = 0;
+              }
+              pressPosRef.current = null;
+            }}
+            onPointerCancel={function() {
+              if (pressTimerRef.current) {
+                clearTimeout(pressTimerRef.current);
+                pressTimerRef.current = 0;
+              }
+              pressPosRef.current = null;
+            }}
           >
             <span className={"nt-dot" + (secret ? " is-secret" : "")} style={{ background: paint }} />
             <span className="nt-note-body">
@@ -1419,7 +1559,8 @@ export default function Journal() {
                       className="nt-ed-head"
                       onContextMenu={function(e) {
                         e.preventDefault();
-                        openNoteMenu(activeSpace, e.clientX, e.clientY);
+                        var anchor = rectOf(e.currentTarget);
+                        openNoteMenu(activeSpace, e.clientX, e.clientY, anchor);
                       }}
                     >
                       <span className="nt-dot" style={{ background: color, width: 10, height: 10, marginTop: 8 }} />
@@ -1455,6 +1596,7 @@ export default function Journal() {
                                 onDelete={removeBlock}
                                 onEditStart={function(id) { editingBlockRef.current = id; }}
                                 onEditEnd={function() { editingBlockRef.current = null; }}
+                                onLiveDraft={onLiveDraft}
                                 registerFlush={registerFlush}
                                 unregisterFlush={unregisterFlush}
                                 editingEnabled={isHydrated}
@@ -1472,6 +1614,7 @@ export default function Journal() {
                               onDelete={removeBlock}
                               onEditStart={function(id) { editingBlockRef.current = id; }}
                               onEditEnd={function() { editingBlockRef.current = null; }}
+                              onLiveDraft={onLiveDraft}
                               registerFlush={registerFlush}
                               unregisterFlush={unregisterFlush}
                               editingEnabled={isHydrated}
@@ -1488,7 +1631,7 @@ export default function Journal() {
         </div>
       )}
 
-      {menu ? (function() {
+      {menu ? createPortal((function() {
         var space = spaces.find(function(s) { return s.id === menu.id; });
         if (!space) return null;
         var currentCat = noteBlocks.assign[space.id];
@@ -1500,7 +1643,7 @@ export default function Journal() {
             onClick={closeNoteMenu}
             onContextMenu={function(e) { e.preventDefault(); closeNoteMenu(); }}
           >
-            <div className="nt-menu" style={{ left: menu.x, top: menu.y }} onClick={function(e) { e.stopPropagation(); }}>
+            <div className="nt-menu" style={{ left: menu.x, top: menu.y, "--mc": ACCENT }} onClick={function(e) { e.stopPropagation(); }}>
               {picking ? (
                 <div>
                   <p>Mudar de categoria</p>
@@ -1514,9 +1657,9 @@ export default function Journal() {
               ) : (
                 <div>
                   <button type="button" onClick={function() {
-                    var count = (noteBlocks.blocks || []).length + 2;
-                    var top = Math.max(10, Math.min(menu.y, window.innerHeight - (56 + count * 40) - 10));
-                    setMenu(Object.assign({}, menu, { view: "move", y: top }));
+                    var anchor = menu.anchor;
+                    var pos = anchor ? placeFloatingMenu(anchor.left, anchor.bottom, 228, 280, anchor) : { x: menu.x, y: menu.y };
+                    setMenu(Object.assign({}, menu, { view: "move", x: pos.x, y: pos.y }));
                   }}>Mudar de categoria</button>
                   <button type="button" onClick={function() { setNoteHidden(space.id, !secret); closeNoteMenu(); }}>{secret ? "Mostrar nota" : "Ocultar nota"}</button>
                   <div className="nt-menu-sep" />
@@ -1527,20 +1670,20 @@ export default function Journal() {
             </div>
           </div>
         );
-      })() : null}
+      })(), document.body) : null}
 
-      {catMenu ? (function() {
+      {catMenu ? createPortal((function() {
         var blk = (noteBlocks.blocks || []).find(function(b) { return b.id === catMenu.id; });
         if (!blk) return null;
         return (
           <div className="nt-menu-bg" onClick={function() { setCatMenu(null); }} onContextMenu={function(e) { e.preventDefault(); setCatMenu(null); }}>
-            <div className="nt-menu" style={{ left: catMenu.x, top: catMenu.y }} onClick={function(e) { e.stopPropagation(); }}>
+            <div className="nt-menu" style={{ left: catMenu.x, top: catMenu.y, "--mc": ACCENT }} onClick={function(e) { e.stopPropagation(); }}>
               <button type="button" onClick={function() { renameNoteBlock(blk.id); setCatMenu(null); }}>Renomear</button>
               <button type="button" className="is-danger" onClick={function() { setCatMenu(null); deleteNoteBlock(blk.id); }}>Eliminar</button>
             </div>
           </div>
         );
-      })() : null}
+      })(), document.body) : null}
     </div>
   );
 }
@@ -1622,8 +1765,13 @@ function SummaryDoc(props) {
     });
   }
 
-  function pushContent() {
-    onChange(b.id, { content: latestHtml.current });
+  var onLiveRef = useRef(function() {});
+
+  function publish(commit) {
+    var html = editorRef.current ? editorRef.current.innerHTML : latestHtml.current;
+    latestHtml.current = html;
+    if (onLiveRef.current) onLiveRef.current(b.id, html, !!commit);
+    if (commit) onChange(b.id, { content: html });
   }
 
   function syncFromDom() {
@@ -1631,18 +1779,19 @@ function SummaryDoc(props) {
     latestHtml.current = html;
     var empty = !stripHtml(html);
     setBlank(function(prev) { return prev === empty ? prev : empty; });
+    if (onLiveRef.current) onLiveRef.current(b.id, html, false);
     clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(pushContent, 300);
+    saveTimer.current = setTimeout(function() { publish(true); }, 280);
   }
 
   function syncText() {
     clearTimeout(saveTimer.current);
-    if (editorRef.current) latestHtml.current = editorRef.current.innerHTML;
-    pushContent();
+    publish(true);
   }
 
   useEffect(function() {
     syncRef.current = syncText;
+    onLiveRef.current = props.onLiveDraft;
   });
 
   useLayoutEffect(function() {
@@ -1675,6 +1824,7 @@ function SummaryDoc(props) {
   useEffect(function() {
     return function() {
       clearTimeout(saveTimer.current);
+      if (onLiveRef.current) onLiveRef.current(b.id, latestHtml.current, true);
       syncRef.current();
     };
   }, [b.id]);
@@ -1846,41 +1996,60 @@ function SummaryDoc(props) {
   return node;
 }
 
+
 function JournalBlock(props) {
   var b = props.block;
   var fileRef = useRef(null);
   var editorRef = useRef(null);
   var latestHtml = useRef(b.content || "");
+  var pushedRef = useRef(b.content || "");
   var saveTimer = useRef(null);
   var focusedRef = useRef(false);
+  var onChangeRef = useRef(props.onChange);
+  var onLiveRef = useRef(props.onLiveDraft);
+  onChangeRef.current = props.onChange;
+  onLiveRef.current = props.onLiveDraft;
   var uploadS = useState("");
   var uploadMsg = uploadS[0], setUploadMsg = uploadS[1];
   var meta = blockTypeMeta(b.type);
 
   useEffect(function() {
-    latestHtml.current = b.content || "";
     if (!editorRef.current || b.type === "image" || b.type === "document") return;
-    editorRef.current.innerHTML = latestHtml.current;
-  }, [b.id, b.type]);
-
-  useEffect(function() {
-    return function() { clearTimeout(saveTimer.current); };
-  }, [b.id]);
+    var next = b.content || "";
+    var current = editorRef.current.innerHTML || "";
+    var empty = !current || current === "<br>" || current === "<div><br></div>";
+    if (focusedRef.current && !empty) return;
+    latestHtml.current = next;
+    pushedRef.current = next;
+    if (current !== next) editorRef.current.innerHTML = next;
+  }, [b.id, b.type, b.content]);
 
   function pushContent() {
-    props.onChange(b.id, { content: latestHtml.current });
+    var html = latestHtml.current;
+    if (html === pushedRef.current) return;
+    pushedRef.current = html;
+    if (onChangeRef.current) onChangeRef.current(b.id, { content: html });
   }
 
   function onInput(e) {
     latestHtml.current = e.currentTarget.innerHTML;
+    if (onLiveRef.current) onLiveRef.current(b.id, latestHtml.current, false);
     clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(pushContent, 300);
+    saveTimer.current = setTimeout(pushContent, 280);
   }
 
   function syncText() {
     clearTimeout(saveTimer.current);
+    if (onLiveRef.current) onLiveRef.current(b.id, latestHtml.current, true);
     pushContent();
   }
+
+  useEffect(function() {
+    return function() {
+      clearTimeout(saveTimer.current);
+      if (onLiveRef.current) onLiveRef.current(b.id, latestHtml.current, true);
+    };
+  }, [b.id]);
 
   useEffect(function() {
     if (props.registerFlush) props.registerFlush(b.id, syncText);

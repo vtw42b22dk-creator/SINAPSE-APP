@@ -3,6 +3,7 @@ import {
   getUser,
   readLocal,
   replaceRows,
+  fetchRemoteState,
   selectRowsMerged,
   uid,
   writeLocal,
@@ -21,6 +22,18 @@ var LAYOUT_ROW_ID = "layout";
 var LEGACY_NOTE_BLOCKS_KEY = "sinapse-journal-note-blocks-v1";
 
 var LAYOUT_SCHEMA = 2;
+
+function timeOf(row) {
+  if (!row) return 0;
+  var fromAt = 0;
+  if (row.updated_at) {
+    var parsed = new Date(row.updated_at).getTime();
+    if (isFinite(parsed) && parsed > 0) fromAt = parsed;
+  }
+  var fromUp = Number(row.updated);
+  if (!isFinite(fromUp) || fromUp < 0) fromUp = 0;
+  return Math.max(fromAt, fromUp);
+}
 
 function emptyNoteLayout() {
   return { blocks: [], assign: {}, collapsed: {}, hidden: {}, updated: 0, schema: 0 };
@@ -61,7 +74,7 @@ function layoutPayload(row) {
 function normalizeNoteLayoutRow(row) {
   if (!row) return Object.assign({ id: LAYOUT_ROW_ID, updated: 0 }, emptyNoteLayout());
   var p = layoutPayload(row);
-  var updated = row.updated || (row.updated_at ? new Date(row.updated_at).getTime() : 0) || p.updated || 0;
+  var updated = timeOf(row) || timeOf(p) || 0;
   return {
     id: row.id || LAYOUT_ROW_ID,
     blocks: Array.isArray(p.blocks) ? p.blocks : [],
@@ -133,8 +146,14 @@ export function mergeLayouts(a, b) {
   if (sa === 0 && sb === 0) {
     return stampLayoutSchema(((left.updated || 0) >= (right.updated || 0)) ? left : right, false);
   }
-  if (sa === 0) return stampLayoutSchema(right, (right.schema || 0) < LAYOUT_SCHEMA);
-  if (sb === 0) return stampLayoutSchema(left, (left.schema || 0) < LAYOUT_SCHEMA);
+  if (sa === 0) {
+    if ((left.schema || 0) >= LAYOUT_SCHEMA && (left.updated || 0) > (right.updated || 0)) return cloneLayout(left);
+    return stampLayoutSchema(right, (right.schema || 0) < LAYOUT_SCHEMA);
+  }
+  if (sb === 0) {
+    if ((right.schema || 0) >= LAYOUT_SCHEMA && (right.updated || 0) > (left.updated || 0)) return cloneLayout(right);
+    return stampLayoutSchema(left, (left.schema || 0) < LAYOUT_SCHEMA);
+  }
 
   var lv = left.schema || 0;
   var rv = right.schema || 0;
@@ -142,14 +161,20 @@ export function mergeLayouts(a, b) {
     var picked = sa > sb ? left : (sb > sa ? right : ((left.updated || 0) >= (right.updated || 0) ? left : right));
     return stampLayoutSchema(picked, true);
   }
-  if (lv >= LAYOUT_SCHEMA && rv < LAYOUT_SCHEMA) return cloneLayout(left);
-  if (rv >= LAYOUT_SCHEMA && lv < LAYOUT_SCHEMA) return cloneLayout(right);
-  // Preferir a cópia mais completa quando os timestamps estão próximos (sync entre telemóvel/iPad).
-  var tu = (left.updated || 0) - (right.updated || 0);
-  if (sa !== sb && Math.abs(tu) < 120000) {
-    return cloneLayout(sa > sb ? left : right);
+  if (lv >= LAYOUT_SCHEMA && rv < LAYOUT_SCHEMA) {
+    if ((right.updated || 0) > (left.updated || 0)) return cloneLayout(right);
+    return cloneLayout(left);
   }
-  return cloneLayout(tu >= 0 ? left : right);
+  if (rv >= LAYOUT_SCHEMA && lv < LAYOUT_SCHEMA) {
+    if ((left.updated || 0) > (right.updated || 0)) return cloneLayout(left);
+    return cloneLayout(right);
+  }
+  // A cópia mais recente ganha, mesmo com menos categorias.
+  // A regra anterior (a mais "completa" em 2 min) voltava a pôr a nota na categoria antiga.
+  if ((left.updated || 0) !== (right.updated || 0)) {
+    return cloneLayout((left.updated || 0) > (right.updated || 0) ? left : right);
+  }
+  return cloneLayout(sa >= sb ? left : right);
 }
 
 async function migrateLegacyNoteLayout() {
@@ -192,7 +217,9 @@ function layoutFromSpace(s) {
 }
 
 function spaceFromLayout(layout) {
-  var l = layout || emptyNoteLayout();
+  // Aceita o documento {blocks, assign} ou a linha {payload, updated}.
+  // Passar a linha crua gravava categorias vazias com o carimbo novo.
+  var l = normalizeNoteLayoutRow(layout || emptyNoteLayout());
   return {
     id: CATS_SPACE_ID,
     title: JSON.stringify({
@@ -234,7 +261,7 @@ function layoutFromBlock(b) {
 }
 
 function layoutToBlock(layout) {
-  var l = layout || emptyNoteLayout();
+  var l = normalizeNoteLayoutRow(layout || emptyNoteLayout());
   return {
     id: LAYOUT_BLOCK_ID,
     space_id: LAYOUT_BLOCK_ID,
@@ -267,7 +294,7 @@ function normalizeSpace(s) {
     id: s.id,
     title: s.title || "Tema",
     color: s.color || "#E6E6E9",
-    updated: s.updated || (s.updated_at ? new Date(s.updated_at).getTime() : 0),
+    updated: timeOf(s),
   };
 }
 
@@ -279,7 +306,7 @@ function normalizeBlock(b) {
     content: b.content || "",
     meta: b.meta && typeof b.meta === "object" ? b.meta : {},
     order_index: b.order_index || 0,
-    updated: b.updated_at ? new Date(b.updated_at).getTime() : (b.updated || 0),
+    updated: timeOf(b),
   };
 }
 
@@ -289,14 +316,13 @@ function textLen(html) {
 }
 
 function pickRicherBlock(a, b) {
+  var ta = timeOf(a);
+  var tb = timeOf(b);
+  if (ta !== tb) return ta > tb ? a : b;
   var la = textLen(a.content);
   var lb = textLen(b.content);
-  var ta = a.updated || 0;
-  var tb = b.updated || 0;
   if (la === 0 && lb > 0) return b;
   if (lb === 0 && la > 0) return a;
-  if (ta > tb) return a;
-  if (tb > ta) return b;
   return la >= lb ? a : b;
 }
 
@@ -432,11 +458,108 @@ function sanitizeBlockForSave(b) {
     content: content,
     meta: meta,
     order_index: b.order_index || 0,
-    updated: b.updated || Date.now(),
+    updated: timeOf(b) || Date.now(),
   };
 }
 
+var rememberedLayout = null;
+var rememberedBlocks = null;
+var blocksSaveRev = 0;
+var spacesSaveRev = 0;
+var layoutSaveRev = 0;
+var layoutPushedUpdated = 0;
+var writeTail = Promise.resolve();
+var keyCache = {};
+var LAST_USER_STORAGE = "sinapse-last-user-id-v1";
+
+function enqueueWrite(task) {
+  var run = writeTail.then(task, task);
+  writeTail = run.then(function() { return null; }, function() { return null; });
+  return run;
+}
+
+function cachedScopedKey(base) {
+  if (keyCache[base]) return keyCache[base];
+  var uid = "local";
+  try { uid = localStorage.getItem(LAST_USER_STORAGE) || "local"; } catch (e) {}
+  return base + ":" + uid;
+}
+
+async function rememberScopedKey(base) {
+  try { keyCache[base] = await scopedKey(base); } catch (e) { keyCache[base] = cachedScopedKey(base); }
+  return keyCache[base];
+}
+
+function writeSnapshotSync(base, value) {
+  var key = keyCache[base];
+  if (!key) return;
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+}
+
+function rememberLayout(layout) {
+  if (!layout) return rememberedLayout;
+  var next = stripLayoutFlags(layout);
+  next.schema = next.schema || LAYOUT_SCHEMA;
+  if (!rememberedLayout || (next.updated || 0) >= (rememberedLayout.updated || 0)) {
+    rememberedLayout = cloneLayout(next);
+  }
+  return rememberedLayout;
+}
+
+function freshestLayout(layout) {
+  rememberLayout(layout);
+  return cloneLayout(rememberedLayout || layout || emptyNoteLayout());
+}
+
+function stampSpaceRow(s) {
+  var updated = Number(s && s.updated);
+  if (!isFinite(updated) || updated < 1) updated = 1;
+  return { id: s.id, title: (s && s.title) || "Tema", color: (s && s.color) || "#E6E6E9", updated: updated };
+}
+
+function blocksWithLayout(contentRows, layout) {
+  var rows = stripLayoutBlocks(contentRows || []).map(sanitizeBlockForSave);
+  var keep = layout && layoutScore(layout) > 0 ? layout : null;
+  if (!keep && rememberedLayout && layoutScore(rememberedLayout) > 0) keep = rememberedLayout;
+  if (keep && layoutScore(keep) > 0) rows.push(sanitizeBlockForSave(layoutToBlock(keep)));
+  return rows;
+}
+
+/** A lista da nuvem manda nos ids. Texto local mais recente fica. Notas criadas agora não desaparecem. */
+function overlayHeldBlocks(authoritative, held) {
+  var map = {};
+  (authoritative || []).forEach(function(b) {
+    var n = normalizeBlock(b);
+    if (!n.id || isLayoutBlock(n)) return;
+    map[n.id] = n;
+  });
+  (held || []).forEach(function(b) {
+    var n = normalizeBlock(b);
+    if (!n.id || isLayoutBlock(n)) return;
+    var cur = map[n.id];
+    if (!cur) {
+      if (Date.now() - (n.updated || 0) < 90 * 1000) map[n.id] = n;
+      return;
+    }
+    if ((n.updated || 0) > (cur.updated || 0)) map[n.id] = n;
+  });
+  return Object.values(map);
+}
+
+export function holdBlocks(blocks) {
+  rememberedBlocks = stripLayoutBlocks(blocks || []).map(sanitizeBlockForSave);
+  return rememberedBlocks;
+}
+
+export function holdLayout(layout) {
+  if (!layout) return rememberedLayout;
+  var next = stripLayoutFlags(layout);
+  next.schema = next.schema || LAYOUT_SCHEMA;
+  return rememberLayout(next);
+}
+
 export async function loadSpacesLocal() {
+  await rememberScopedKey(SPACES);
   var local = await readLocal(SPACES, []);
   if (!stripCatsSpaces(local).length) {
     var blocks = await readLocal(BLOCKS, []);
@@ -456,8 +579,14 @@ export async function loadSpacesLocal() {
 }
 
 export async function loadBlocksLocal() {
+  await rememberScopedKey(BLOCKS);
   var local = await readLocal(BLOCKS, []);
-  return blocksToUi(stripLayoutBlocks(local));
+  var content = stripLayoutBlocks(local);
+  if (rememberedBlocks) content = overlayHeldBlocks(content, rememberedBlocks);
+  rememberedBlocks = content.map(sanitizeBlockForSave);
+  var embedded = extractLayoutFromBlocks(local);
+  if (embedded) rememberLayout(embedded);
+  return blocksToUi(rememberedBlocks);
 }
 
 export async function pullSpaces() {
@@ -474,7 +603,18 @@ export async function pullBlocks(editingBlock) {
     var merged = await safePullMerge(BLOCKS, "journal_blocks", normalizeBlock, function(local, remote, deletedIds, ctx) {
       return overlayEditingBlock(mergeBlocksForPull(local, remote, editingBlock, deletedIds, ctx), editingBlock);
     });
-    return blocksToUi(stripLayoutBlocks(merged));
+    return enqueueWrite(async function() {
+      var combined = rememberedBlocks
+        ? overlayHeldBlocks(stripLayoutBlocks(merged), rememberedBlocks)
+        : stripLayoutBlocks(merged);
+      if (editingBlock && editingBlock.id) combined = overlayEditingBlock(combined, editingBlock);
+      var disk = await readLocal(BLOCKS, []);
+      var layout = freshestLayout(extractLayoutFromBlocks(disk));
+      var rows = blocksWithLayout(combined, layout);
+      rememberedBlocks = stripLayoutBlocks(rows).map(sanitizeBlockForSave);
+      if (rows.length) await writeLocal(BLOCKS, rows);
+      return blocksToUi(rememberedBlocks);
+    });
   } catch (e) {
     return loadBlocksLocal();
   }
@@ -487,35 +627,83 @@ export async function loadSpaces() {
   return rows;
 }
 
-export async function saveSpaces(spaces, layout) {
-  var rows = stripCatsSpaces(spaces || []).map(function(s) {
-    return { id: s.id, title: s.title, color: s.color || "#E6E6E9", updated: s.updated || Date.now() };
+export function saveSpaces(spaces, layout) {
+  var rev = ++spacesSaveRev;
+  rememberLayout(layout);
+  var rows = stripCatsSpaces(spaces || []).map(stampSpaceRow);
+  var keep = freshestLayout(layout);
+  if (keep && layoutScore(keep) > 0) rows.push(spaceFromLayout(keep));
+  writeSnapshotSync(SPACES, rows);
+  return enqueueWrite(async function() {
+    if (rev !== spacesSaveRev) return { ok: true, cloud: true, skippedStale: true };
+    await rememberScopedKey(SPACES);
+    var latest = stripCatsSpaces(spaces || []).map(stampSpaceRow);
+    try {
+      var spaceState = await fetchRemoteState("journal_spaces", normalizeSpace);
+      if (rev !== spacesSaveRev) return { ok: true, cloud: true, skippedStale: true };
+      if (spaceState.authoritative) {
+        var remoteSpaces = {};
+        (spaceState.rows || []).forEach(function(r) {
+          var n = normalizeSpace(r);
+          if (n.id && n.id !== CATS_SPACE_ID) remoteSpaces[n.id] = n;
+        });
+        latest = latest.map(function(s) {
+          var remote = remoteSpaces[s.id];
+          if (!remote) return s;
+          return (s.updated || 0) >= (remote.updated || 0) ? s : remote;
+        });
+      }
+    } catch (e) {}
+    var layoutKeep = freshestLayout(layout);
+    if (layoutKeep && layoutScore(layoutKeep) > 0) latest.push(spaceFromLayout(layoutKeep));
+    else {
+      var existing = extractLayoutFromSpaces(await readLocal(SPACES, []));
+      if (existing && layoutScore(existing) > 0) latest.push(spaceFromLayout(existing));
+    }
+    writeSnapshotSync(SPACES, latest);
+    return replaceRows("journal_spaces", SPACES, latest, { pruneOrphans: false });
   });
-  if (layout && layoutScore(layout) > 0) {
-    rows.push(spaceFromLayout(layout));
-  } else {
-    var existing = extractLayoutFromSpaces(await readLocal(SPACES, []));
-    if (existing && layoutScore(existing) > 0) rows.push(spaceFromLayout(existing));
-  }
-  return replaceRows("journal_spaces", SPACES, rows, { pruneOrphans: false });
 }
 
 export async function loadBlocks() {
   return loadBlocksLocal();
 }
 
-export async function saveBlocks(blocks, layout) {
-  var rows = stripLayoutBlocks(blocks || []).map(sanitizeBlockForSave);
-  var layoutToKeep = layout && layoutScore(layout) > 0 ? layout : null;
-  if (!layoutToKeep) {
-    var existing = extractLayoutFromBlocks(await readLocal(BLOCKS, []));
-    if (existing && layoutScore(existing) > 0) layoutToKeep = existing;
-  }
-  if (layoutToKeep) rows.push(sanitizeBlockForSave(layoutToBlock(layoutToKeep)));
-  if (!rows.length) {
-    return { ok: true, cloud: true, rows: [], skippedEmpty: true };
-  }
-  return replaceRows("journal_blocks", BLOCKS, rows, { pruneOrphans: false });
+export function saveBlocks(blocks, layout) {
+  var rev = ++blocksSaveRev;
+  rememberedBlocks = stripLayoutBlocks(blocks || []).map(sanitizeBlockForSave);
+  rememberLayout(layout);
+  var rows = blocksWithLayout(rememberedBlocks, freshestLayout(layout));
+  if (rows.length) writeSnapshotSync(BLOCKS, rows);
+  return enqueueWrite(async function() {
+    if (rev !== blocksSaveRev) return { ok: true, cloud: true, skippedStale: true };
+    await rememberScopedKey(BLOCKS);
+    try {
+      var blockState = await fetchRemoteState("journal_blocks", normalizeBlock);
+      if (rev !== blocksSaveRev) return { ok: true, cloud: true, skippedStale: true };
+      if (blockState.authoritative && rememberedBlocks) {
+        var remoteBlocks = {};
+        (blockState.rows || []).forEach(function(r) {
+          var n = normalizeBlock(r);
+          if (n.id && !isLayoutBlock(n)) remoteBlocks[n.id] = n;
+        });
+        rememberedBlocks = rememberedBlocks.map(function(b) {
+          var remote = remoteBlocks[b.id];
+          return remote ? pickRicherBlock(b, remote) : b;
+        });
+      }
+    } catch (e) {}
+    var latest = rememberedBlocks || [];
+    var keep = freshestLayout(layout);
+    if (!keep || layoutScore(keep) === 0) {
+      var existing = extractLayoutFromBlocks(await readLocal(BLOCKS, []));
+      if (existing && layoutScore(existing) > 0) keep = existing;
+    }
+    var out = blocksWithLayout(latest, keep);
+    if (!out.length) return { ok: true, cloud: true, rows: [], skippedEmpty: true };
+    writeSnapshotSync(BLOCKS, out);
+    return replaceRows("journal_blocks", BLOCKS, out, { pruneOrphans: false });
+  });
 }
 
 export async function saveAll(spaces, blocks, layout) {
@@ -526,11 +714,15 @@ export async function saveAll(spaces, blocks, layout) {
 }
 
 export async function loadNoteLayoutLocal() {
+  await rememberScopedKey(NOTE_LAYOUT_KEY);
   await migrateLegacyNoteLayout();
   var rows = await readLocal(NOTE_LAYOUT_KEY, []);
   var row = rows.find(function(r) { return r && r.id === LAYOUT_ROW_ID; });
-  if (!row) return Object.assign({ id: LAYOUT_ROW_ID, updated: 0 }, emptyNoteLayout());
-  return normalizeNoteLayoutRow(row);
+  var normalized = row
+    ? normalizeNoteLayoutRow(row)
+    : Object.assign({ id: LAYOUT_ROW_ID, updated: 0 }, emptyNoteLayout());
+  rememberLayout(normalized);
+  return freshestLayout(normalized);
 }
 
 function layoutBodyEqual(a, b) {
@@ -557,7 +749,7 @@ function stripLayoutFlags(layout) {
 export async function pullNoteLayout() {
   try {
     if (isCloudPullPaused("journal_note_layout")) {
-      return loadNoteLayoutLocal();
+      return freshestLayout(await loadNoteLayoutLocal());
     }
     var local = await loadNoteLayoutLocal();
     var remote = emptyNoteLayout();
@@ -569,41 +761,72 @@ export async function pullNoteLayout() {
 
     var fromBlocks = extractLayoutFromBlocks(await readLocal(BLOCKS, []));
     var fromSpaces = extractLayoutFromSpaces(await readLocal(SPACES, []));
-    var picked = mergeLayouts(local, remote);
-    picked = mergeLayouts(picked, fromBlocks || emptyNoteLayout());
-    picked = mergeLayouts(picked, fromSpaces || emptyNoteLayout());
-    if (layoutScore(picked) > 0 && layoutScore(remote) === 0) {
-      picked = stampLayoutSchema(picked, true);
-    }
-
-    await writeLocal(NOTE_LAYOUT_KEY, [noteLayoutToDb(picked)]);
-    if (picked._migrated && layoutScore(picked) > 0) {
-      await saveNoteLayout(picked);
-    }
-    return picked;
+    return enqueueWrite(async function() {
+      var disk = await loadNoteLayoutLocal();
+      var picked = mergeLayouts(disk, local);
+      picked = mergeLayouts(picked, remote);
+      picked = mergeLayouts(picked, fromBlocks || emptyNoteLayout());
+      picked = mergeLayouts(picked, fromSpaces || emptyNoteLayout());
+      if (rememberedLayout) picked = mergeLayouts(picked, rememberedLayout);
+      if (layoutScore(picked) > 0 && layoutScore(remote) === 0 && (picked.schema || 0) < LAYOUT_SCHEMA) {
+        picked = stampLayoutSchema(picked, true);
+      }
+      var row = noteLayoutToDb(stripLayoutFlags(picked));
+      await writeLocal(NOTE_LAYOUT_KEY, [row]);
+      rememberLayout(picked);
+      writeSnapshotSync(NOTE_LAYOUT_KEY, [row]);
+      return freshestLayout(picked);
+    });
   } catch (e) {
     return loadNoteLayoutLocal();
   }
 }
 
-export async function saveNoteLayout(layout) {
+export function saveNoteLayout(layout) {
   var incoming = stripLayoutFlags(layout || emptyNoteLayout());
-  incoming.schema = incoming.schema || LAYOUT_SCHEMA;
-  var prev = await loadNoteLayoutLocal();
-  if (layoutBodyEqual(prev, incoming) && (prev.schema || 0) >= LAYOUT_SCHEMA && !(layout && layout._migrated)) {
+  incoming.schema = LAYOUT_SCHEMA;
+  if (!incoming.updated) incoming.updated = Date.now();
+  rememberLayout(incoming);
+  var rev = ++layoutSaveRev;
+  var rowNow = noteLayoutToDb(freshestLayout(incoming));
+  writeSnapshotSync(NOTE_LAYOUT_KEY, [rowNow]);
+  return enqueueWrite(function() {
+    return persistLayoutNow(rev, incoming);
+  });
+}
+
+async function persistLayoutNow(rev, incoming) {
+  if (rev !== layoutSaveRev) return { ok: true, cloud: true, skippedStale: true };
+  await rememberScopedKey(NOTE_LAYOUT_KEY);
+  var current = freshestLayout(incoming);
+  current.schema = LAYOUT_SCHEMA;
+  try {
+    var layoutState = await fetchRemoteState(NOTE_LAYOUT_TABLE, normalizeNoteLayoutRow);
+    if (rev !== layoutSaveRev) return { ok: true, cloud: true, skippedStale: true };
+    if (layoutState.authoritative) {
+      var remoteRow = (layoutState.rows || []).find(function(r) { return r && r.id === LAYOUT_ROW_ID; });
+      if (remoteRow) current = freshestLayout(mergeLayouts(current, normalizeNoteLayoutRow(remoteRow)));
+    }
+  } catch (e) {}
+  current.schema = current.schema || LAYOUT_SCHEMA;
+  var row = noteLayoutToDb(current);
+  var storedRows = await readLocal(NOTE_LAYOUT_KEY, []);
+  var stored = (storedRows || []).find(function(r) { return r && r.id === LAYOUT_ROW_ID; });
+  var prev = stored ? normalizeNoteLayoutRow(stored) : emptyNoteLayout();
+  var same = layoutBodyEqual(prev, current) && (prev.schema || 0) >= LAYOUT_SCHEMA;
+  if (!same) await writeLocal(NOTE_LAYOUT_KEY, [row]);
+  if (same && layoutPushedUpdated === (current.updated || 0)) {
     return { ok: true, cloud: true, skipped: true };
   }
-  if (!incoming.updated) incoming.updated = Date.now();
-  var row = noteLayoutToDb(incoming);
-  await writeLocal(NOTE_LAYOUT_KEY, [row]);
   var spaceRes = { ok: true };
   try {
     var spaces = stripCatsSpaces(await readLocal(SPACES, []));
-    spaces.push(spaceFromLayout(row));
+    spaces.push(spaceFromLayout(current));
     await writeLocal(SPACES, spaces);
+    writeSnapshotSync(SPACES, spaces);
     var user = await getUser();
     if (supabase && user) {
-      var spacePayload = Object.assign({}, spaceFromLayout(row), {
+      var spacePayload = Object.assign({}, spaceFromLayout(current), {
         user_id: user.id,
         updated_at: new Date(row.updated || Date.now()).toISOString(),
       });
@@ -617,11 +840,14 @@ export async function saveNoteLayout(layout) {
     spaceRes = { ok: false, error: e && e.message ? e.message : String(e) };
   }
   try {
-    var all = await readLocal(BLOCKS, []);
-    var content = stripLayoutBlocks(all);
-    var layoutBlock = sanitizeBlockForSave(layoutToBlock(row));
-    if (content.length || all.length) {
-      await writeLocal(BLOCKS, content.concat([layoutBlock]));
+    var content = rememberedBlocks
+      ? rememberedBlocks.map(sanitizeBlockForSave)
+      : stripLayoutBlocks(await readLocal(BLOCKS, []));
+    var layoutBlock = sanitizeBlockForSave(layoutToBlock(current));
+    var blockRows = content.concat([layoutBlock]);
+    if (blockRows.length) {
+      await writeLocal(BLOCKS, blockRows);
+      writeSnapshotSync(BLOCKS, blockRows);
     }
     var blockUser = await getUser();
     if (supabase && blockUser) {
@@ -646,6 +872,10 @@ export async function saveNoteLayout(layout) {
   }
   if (missingTable(spaceErr)) spaceErr = "";
   var err = tableErr || spaceErr || "";
+  if (!err) {
+    layoutPushedUpdated = current.updated || 0;
+    pauseCloudPull(6000, "journal_note_layout");
+  }
   return {
     ok: !err,
     error: err,
@@ -667,7 +897,7 @@ export async function syncJournal(editingBlock) {
   }
   await saveSpaces(spaces, layout);
   await saveBlocks(blocks, layout);
-  if (layout && layout._migrated && layoutScore(layout) > 0) await saveNoteLayout(layout);
+  if (layout) await saveNoteLayout(layout);
   return { spaces: spaces, blocks: blocks, layout: layout };
 }
 

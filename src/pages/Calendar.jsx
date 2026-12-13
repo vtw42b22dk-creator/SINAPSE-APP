@@ -28,7 +28,7 @@ var CHRO_CSS = [
   "@keyframes chSlideR{from{opacity:0;transform:translateX(-32px)}to{opacity:1;transform:none}}",
   "@keyframes chNow{0%,100%{opacity:1}50%{opacity:.6}}",
   "@keyframes chDrift{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-4%,4%) scale(1.08)}}",
-  ".ch-root{height:100%;min-height:0;display:flex;flex-direction:column;background:transparent;color:#EDE8DF;font-family:'Manrope',sans-serif;overflow:hidden;position:relative}",
+  ".ch-root{height:100%;min-height:0;display:flex;flex-direction:column;background:transparent;color:#EDE8DF;font-family:'Manrope',sans-serif;overflow:clip;position:relative}",
   ".ch-glow{position:absolute;border-radius:50%;pointer-events:none;filter:blur(90px);opacity:.55;z-index:0;animation:chDrift 20s ease-in-out infinite;transition:background 1s var(--ease)}",
   ".ch-glow--a{width:440px;height:440px;top:-10%;right:-8%}",
   ".ch-glow--b{width:320px;height:320px;bottom:6%;left:-6%;opacity:.32;animation-delay:-9s}",
@@ -114,7 +114,7 @@ var CHRO_CSS = [
   ".ch-wk-strip-cell.is-today:not(.is-on) .ch-wk-strip-num{box-shadow:inset 0 0 0 1.5px var(--mc)}",
   ".ch-wk-strip-cell.is-on .ch-wk-strip-num,.ch-wk-strip-cell.is-on:hover .ch-wk-strip-num{background:#fff;color:#16161c;box-shadow:0 6px 16px rgba(0,0,0,.22)}",
   ".ch-wk-load{display:none}",
-  ".ch-wk-scroll{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}",
+  ".ch-wk-scroll{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}",
   ".ch-wk-pin{position:sticky;top:0;z-index:14;background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.03));backdrop-filter:blur(32px) saturate(1.8);-webkit-backdrop-filter:blur(32px) saturate(1.8);border-bottom:none;border-radius:0 0 32px 32px;overflow:hidden;box-shadow:inset 0 -1px 0 rgba(255,255,255,.14)}",
   ".ch-wk-pin .ch-wk-strip-row{position:relative;top:auto;border-bottom:none}",
   ".ch-wk-allday{display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr));gap:0;padding:0 0 8px;align-items:stretch;background:transparent;border-top:1px solid rgba(255,255,255,.08)}",
@@ -977,10 +977,11 @@ function WeekPlanner(props) {
     var head = el.querySelector(".ch-wk-strip-row");
     var allday = el.querySelector(".ch-wk-allday");
     var offset = (head ? head.offsetHeight : 0) + (allday ? allday.offsetHeight : 0);
+    el.scrollLeft = 0;
     if (weekDays.indexOf(props.todayKey) >= 0) {
       var t = new Date();
       var top = offset + (t.getHours() * 60 + t.getMinutes()) / 60 * WK_HOUR_H - el.clientHeight * 0.25;
-      if (props.scrollNow) el.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+      if (props.scrollNow) el.scrollTo({ top: Math.max(0, top), left: 0, behavior: "smooth" });
       else el.scrollTop = Math.max(0, top);
     } else {
       el.scrollTop = offset + WK_START * WK_HOUR_H;
