@@ -108,6 +108,13 @@ var TASKS_CSS = [
   ".tk-sub>button.on{background:#E6E6E9;border-color:#E6E6E9;color:#070708}",
   ".tk-sub>span{color:#A0A0A8;line-height:1.4}",
   ".tk-sub.on>span{color:#6E6E76;text-decoration:line-through}",
+  ".tk-draft-subs{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}",
+  ".tk-draft-sub{display:flex;align-items:center;gap:8px;min-width:0}",
+  ".tk-draft-sub span{flex:1;min-width:0;color:#EDEDEF;font-size:14px;line-height:1.4;overflow-wrap:anywhere}",
+  ".tk-draft-sub button{flex-shrink:0;border:none;background:transparent;color:#6E6E76;cursor:pointer;font-size:16px;line-height:1;padding:4px}",
+  ".tk-sub-add{display:flex;align-items:center;gap:10px;margin-top:8px}",
+  ".tk-sub-add .tk-in{flex:1;min-width:0}",
+  ".tk-sub-go{flex-shrink:0;border:none;border-bottom:1px solid rgba(255,255,255,.2);background:transparent;color:#EDEDEF;font-family:'Manrope',sans-serif;font-size:13px;cursor:pointer;padding:8px 2px}",
   ".tk-meta{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:11px;font-family:'Manrope',sans-serif;font-size:10px;letter-spacing:.6px}",
   ".tk-dot{display:inline-block;width:5px;height:5px;margin-right:6px;vertical-align:middle}",
   ".tk-due{color:#6E6E76}",
@@ -125,9 +132,9 @@ var TASKS_CSS = [
   ".tk-in{background:transparent;border:none;border-bottom:1px solid rgba(255,255,255,.12);color:#EDEDEF;outline:none;font-family:inherit;transition:border-color var(--dur) var(--ease),padding-left var(--dur) var(--ease)}",
   ".tk-in:focus{border-bottom-color:rgba(255,255,255,.4);padding-left:4px}",
   ".tk-col{padding:8px 0 18px;background:transparent;border:none}",
-  ".tk-col-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding:0 2px;gap:8px;flex-wrap:wrap}",
+  ".tk-col-head{display:flex;align-items:center;justify-content:space-between;min-height:36px;margin-bottom:14px;padding:0 2px;gap:8px;flex-wrap:nowrap}",
   ".tk-col-title{display:flex;align-items:center;gap:9px}",
-  ".tk-clear{padding:6px 4px;border:none;border-bottom:1px solid rgba(192,140,140,.35);background:transparent;color:#C08C8C;cursor:pointer;font-size:11px;font-family:'Manrope',sans-serif;white-space:nowrap;transition:opacity var(--dur-fast) var(--ease),transform var(--dur-fast) var(--ease)}",
+  ".tk-clear{display:inline-flex;align-items:center;height:22px;padding:0 2px;border:none;border-bottom:1px solid rgba(192,140,140,.35);background:transparent;color:#C08C8C;cursor:pointer;font-size:11px;font-family:'Manrope',sans-serif;white-space:nowrap;line-height:1;transition:opacity var(--dur-fast) var(--ease),transform var(--dur-fast) var(--ease)}",
   ".tk-clear:active{transform:scale(.96);opacity:.75}",
   ".tk-tab{display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:20px 0;cursor:pointer;font-family:inherit;border:none;border-bottom:1px solid rgba(255,255,255,.08);background:transparent;transition:color var(--dur) var(--ease),padding-left var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}",
   ".tk-tab:hover{padding-left:6px}",
@@ -136,9 +143,11 @@ var TASKS_CSS = [
   ".tk-tab-count{font-size:15px;font-family:'Manrope',sans-serif;color:#EDEDEF;min-width:34px;text-align:right}",
   ".tk-fab{position:fixed;z-index:40;right:18px;bottom:max(20px,env(safe-area-inset-bottom));width:58px;height:58px;border:none;border-radius:50%;background:color-mix(in srgb,var(--mc) 22%,#111);color:var(--mc);font-size:28px;font-weight:300;line-height:1;box-shadow:0 10px 28px rgba(0,0,0,.45);cursor:pointer;display:flex;align-items:center;justify-content:center}",
   ".tk-sheet-bg{position:fixed;inset:0;z-index:80;background:rgba(6,8,16,.48);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:center;padding:24px}",
-  ".tk-sheet{position:relative;isolation:isolate;width:min(440px,100%);max-height:min(86vh,680px);overflow:auto;background:linear-gradient(168deg,rgba(255,255,255,.16),rgba(255,255,255,.04) 38%,rgba(8,8,14,.58));backdrop-filter:blur(48px) saturate(1.9);-webkit-backdrop-filter:blur(48px) saturate(1.9);border:1px solid transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.62),inset 0 -1px 1px rgba(0,0,0,.42),0 28px 70px rgba(0,0,0,.45);padding:22px 22px 18px;border-radius:28px}",
+  ".tk-sheet{position:relative;isolation:isolate;width:min(440px,100%);max-height:min(86vh,680px);overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(168deg,rgba(255,255,255,.16),rgba(255,255,255,.04) 38%,rgba(8,8,14,.58));backdrop-filter:blur(48px) saturate(1.9);-webkit-backdrop-filter:blur(48px) saturate(1.9);border:1px solid transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.62),inset 0 -1px 1px rgba(0,0,0,.42),0 28px 70px rgba(0,0,0,.45);padding:22px 0 12px;border-radius:28px}",
   ".tk-sheet::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:2;background:linear-gradient(155deg,rgba(255,255,255,.7),rgba(255,255,255,.12) 32%,rgba(255,255,255,.04) 55%,rgba(255,255,255,.22));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}",
   ".tk-sheet>*{position:relative;z-index:3}",
+  ".tk-sheet-scroll{flex:1;min-height:0;overflow:auto;padding:0 22px}",
+  ".tk-sheet-foot{flex:none;padding:4px 22px 0}",
   ".tk-sheet-kicker{margin:0 0 4px;font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:rgba(255,255,255,.45);font-family:'Manrope',sans-serif}",
   ".tk-sheet-h{margin:0 0 16px;font-family:'Syne',sans-serif;font-size:26px;font-weight:700;letter-spacing:-.04em;color:#fff}",
   ".tk-sheet-handle{display:none}",
@@ -150,7 +159,7 @@ var TASKS_CSS = [
   ".tk-chip.is-on{color:#fff;background:rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 1px rgba(0,0,0,.3)}",
   ".tk-sheet-go{width:100%;min-height:50px;margin-top:16px;border:none;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 1px rgba(0,0,0,.35);font-family:'Manrope',sans-serif;font-size:15px;font-weight:700;cursor:pointer;backdrop-filter:blur(20px)}",
   ".tk-sheet-cancel{width:100%;min-height:44px;margin-top:6px;border:none;background:transparent;color:rgba(255,255,255,.6);font-size:14px;cursor:pointer}",
-  "@media(max-width:719px){.tk-sheet-bg{padding:16px}.tk-sheet{width:min(440px,100%);max-height:88vh;padding:18px 16px 16px}}",
+  "@media(max-width:719px){.tk-sheet-bg{padding:16px}.tk-sheet{width:min(440px,100%);max-height:88vh;padding:18px 0 10px}.tk-sheet-scroll{padding:0 16px}.tk-sheet-foot{padding:4px 16px 0}}",
   "@media(max-width:719px){",
   ".tk-head{padding:12px;padding-top:max(12px,env(safe-area-inset-top))}",
   ".tk-head-inner{flex-direction:column;align-items:stretch}",
@@ -677,6 +686,12 @@ export default function Tasks() {
     setSubDraft("");
   }
 
+  function removeSubtask(id) {
+    setDraft(Object.assign({}, draft, {
+      subtasks: (draft.subtasks || []).filter(function(s) { return s.id !== id; }),
+    }));
+  }
+
   function toggleSubtask(taskId, subId) {
     setTasks(function(prev) {
       return prev.map(function(t) {
@@ -876,6 +891,7 @@ export default function Tasks() {
       {showForm ? (
         <div className="tk-sheet-bg" onClick={resetDraft}>
           <div className="tk-sheet" role="dialog" aria-modal="true" aria-label={editId ? "Editar tarefa" : "Nova tarefa"} onClick={function(e) { e.stopPropagation(); }}>
+            <div className="tk-sheet-scroll">
             <p className="tk-sheet-kicker">Tarefas</p>
             <h2 className="tk-sheet-h">{editId ? "Editar tarefa" : "Nova tarefa"}</h2>
             <input
@@ -918,8 +934,33 @@ export default function Tasks() {
             <textarea className="tk-in ui-in" value={draft.notes} rows={2} placeholder="Notas (opcional)"
               onChange={function(e) { setDraft(Object.assign({}, draft, { notes: e.target.value })); }}
               style={{ width: "100%", padding: "12px 4px", fontSize: 16, marginTop: 12, resize: "vertical" }} />
+            <p className="tk-lbl" style={{ margin: "16px 0 0" }}>Tarefas secundárias</p>
+            {(draft.subtasks || []).length ? (
+              <ul className="tk-draft-subs">
+                {(draft.subtasks || []).map(function(st) {
+                  return (
+                    <li key={st.id} className="tk-draft-sub">
+                      <span>{st.title}</span>
+                      <button type="button" aria-label="Remover tarefa secundária" onClick={function() { removeSubtask(st.id); }}>×</button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+            <div className="tk-sub-add">
+              <input className="tk-in ui-in" value={subDraft} placeholder="Adicionar um passo"
+                onChange={function(e) { setSubDraft(e.target.value); }}
+                onKeyDown={function(e) {
+                  if (e.key === "Enter") { e.preventDefault(); addSubtask(); }
+                }}
+                style={{ padding: "10px 4px", fontSize: 16 }} />
+              <button type="button" className="tk-sub-go" onClick={addSubtask}>Adicionar</button>
+            </div>
+            </div>
+            <div className="tk-sheet-foot">
             <button type="button" className="tk-sheet-go" onClick={function() { saveTask(); }}>{editId ? "Guardar" : "Adicionar"}</button>
             <button type="button" className="tk-sheet-cancel" onClick={resetDraft}>Cancelar</button>
+            </div>
           </div>
         </div>
       ) : null}
