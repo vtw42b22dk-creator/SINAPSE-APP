@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal, flushSync } from "react-dom";
 import * as journalStore from "../lib/journalStore";
 import * as attachmentsStore from "../lib/attachmentsStore";
 import { PageLoader } from "../components/PageLoader";
@@ -235,6 +236,37 @@ var JR_CSS = [
 
   ".gn-uploadmsg{margin:0 0 10px;font-size:11.5px;color:#A0A0A8;line-height:1.5;font-family:'Manrope',sans-serif}",
 
+  ".gn-summary .gn-block-head,.gn-summary .gn-doctools,.gn-summary .gn-sheetwrap{position:relative;z-index:4}",
+  ".gn-doctools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}",
+  ".gn-docfmt{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}",
+  ".gn-docsep{width:1px;height:16px;background:rgba(255,255,255,.14);margin:0 3px;flex-shrink:0}",
+  ".gn-docbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#C8C2B8;cursor:pointer;font-family:'Manrope',sans-serif;font-size:12px;line-height:1;padding:7px 10px;border-radius:999px;min-height:32px;touch-action:manipulation}",
+  ".gn-docbtn:hover{color:#F4F0E8;border-color:rgba(255,255,255,.22)}",
+  ".gn-docbtn:focus-visible{outline:1px solid var(--mc);outline-offset:1px}",
+  ".gn-docbtn.is-on{color:var(--nc);border-color:color-mix(in srgb,var(--nc) 50%,transparent);background:color-mix(in srgb,var(--nc) 16%,transparent)}",
+  ".gn-docbtn b{font-weight:700}",
+  ".gn-docbtn i{font-style:italic;font-family:Georgia,serif}",
+  ".gn-docbtn u{text-underline-offset:2px}",
+  ".gn-docactions{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}",
+  ".gn-docbtn--go{color:#F4F0E8;border-color:color-mix(in srgb,var(--mc) 45%,transparent);background:color-mix(in srgb,var(--mc) 16%,transparent)}",
+  ".gn-sheetwrap{background:rgba(0,0,0,.28);border-radius:18px;padding:22px 14px 32px;overflow:auto}",
+  ".gn-sheet{width:min(100%,740px);margin:0 auto;min-height:480px;box-sizing:border-box;padding:52px 58px 72px;background:#F7F4EE;color:#1C1916;border-radius:2px;box-shadow:0 16px 50px rgba(0,0,0,.35);outline:none;font-family:Georgia,'Times New Roman',serif;font-size:17px;line-height:1.75;letter-spacing:0;cursor:text;overflow-wrap:anywhere}",
+  ".gn-sheet::selection{background:#D9CDB4;color:#1C1916}",
+  ".gn-sheet.is-blank:before{content:attr(data-placeholder);color:#A39E94;pointer-events:none;font-family:'Manrope',sans-serif;font-size:15px}",
+  ".gn-sheet h1{font-family:'Syne',Georgia,sans-serif;font-size:32px;line-height:1.15;margin:0 0 14px;font-weight:700;letter-spacing:-.03em}",
+  ".gn-sheet h2{font-family:'Syne',Georgia,sans-serif;font-size:22px;line-height:1.25;margin:22px 0 8px;font-weight:700;letter-spacing:-.02em}",
+  ".gn-sheet p,.gn-sheet div{margin:0 0 .7em}",
+  ".gn-sheet ul,.gn-sheet ol{margin:0 0 .8em;padding-left:1.35em}",
+  ".gn-sheet li{margin:0 0 .2em}",
+  ".gn-sheet blockquote{margin:.8em 0;padding:0 0 0 14px;border-left:3px solid #C4B48A;color:#3F3A34}",
+  ".gn-sheet a{color:#2A3D66}",
+  ".gn-summary.is-full{position:fixed;inset:0;z-index:240;margin:0;width:100%;height:100%;max-height:100%;border-radius:0;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom));background:#0E0E12;overflow:hidden;box-shadow:none}",
+  ".gn-summary.is-full::before,.gn-summary.is-full::after{display:none}",
+  ".gn-summary.is-full .gn-block-fold{display:none}",
+  ".gn-summary.is-full .gn-x{opacity:1}",
+  ".gn-summary.is-full .gn-sheetwrap{flex:1;min-height:0;border-radius:0;background:transparent;padding:6px 0 28px}",
+  ".gn-summary.is-full .gn-sheet{min-height:calc(100% - 8px);width:min(820px,100%)}",
+
   /* ---------- responsive ---------- */
   "@media(max-width:720px){",
   ".nt-head{padding:max(12px,env(safe-area-inset-top)) 12px 12px;flex-wrap:wrap}",
@@ -285,6 +317,13 @@ var JR_CSS = [
   ".gn-upload{min-height:140px;font-size:14px;padding:18px}",
   ".gn-upload--doc{min-height:110px}",
   ".gn-doclink{padding:14px;min-height:52px;font-size:14px}",
+  ".gn-sheet{padding:28px 18px 40px;min-height:360px;font-size:16px}",
+  ".gn-sheet h1{font-size:26px}",
+  ".gn-sheet h2{font-size:20px}",
+  ".gn-docbtn{min-height:40px;padding:8px 12px}",
+  ".gn-docactions{margin-left:0;width:100%}",
+  ".gn-docactions .gn-docbtn{flex:1}",
+  ".gn-summary.is-full{padding:max(10px,env(safe-area-inset-top)) 10px max(12px,env(safe-area-inset-bottom))}",
   "}",
   "@media(pointer:coarse){",
   ".gn-hbtn{min-height:44px}",
@@ -322,7 +361,7 @@ function stripHtml(html) {
 function noteSnippet(spaceId, allBlocks) {
   var list = (allBlocks || []).filter(function(b) { return b.space_id === spaceId; }).sort(function(a, b) { return (a.order_index || 0) - (b.order_index || 0); });
   for (var i = 0; i < list.length; i++) {
-    if (list[i].type !== "title" && list[i].type !== "text") continue;
+    if (list[i].type !== "title" && list[i].type !== "text" && list[i].type !== "summary") continue;
     var t = stripHtml(list[i].content || "");
     if (t) return t;
   }
@@ -330,6 +369,8 @@ function noteSnippet(spaceId, allBlocks) {
 }
 
 function handleJournalCopy(e) {
+  var target = e.target;
+  if (target && target.closest && target.closest(".gn-sheet")) return;
   var sel = window.getSelection();
   if (!sel || sel.isCollapsed || !sel.toString().trim()) return;
   var text = sel.toString();
@@ -376,6 +417,23 @@ function IconDocument(props) {
     </svg>
   );
 }
+function IconSummary(props) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M7 3.5h6.2L18 8.2V19a1.2 1.2 0 0 1-1.2 1.2H7.2A1.2 1.2 0 0 1 6 19V4.7A1.2 1.2 0 0 1 7.2 3.5H7Z" />
+      <path d="M13 3.6V8h4.2" />
+      <path d="M8.5 12h7" strokeWidth="2.2" />
+      <path d="M8.5 15.4h5.2M8.5 18.2h3.4" />
+    </svg>
+  );
+}
+function IconExpand(props) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" width="14" height="14" {...props}>
+      <path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" />
+    </svg>
+  );
+}
 function IconFolder(props) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" {...props}>
@@ -412,7 +470,53 @@ function blockTypeMeta(type) {
   if (type === "title") return { label: "Título", Icon: IconTitle };
   if (type === "image") return { label: "Imagem", Icon: IconImage };
   if (type === "document") return { label: "Documento", Icon: IconDocument };
+  if (type === "summary") return { label: "Resumo", Icon: IconSummary };
   return { label: "Texto", Icon: IconParagraph };
+}
+
+function resumoFileName(title) {
+  var base = String(title || "").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!base) base = "Resumo";
+  return base.slice(0, 80);
+}
+
+function safeLink(url) {
+  var u = String(url || "").trim();
+  if (!u || /^\s*javascript:/i.test(u)) return "";
+  if (/^(https?:|mailto:|tel:)/i.test(u)) return u;
+  if (/^[\w.+-]+@[\w.-]+\.[a-z]{2,}$/i.test(u)) return "mailto:" + u;
+  return "https://" + u.replace(/^\/+/, "");
+}
+
+function tryCmd(cmd, value) {
+  try {
+    return document.execCommand(cmd, false, value == null ? null : value);
+  } catch (err) {
+    void err;
+    return false;
+  }
+}
+
+function downloadResumo(html, title) {
+  var name = resumoFileName(title);
+  var body = String(html || "").replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "");
+  var doc = [
+    "<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>",
+    "<head><meta charset='utf-8'><title>", escapeHtml(name), "</title>",
+    "<style>@page{size:A4;margin:2.2cm}body{font-family:Georgia,'Times New Roman',serif;font-size:12pt;line-height:1.65;color:#1c1916}h1{font-size:22pt;line-height:1.2}h2{font-size:16pt}blockquote{margin-left:0;padding-left:12px;border-left:3px solid #c4b48a;color:#3f3a34}a{color:#2a3d66}</style>",
+    "</head><body>",
+    body,
+    "</body></html>",
+  ].join("");
+  var blob = new Blob(["\ufeff", doc], { type: "application/msword" });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url;
+  a.download = name + ".doc";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
 }
 
 export default function Journal() {
@@ -1331,12 +1435,32 @@ export default function Journal() {
                       <button type="button" onClick={function() { addBlock("text"); }}><IconParagraph /> Texto</button>
                       <button type="button" onClick={function() { addBlock("image"); }}><IconImage /> {isMobile ? "Img" : "Imagem"}</button>
                       <button type="button" onClick={function() { addBlock("document"); }}><IconDocument /> {isMobile ? "Doc" : "Documento"}</button>
+                      <button type="button" onClick={function() { addBlock("summary"); }}><IconSummary /> Resumo</button>
                     </div>
                     {activeBlocks.length === 0 ? (
-                      <div className="gn-emptyblocks">Adiciona um título ou texto para começar.</div>
+                      <div className="gn-emptyblocks">Adiciona um título, texto ou resumo para começar.</div>
                     ) : (
                       <div data-stagger style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                         {activeBlocks.map(function(b) {
+                          if (b.type === "summary") {
+                            return (
+                              <SummaryDoc
+                                key={b.id}
+                                block={b}
+                                color={color}
+                                downloadName={activeSpace ? activeSpace.title : ""}
+                                collapsed={!!canvasCollapsed[b.id]}
+                                onToggleCollapse={function() { toggleCanvasBlockCollapse(b.id); }}
+                                onChange={updateBlock}
+                                onDelete={removeBlock}
+                                onEditStart={function(id) { editingBlockRef.current = id; }}
+                                onEditEnd={function() { editingBlockRef.current = null; }}
+                                registerFlush={registerFlush}
+                                unregisterFlush={unregisterFlush}
+                                editingEnabled={isHydrated}
+                              />
+                            );
+                          }
                           return (
                             <JournalBlock
                               key={b.id}
@@ -1419,6 +1543,307 @@ export default function Journal() {
       })() : null}
     </div>
   );
+}
+
+function SummaryDoc(props) {
+  var b = props.block;
+  var registerFlush = props.registerFlush;
+  var unregisterFlush = props.unregisterFlush;
+  var onChange = props.onChange;
+  var onDelete = props.onDelete;
+  var onEditStart = props.onEditStart;
+  var onEditEnd = props.onEditEnd;
+  var onToggleCollapse = props.onToggleCollapse;
+  var downloadName = props.downloadName;
+  var editingEnabled = props.editingEnabled;
+  var collapsed = props.collapsed;
+  var color = props.color;
+  var editorRef = useRef(null);
+  var shellRef = useRef(null);
+  var latestHtml = useRef(b.content || "");
+  var saveTimer = useRef(null);
+  var focusedRef = useRef(false);
+  var rangeRef = useRef(null);
+  var syncRef = useRef(function() {});
+  var fullS = useState(false);
+  var full = fullS[0], setFull = fullS[1];
+  var blankS = useState(function() { return !stripHtml(b.content || ""); });
+  var blank = blankS[0], setBlank = blankS[1];
+  var fmtS = useState({ bold: false, italic: false, underline: false, ul: false, ol: false, block: "" });
+  var fmt = fmtS[0], setFmt = fmtS[1];
+  var meta = blockTypeMeta("summary");
+
+  function rememberRange() {
+    var el = editorRef.current;
+    var sel = window.getSelection();
+    if (!el || !sel || !sel.rangeCount) return;
+    var node = sel.anchorNode;
+    if (!node || !el.contains(node)) return;
+    var saved = null;
+    try {
+      saved = sel.getRangeAt(0).cloneRange();
+    } catch (err) {
+      void err;
+    }
+    if (saved) rangeRef.current = saved;
+  }
+
+  function restoreRange() {
+    var el = editorRef.current;
+    if (!el) return;
+    el.focus();
+    var range = rangeRef.current;
+    if (!range) return;
+    var sel = window.getSelection();
+    if (!sel) return;
+    sel.removeAllRanges();
+    try {
+      sel.addRange(range);
+    } catch (err) {
+      void err;
+    }
+  }
+
+  function readFmt() {
+    var next = { bold: false, italic: false, underline: false, ul: false, ol: false, block: "" };
+    try {
+      next.bold = !!document.queryCommandState("bold");
+      next.italic = !!document.queryCommandState("italic");
+      next.underline = !!document.queryCommandState("underline");
+      next.ul = !!document.queryCommandState("insertUnorderedList");
+      next.ol = !!document.queryCommandState("insertOrderedList");
+      next.block = String(document.queryCommandValue("formatBlock") || "").replace(/[<>]/g, "").toLowerCase();
+    } catch (err) {
+      void err;
+    }
+    setFmt(function(prev) {
+      if (prev.bold === next.bold && prev.italic === next.italic && prev.underline === next.underline && prev.ul === next.ul && prev.ol === next.ol && prev.block === next.block) return prev;
+      return next;
+    });
+  }
+
+  function pushContent() {
+    onChange(b.id, { content: latestHtml.current });
+  }
+
+  function syncFromDom() {
+    var html = editorRef.current ? editorRef.current.innerHTML : latestHtml.current;
+    latestHtml.current = html;
+    var empty = !stripHtml(html);
+    setBlank(function(prev) { return prev === empty ? prev : empty; });
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(pushContent, 300);
+  }
+
+  function syncText() {
+    clearTimeout(saveTimer.current);
+    if (editorRef.current) latestHtml.current = editorRef.current.innerHTML;
+    pushContent();
+  }
+
+  useEffect(function() {
+    syncRef.current = syncText;
+  });
+
+  useLayoutEffect(function() {
+    var el = editorRef.current;
+    if (!el) return;
+    el.innerHTML = b.content || "";
+    latestHtml.current = el.innerHTML;
+    tryCmd("styleWithCSS", false);
+    tryCmd("defaultParagraphSeparator", "p");
+  // Conteúdo só quando o bloco muda: repor o HTML a cada gravação perde o cursor.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [b.id]);
+
+  useLayoutEffect(function() {
+    var el = editorRef.current;
+    if (!el) return;
+    var html = latestHtml.current || "";
+    if (html && el.innerHTML !== html) el.innerHTML = html;
+  }, [full]);
+
+  useEffect(function() {
+    if (stripHtml(b.content || "")) return;
+    if (Date.now() - (b.updated || 0) > 4000) return;
+    var node = shellRef.current;
+    if (node && node.scrollIntoView) node.scrollIntoView({ block: "center", behavior: "smooth" });
+    if (editorRef.current) editorRef.current.focus();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [b.id]);
+
+  useEffect(function() {
+    return function() {
+      clearTimeout(saveTimer.current);
+      syncRef.current();
+    };
+  }, [b.id]);
+
+  useEffect(function() {
+    var id = b.id;
+    function flush() { syncRef.current(); }
+    if (registerFlush) registerFlush(id, flush);
+    return function() {
+      if (unregisterFlush) unregisterFlush(id);
+    };
+  }, [b.id, registerFlush, unregisterFlush]);
+
+  useEffect(function() {
+    function onSel() {
+      if (!focusedRef.current) return;
+      rememberRange();
+      readFmt();
+    }
+    document.addEventListener("selectionchange", onSel);
+    return function() { document.removeEventListener("selectionchange", onSel); };
+  });
+
+  useEffect(function() {
+    if (!full) return undefined;
+    var node = shellRef.current;
+    var prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function onKey(e) {
+      if (e.key === "Escape") setFull(false);
+    }
+    function onFs() {
+      if (!document.fullscreenElement) setFull(false);
+    }
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("fullscreenchange", onFs);
+    return function() {
+      document.body.style.overflow = prev;
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("fullscreenchange", onFs);
+      var fs = document.fullscreenElement;
+      if (fs && node && (fs === node || fs.contains(node)) && document.exitFullscreen) {
+        document.exitFullscreen().catch(function() { return null; });
+      }
+    };
+  }, [full, setFull]);
+
+  function apply(cmd, value) {
+    restoreRange();
+    tryCmd("styleWithCSS", false);
+    tryCmd(cmd, value);
+    syncFromDom();
+    rememberRange();
+    readFmt();
+  }
+
+  function formatBlock(tag) {
+    restoreRange();
+    if (!tryCmd("formatBlock", tag)) tryCmd("formatBlock", "<" + tag + ">");
+    syncFromDom();
+    rememberRange();
+    readFmt();
+  }
+
+  function addLink() {
+    rememberRange();
+    var url = safeLink(window.prompt("Link") || "");
+    if (!url) return;
+    apply("createLink", url);
+  }
+
+  function clearFmt() {
+    restoreRange();
+    tryCmd("removeFormat", null);
+    tryCmd("formatBlock", "p");
+    syncFromDom();
+    rememberRange();
+    readFmt();
+  }
+
+  function enterFull() {
+    rememberRange();
+    flushSync(function() { setFull(true); });
+    restoreRange();
+    var node = shellRef.current;
+    if (node && !document.fullscreenElement && node.requestFullscreen) {
+      node.requestFullscreen().catch(function() { return null; });
+    }
+  }
+
+  function leaveFull() {
+    rememberRange();
+    flushSync(function() { setFull(false); });
+    restoreRange();
+  }
+
+  function holdMouse(e) {
+    if (e.pointerType === "mouse") e.preventDefault();
+  }
+
+  var node = (
+    <div ref={shellRef} className={"gn-block glass gn-summary" + (collapsed ? " is-collapsed" : "") + (full ? " is-full" : "")} style={{ "--nc": color }}>
+      <div
+        className="gn-block-head"
+        title={full ? "Resumo" : "Duplo clique para minimizar"}
+        onDoubleClick={function(e) {
+          if (full) return;
+          if (e.target.closest(".gn-x")) return;
+          if (onToggleCollapse) onToggleCollapse();
+        }}
+      >
+        <span className="gn-type"><meta.Icon /> {meta.label}</span>
+        <span className="gn-block-fold">{collapsed ? "Expandir" : "Minimizar"}</span>
+        <button type="button" className="gn-x" aria-label="Eliminar resumo" onClick={function() { onDelete(b.id); }} style={{ width: 26, height: 26, fontSize: 15 }}>×</button>
+      </div>
+      <div className="gn-doctools">
+        <div className="gn-docfmt">
+          <button type="button" className={"gn-docbtn" + (fmt.bold ? " is-on" : "")} title="Negrito" aria-label="Negrito" aria-pressed={fmt.bold} onPointerDown={holdMouse} onClick={function() { apply("bold"); }}><b>N</b></button>
+          <button type="button" className={"gn-docbtn" + (fmt.italic ? " is-on" : "")} title="Itálico" aria-label="Itálico" aria-pressed={fmt.italic} onPointerDown={holdMouse} onClick={function() { apply("italic"); }}><i>I</i></button>
+          <button type="button" className={"gn-docbtn" + (fmt.underline ? " is-on" : "")} title="Sublinhado" aria-label="Sublinhado" aria-pressed={fmt.underline} onPointerDown={holdMouse} onClick={function() { apply("underline"); }}><u>S</u></button>
+          <span className="gn-docsep" />
+          <button type="button" className={"gn-docbtn" + (fmt.block === "h1" ? " is-on" : "")} title="Título" aria-label="Título" aria-pressed={fmt.block === "h1"} onPointerDown={holdMouse} onClick={function() { formatBlock("h1"); }}>H1</button>
+          <button type="button" className={"gn-docbtn" + (fmt.block === "h2" ? " is-on" : "")} title="Subtítulo" aria-label="Subtítulo" aria-pressed={fmt.block === "h2"} onPointerDown={holdMouse} onClick={function() { formatBlock("h2"); }}>H2</button>
+          <span className="gn-docsep" />
+          <button type="button" className={"gn-docbtn" + (fmt.ul ? " is-on" : "")} title="Lista" aria-label="Lista" aria-pressed={fmt.ul} onPointerDown={holdMouse} onClick={function() { apply("insertUnorderedList"); }}>Lista</button>
+          <button type="button" className={"gn-docbtn" + (fmt.ol ? " is-on" : "")} title="Lista numerada" aria-label="Lista numerada" aria-pressed={fmt.ol} onPointerDown={holdMouse} onClick={function() { apply("insertOrderedList"); }}>1.</button>
+          <button type="button" className={"gn-docbtn" + (fmt.block === "blockquote" ? " is-on" : "")} title="Citação" aria-label="Citação" aria-pressed={fmt.block === "blockquote"} onPointerDown={holdMouse} onClick={function() { formatBlock("blockquote"); }}>“ ”</button>
+          <button type="button" className="gn-docbtn" title="Ligação" aria-label="Ligação" onPointerDown={holdMouse} onClick={addLink}>Link</button>
+          <button type="button" className="gn-docbtn" title="Limpar formatação" aria-label="Limpar formatação" onPointerDown={holdMouse} onClick={clearFmt}>Limpar</button>
+        </div>
+        <div className="gn-docactions">
+          <button type="button" className="gn-docbtn gn-docbtn--go" onClick={function() { syncText(); downloadResumo(latestHtml.current, downloadName); }}>Descarregar</button>
+          {full ? (
+            <button type="button" className="gn-docbtn" onClick={leaveFull}>Sair</button>
+          ) : (
+            <button type="button" className="gn-docbtn" onClick={enterFull}><IconExpand /> Ecrã inteiro</button>
+          )}
+        </div>
+      </div>
+      <div className="gn-sheetwrap">
+        <div
+          ref={editorRef}
+          className={"gn-sheet" + (blank ? " is-blank" : "")}
+          contentEditable={editingEnabled !== false}
+          suppressContentEditableWarning
+          role="textbox"
+          aria-multiline="true"
+          aria-label="Resumo"
+          spellCheck
+          data-placeholder="Começa a escrever o resumo…"
+          onInput={syncFromDom}
+          onFocus={function() {
+            focusedRef.current = true;
+            tryCmd("styleWithCSS", false);
+            tryCmd("defaultParagraphSeparator", "p");
+            if (onEditStart) onEditStart(b.id);
+          }}
+          onBlur={function() {
+            focusedRef.current = false;
+            syncText();
+            if (onEditEnd) onEditEnd();
+          }}
+        />
+      </div>
+    </div>
+  );
+
+  if (full && typeof document !== "undefined") return createPortal(node, document.body);
+  return node;
 }
 
 function JournalBlock(props) {
