@@ -15,7 +15,9 @@ var CSS = [
   ".vx-toast{margin:0;padding:12px 14px;border-radius:18px;background:linear-gradient(168deg,rgba(255,255,255,.16),rgba(8,8,14,.55));border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 16px 40px rgba(0,0,0,.35);backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6);color:#F4F2EF;font-family:'Manrope',sans-serif;font-size:13.5px;line-height:1.45}",
   ".vx-toast.is-bad{border-color:rgba(200,145,145,.55)}",
   ".vx-pill{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 8px 8px 14px;border-radius:999px;background:linear-gradient(168deg,rgba(255,255,255,.18),rgba(8,8,14,.62));border:1px solid rgba(255,255,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 18px 50px rgba(0,0,0,.38);backdrop-filter:blur(28px) saturate(1.7);-webkit-backdrop-filter:blur(28px) saturate(1.7);color:#F4F2EF}",
-  ".vx-pill.is-on{border-color:rgba(127,186,150,.7)}",
+  ".vx-pill.is-on,.vx-pill.is-talk{border-color:rgba(127,186,150,.7)}",
+  ".vx-pill.is-talk{border-radius:22px}",
+  ".vx-pill.is-talk .vx-live{white-space:normal}",
   ".vx-dot{width:8px;height:8px;border-radius:50%;background:#7FBA96;box-shadow:0 0 0 0 rgba(127,186,150,.7);flex:0 0 auto}",
   ".vx-pill.is-on .vx-dot{animation:vxPulse 1.4s ease-out infinite}",
   "@keyframes vxPulse{70%{box-shadow:0 0 0 8px rgba(127,186,150,0)}100%{box-shadow:0 0 0 0 rgba(127,186,150,0)}}",
@@ -65,7 +67,89 @@ export default function VoiceCommand() {
   var toggleRef = useRef(function() {});
   var codeRef = useRef({ buf: "", last: 0 });
   var retriesRef = useRef(0);
+  var dialogueRef = useRef([]);
+  var talkGen = useRef(0);
   phaseRef.current = phase;
+
+  function stopSpeaking() {
+    talkGen.current += 1;
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch { /* sem voz */ }
+  }
+
+  function speakThenListen(phrase) {
+    var gen = talkGen.current + 1;
+    talkGen.current = gen;
+    phaseRef.current = "talk";
+    setPhase("talk");
+    setText(phrase);
+    var synth = window.speechSynthesis;
+    if (!synth || !window.SpeechSynthesisUtterance) {
+      startRef.current();
+      return;
+    }
+    try { synth.cancel(); } catch { /* já parado */ }
+    var utter = new SpeechSynthesisUtterance(phrase);
+    utter.lang = "pt-PT";
+    utter.rate = 1.02;
+    var voices = [];
+    try { voices = synth.getVoices() || []; } catch { /* sem vozes */ }
+    var voice = null;
+    var i;
+    for (i = 0; i < voices.length; i++) {
+      var lang = String(voices[i].lang || "").toLowerCase();
+      if (lang.indexOf("pt-pt") === 0 || lang === "pt_pt") { voice = voices[i]; break; }
+    }
+    if (!voice) {
+      for (i = 0; i < voices.length; i++) {
+        if (String(voices[i].lang || "").toLowerCase().indexOf("pt") === 0) { voice = voices[i]; break; }
+      }
+    }
+    if (voice) utter.voice = voice;
+    var opened = false;
+    function open() {
+      if (opened || talkGen.current !== gen) return;
+      opened = true;
+      if (phaseRef.current !== "talk") return;
+      startRef.current();
+    }
+    utter.onend = open;
+    utter.onerror = open;
+    var wait = Math.min(14000, 1600 + phrase.length * 70);
+    setTimeout(function() {
+      if (talkGen.current !== gen) return;
+      try { synth.cancel(); } catch { /* já parado */ }
+      open();
+    }, wait);
+    try { synth.speak(utter); } catch { open(); }
+  }
+
+  function applyVoice(said, result) {
+    var askText = result && result.ask ? String(result.ask).trim() : "";
+    if (askText) {
+      var asked = dialogueRef.current.filter(function(turn) { return turn.role === "model"; }).length;
+      if (asked >= 3) {
+        dialogueRef.current = [];
+        phaseRef.current = "idle";
+        setPhase("idle");
+        setText("");
+        pushToast("Não consegui perceber. Diz numa frase mais curta.", true);
+        return;
+      }
+      dialogueRef.current = dialogueRef.current.concat([
+        { role: "user", text: said },
+        { role: "model", text: askText },
+      ]).slice(-8);
+      pushToast(askText, false);
+      speakThenListen(askText);
+      return;
+    }
+    dialogueRef.current = [];
+    phaseRef.current = "idle";
+    setPhase("idle");
+    setText("");
+    pushToast(result && result.message ? result.message : "Feito.", !(result && result.ok));
+    if (result && result.navigate) navigate(result.navigate);
+  }
 
   function pushToast(message, bad) {
     var id = toastId.current++;
@@ -111,12 +195,8 @@ export default function VoiceCommand() {
     phaseRef.current = "think";
     setPhase("think");
     setText(said);
-    interpretVoice(said).then(function(result) {
-      phaseRef.current = "idle";
-      setPhase("idle");
-      setText("");
-      pushToast(result && result.message ? result.message : "Feito.", !(result && result.ok));
-      if (result && result.navigate) navigate(result.navigate);
+    interpretVoice(said, dialogueRef.current.slice()).then(function(result) {
+      applyVoice(said, result);
     }).catch(function(error) {
       phaseRef.current = "idle";
       setPhase("idle");
@@ -215,6 +295,11 @@ export default function VoiceCommand() {
 
   function toggle() {
     if (phaseRef.current === "think") return;
+    if (phaseRef.current === "talk") {
+      stopSpeaking();
+      start();
+      return;
+    }
     if (phaseRef.current === "listen") stopRef.current(true);
     else start();
   }
@@ -224,9 +309,11 @@ export default function VoiceCommand() {
 
   useEffect(function() {
     function onKeyDown(event) {
-      if (event.key === "Escape" && phaseRef.current === "listen") {
+      if (event.key === "Escape" && (phaseRef.current === "listen" || phaseRef.current === "talk")) {
         event.preventDefault();
         event.stopPropagation();
+        stopSpeaking();
+        dialogueRef.current = [];
         stopRef.current(false);
         return;
       }
@@ -240,8 +327,16 @@ export default function VoiceCommand() {
       if (next.matched) toggleRef.current();
     }
     window.addEventListener("keydown", onKeyDown, true);
+    var synth = window.speechSynthesis;
+    function warmVoices() { try { synth.getVoices(); } catch { /* sem vozes ainda */ } }
+    if (synth) {
+      warmVoices();
+      synth.addEventListener("voiceschanged", warmVoices);
+    }
     return function() {
       window.removeEventListener("keydown", onKeyDown, true);
+      if (synth) synth.removeEventListener("voiceschanged", warmVoices);
+      stopSpeaking();
       cleanupRec();
     };
   }, []);
@@ -295,12 +390,8 @@ export default function VoiceCommand() {
     }
     phaseRef.current = "think";
     setPhase("think");
-    interpretVoice(pending).then(function(result) {
-      phaseRef.current = "idle";
-      setPhase("idle");
-      setText("");
-      pushToast(result && result.message ? result.message : "Feito.", !(result && result.ok));
-      if (result && result.navigate) navigate(result.navigate);
+    interpretVoice(pending, dialogueRef.current.slice()).then(function(result) {
+      applyVoice(pending, result);
     }).catch(function(error) {
       phaseRef.current = "idle";
       setPhase("idle");
@@ -311,9 +402,11 @@ export default function VoiceCommand() {
   var groups = toolsByGroup();
   var hint = phase === "think"
     ? "A interpretar…"
-    : phase === "listen"
-      ? (text || "A ouvir… podes pensar")
-      : "0sina";
+    : phase === "talk"
+      ? (text || "A perguntar…")
+      : phase === "listen"
+        ? (text || (dialogueRef.current.length ? "A ouvir a resposta… podes pensar" : "A ouvir… podes pensar"))
+        : "0sina";
 
   return createPortal(
     <div>
@@ -327,7 +420,7 @@ export default function VoiceCommand() {
         {help ? (
           <div className="vx-sheet" role="dialog" aria-label="Comandos de voz">
             <h2>Comandos de voz</h2>
-            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. Dá para pedir subtarefas, notas, agenda, wishlist, dinheiro, foco, projetos, sinapses e a Vinted.</p>
+            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. Se o pedido não estiver claro, ele pergunta em voz alta e fica à espera da resposta. Dá para pedir subtarefas, notas, agenda, wishlist, dinheiro, foco, projetos, sinapses e a Vinted.</p>
             <p>No Windows, fora do site, <a href="SinapseVoz.bat" download>descarrega o SinapseVoz</a> e abre-o uma vez. Se o Chrome avisar, confirma. A partir daí o 0sina funciona em qualquer programa.</p>
             <p>São {groups.reduce(function(n, group) { return n + group.items.length; }, 0)} comandos.</p>
             {groups.map(function(group) {
@@ -355,7 +448,7 @@ export default function VoiceCommand() {
             <button type="submit">Guardar</button>
           </form>
         ) : null}
-        <div className={"vx-pill" + (phase === "listen" ? " is-on" : "")}>
+        <div className={"vx-pill" + (phase === "listen" ? " is-on" : "") + (phase === "talk" ? " is-talk" : "")}>
           <span className="vx-dot" aria-hidden="true" />
           <span className={"vx-live" + (text || phase === "listen" ? "" : " is-dim")} aria-live="polite">{hint}</span>
           <button type="button" className="vx-btn" aria-label="Lista de comandos" onClick={function() { setHelp(function(open) { return !open; }); }}>?</button>

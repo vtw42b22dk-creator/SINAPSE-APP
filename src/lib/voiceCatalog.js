@@ -293,14 +293,15 @@ export var VOICE_TOOLS = [
     []),
 
   tool("Notas", "criar_nota",
-    "Acrescenta um bloco de texto a um espaço do diário (journal_spaces / journal_blocks). Cria o espaço se não existir.",
-    "escreve nas notas: ideia para o aquário",
+    "Acrescenta blocos a um caderno (journal_spaces / journal_blocks). Cria o caderno se não existir. título, texto, resumo, documento e imagem são TIPOS de bloco, nunca o texto do título. Vários tipos vão em blocos, separados por ponto e vírgula. Um documento ou uma imagem ficam vazios para a pessoa escolher o ficheiro.",
+    "adiciona uma nota com um resumo e um documento",
     {
-      texto: str("Conteúdo"),
-      espaco: str("Nome do espaço. Por omissão Voz"),
-      tipo: str("texto, titulo ou resumo"),
+      blocos: str("Blocos separados por ; . Cada um: texto, titulo, resumo, documento ou imagem. O conteúdo, se houver, vai depois de : . Ex.: resumo: a água está verde; documento"),
+      texto: str("Conteúdo de um único bloco, quando não há lista de blocos"),
+      espaco: str("Nome do caderno. Por omissão Voz"),
+      tipo: str("texto, titulo, resumo, documento ou imagem. Só para um bloco com texto"),
     },
-    ["texto"]),
+    []),
   tool("Notas", "criar_espaco_notas",
     "Cria um espaço (caderno) nas notas.",
     "cria o caderno de notas Receitas",
@@ -585,6 +586,11 @@ export var VOICE_TOOLS = [
     "procura aquário",
     { texto: str("O que procurar") },
     ["texto"]),
+  tool("Diálogo", "perguntar",
+    "Usa só esta ferramenta quando o pedido for ambíguo, incompleto ou tiver mais do que uma leitura. Faz uma pergunta curta e não cries, edites nem apagues nada nesse turno. A pessoa responde a seguir, em voz.",
+    "queres o resumo, o documento, ou os dois?",
+    { pergunta: str("Uma pergunta curta, em português de Portugal, para a pessoa responder") },
+    ["pergunta"]),
 ];
 
 export function geminiDeclarations() {

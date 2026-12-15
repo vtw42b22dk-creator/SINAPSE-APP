@@ -28,6 +28,7 @@ import {
   normColumn,
   normPriority,
   normTime,
+  noteBlocksFrom,
   resolveDay,
   scoreMatch,
   snapDuration,
@@ -835,22 +836,64 @@ async function ensureNoteSpace(name, color) {
   return { space: space, spaces: (spaces || []).concat([space]), created: true };
 }
 
-function noteKind(raw) {
-  var text = fold(raw);
-  if (/titulo/.test(text)) return "title";
-  if (/resumo/.test(text)) return "summary";
-  return "text";
+function noteBit(kind, count) {
+  var names = {
+    title: ["um título", "títulos"],
+    summary: ["um resumo", "resumos"],
+    document: ["um documento", "documentos"],
+    image: ["uma imagem", "imagens"],
+    text: ["um texto", "textos"],
+  };
+  var pair = names[kind] || [kind, kind];
+  return count === 1 ? pair[0] : count + " " + pair[1];
+}
+
+function noteCreatedMessage(blocks, spaceTitle) {
+  var counts = {};
+  var order = [];
+  blocks.forEach(function(block) {
+    if (!counts[block.kind]) order.push(block.kind);
+    counts[block.kind] = (counts[block.kind] || 0) + 1;
+  });
+  var bits = order.map(function(kind) { return noteBit(kind, counts[kind]); });
+  var list = bits.length < 2 ? bits[0] : bits.slice(0, -1).join(", ") + " e " + bits[bits.length - 1];
+  var file = blocks.some(function(block) { return block.kind === "document" || block.kind === "image"; });
+  return "Criei " + list + " em «" + spaceTitle + "»." + (file ? " O ficheiro escolhes tu na nota." : "");
 }
 
 async function criarNota(args) {
-  var text = String(args.texto || "").trim();
-  if (!text) return fail("Falta o texto da nota.");
+  var blocks = noteBlocksFrom(args);
+  if (!blocks.length) {
+    return {
+      ok: true,
+      message: "Queres um texto, um título, um resumo, um documento ou uma imagem?",
+      ask: "Queres um texto, um título, um resumo, um documento ou uma imagem?",
+    };
+  }
+  pauseCloudPull(12000, "journal_blocks");
   var ensured = await ensureNoteSpace(args.espaco);
-  var html = escapeHtml(text).replace(/\n/g, "<br/>");
-  var kind = noteKind(args.tipo);
-  await journalStore.appendBlock(ensured.space.id, kind, html, { source: "voice" });
-  var label = kind === "title" ? "Título" : kind === "summary" ? "Resumo" : "Nota";
-  return done(label + " guardado em «" + ensured.space.title + "».", ["journal_spaces", "journal_blocks"]);
+  var existing = await journalStore.loadBlocks();
+  var now = Date.now();
+  var created = blocks.map(function(block, index) {
+    var file = block.kind === "document" || block.kind === "image";
+    var named = file && block.text && !/^https?:/i.test(block.text);
+    var content = named ? "" : (block.text ? escapeHtml(block.text).replace(/\n/g, "<br/>") : "");
+    var meta = { source: "voice" };
+    if (named) meta.name = block.text;
+    return Object.assign(journalStore.newBlock(ensured.space.id, block.kind), {
+      content: content,
+      meta: meta,
+      order_index: Math.floor(now / 1000) + index,
+      updated: now + index,
+    });
+  });
+  await journalStore.saveBlocks((existing || []).concat(created));
+  var openFile = created.some(function(block) { return block.type === "document" || block.type === "image"; });
+  return done(
+    noteCreatedMessage(blocks, ensured.space.title),
+    ["journal_spaces", "journal_blocks"],
+    openFile ? { navigate: "/journal" } : null
+  );
 }
 
 async function criarEspacoNotas(args) {
@@ -928,6 +971,14 @@ async function apagarEspacoNotas(args) {
   await journalStore.saveSpaces(nextSpaces);
   await journalStore.saveBlocks(nextBlocks);
   return done("Apaguei o caderno «" + picked.item.title + "».", ["journal_spaces", "journal_blocks"]);
+}
+
+function perguntar(args) {
+  var pergunta = String(args.pergunta || "").trim();
+  if (!pergunta) {
+    pergunta = "Não percebi. Podes dizer de outra forma?";
+  }
+  return { ok: true, message: pergunta, ask: pergunta };
 }
 
 async function ocultarNota(args) {
@@ -1758,6 +1809,7 @@ var HANDLERS = {
   criar_espaco_notas: criarEspacoNotas,
   renomear_espaco_notas: renomearEspacoNotas,
   apagar_nota: apagarNota,
+  perguntar: perguntar,
   editar_nota: editarNota,
   apagar_espaco_notas: apagarEspacoNotas,
   ocultar_nota: ocultarNota,
@@ -1859,13 +1911,33 @@ export async function buildVoiceContext() {
     var wishes = (await wishlistStore.loadItemsLocal()).filter(function(item) { return !item.purchased; });
     lines.push("Wishlist por comprar: " + wishes.slice(0, 15).map(function(item) { return item.title; }).join("; "));
   } catch (e) {}
+  try {
+    var spaces = await journalStore.loadSpacesLocal();
+    lines.push("Cadernos de notas: " + (spaces || []).slice(0, 12).map(function(space) { return space.title; }).join("; "));
+  } catch (e) {}
   return lines.join("\n");
 }
 
+function clarify(result) {
+  if (!result || result.ask || result.ok) return result;
+  if (/^(falta|diz |não percebi|nao percebi|qual )/i.test(result.message || "")) {
+    return { ok: true, message: result.message, ask: result.message };
+  }
+  return result;
+}
+
 export async function executeVoiceCalls(calls) {
+  var list = calls || [];
+  var question = list.find(function(call) { return call && call.name === "perguntar"; });
+  if (question) {
+    var qargs = question.args || {};
+    if (typeof qargs === "string") {
+      try { qargs = JSON.parse(qargs); } catch (e) { qargs = {}; }
+    }
+    return perguntar(qargs);
+  }
   var results = [];
   var navigate = "";
-  var list = calls || [];
   var i;
   for (i = 0; i < list.length && i < 12; i++) {
     var call = list[i] || {};
@@ -1880,7 +1952,9 @@ export async function executeVoiceCalls(calls) {
     } catch (error) {
       result = fail(error && error.message ? error.message : "Não consegui concluir o pedido.");
     }
-    results.push(result || fail("Sem resposta."));
+    result = clarify(result || fail("Sem resposta."));
+    if (result && result.ask) return { ok: true, message: result.ask, ask: result.ask, navigate: "" };
+    results.push(result);
     if (result && result.navigate) navigate = result.navigate;
     if (!result || !result.ok) break;
   }

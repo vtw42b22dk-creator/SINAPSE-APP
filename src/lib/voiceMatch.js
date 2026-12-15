@@ -206,3 +206,88 @@ export function clip(value, max) {
   if (text.length <= max) return text;
   return text.slice(0, max - 1) + "…";
 }
+
+var NOTE_KINDS = {
+  titulo: "title",
+  title: "title",
+  resumo: "summary",
+  summary: "summary",
+  documento: "document",
+  document: "document",
+  doc: "document",
+  ficheiro: "document",
+  arquivo: "document",
+  imagem: "image",
+  image: "image",
+  foto: "image",
+  texto: "text",
+  text: "text",
+  paragrafo: "text",
+  nota: "text",
+};
+
+function bareNoteKind(raw) {
+  var text = fold(raw);
+  var guard = 0;
+  while (guard < 6) {
+    var next = text.replace(/^(com|um|uma|uns|umas|o|a|os|as|de|do|da|para|meu|minha|novo|nova|tambem)\s+/, "");
+    if (next === text) break;
+    text = next;
+    guard += 1;
+  }
+  return NOTE_KINDS[text] || "";
+}
+
+function kindsInPhrase(raw) {
+  var text = fold(raw);
+  if (!text) return [];
+  var parts = text.split(/\s+(?:e|ou)\s+|,/).map(function(part) { return part.trim(); }).filter(Boolean);
+  if (!parts.length) return [];
+  var kinds = [];
+  var i;
+  for (i = 0; i < parts.length; i++) {
+    var kind = bareNoteKind(parts[i]);
+    if (!kind) return [];
+    kinds.push(kind);
+  }
+  return kinds;
+}
+
+function pushNoteBlock(blocks, kind, text) {
+  if (!kind) return;
+  blocks.push({ kind: kind, text: String(text || "").trim() });
+}
+
+/** Lê blocos de uma nota. «resumo e documento» são tipos, não o texto de um título. */
+export function noteBlocksFrom(args) {
+  var source = args || {};
+  var blocks = [];
+  String(source.blocos || "").split(/[;\n|]/).forEach(function(piece) {
+    piece = piece.trim();
+    if (!piece) return;
+    var together = kindsInPhrase(piece);
+    if (together.length > 1 || (together.length === 1 && bareNoteKind(piece))) {
+      together.forEach(function(kind) { pushNoteBlock(blocks, kind, ""); });
+      return;
+    }
+    var typed = piece.match(/^([^:]{1,32})\s*:\s*([\s\S]*)$/);
+    if (typed && bareNoteKind(typed[1])) {
+      pushNoteBlock(blocks, bareNoteKind(typed[1]), typed[2]);
+      return;
+    }
+    pushNoteBlock(blocks, "text", piece);
+  });
+  var text = String(source.texto || "").trim();
+  var phrase = kindsInPhrase(text);
+  if (phrase.length) {
+    phrase.forEach(function(kind) {
+      var exists = blocks.some(function(block) { return block.kind === kind; });
+      if (!exists) pushNoteBlock(blocks, kind, "");
+    });
+  } else if (text) {
+    pushNoteBlock(blocks, bareNoteKind(source.tipo) || "text", text);
+  } else if (!blocks.length && bareNoteKind(source.tipo)) {
+    pushNoteBlock(blocks, bareNoteKind(source.tipo), "");
+  }
+  return blocks;
+}
