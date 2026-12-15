@@ -164,13 +164,14 @@ export default function VoiceCommand() {
     try { synth.cancel(); } catch { /* já parado */ }
     var utter = new SpeechSynthesisUtterance(phrase);
     utter.lang = "pt-PT";
-    utter.rate = 0.96;
-    utter.pitch = 1.04;
+    utter.rate = 0.94;
     var voices = [];
     try { voices = synth.getVoices() || []; } catch { /* sem vozes */ }
     var pt = voices.filter(function(voice) { return /^pt/i.test(voice.lang || ""); });
-    var nice = pt.filter(function(voice) { return /natural|neural|google|online|premium/i.test(voice.name || ""); });
-    if (nice[0] || pt[0]) utter.voice = nice[0] || pt[0];
+    var male = pt.filter(function(voice) { return /daniel|male|homem|hugo/i.test(voice.name || ""); });
+    if (male[0]) utter.voice = male[0];
+    else if (pt[0]) utter.voice = pt[0];
+    utter.pitch = male[0] ? 0.95 : 0.82;
     utter.onend = done;
     utter.onerror = done;
     try { synth.speak(utter); } catch { done(); }
@@ -600,7 +601,7 @@ export default function VoiceCommand() {
                         pushToast("Primeiro guarda a chave, para eu poder falar.", true);
                         return;
                       }
-                      say("Olá. Esta é a voz " + choice.label.toLowerCase() + ".");
+                      say("Olá, Martim. Esta é a voz " + choice.label.toLowerCase() + ".");
                     }}
                   >{choice.label}</button>
                 );

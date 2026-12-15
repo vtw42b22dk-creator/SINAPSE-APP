@@ -873,8 +873,8 @@ async function criarNota(args) {
   if (!blocks.length) {
     return {
       ok: true,
-      message: "Queres um texto, um título, um resumo, um documento ou uma imagem?",
-      ask: "Queres um texto, um título, um resumo, um documento ou uma imagem?",
+      message: "Martim, queres um texto, um título, um resumo, um documento ou uma imagem?",
+      ask: "Martim, queres um texto, um título, um resumo, um documento ou uma imagem?",
     };
   }
   pauseCloudPull(12000, "journal_blocks");
@@ -983,7 +983,7 @@ async function apagarEspacoNotas(args) {
 function perguntar(args) {
   var pergunta = String(args.pergunta || "").trim();
   if (!pergunta) {
-    pergunta = "Não percebi. Podes dizer de outra forma?";
+    pergunta = "Martim, não percebi. Podes dizer de outra forma?";
   }
   return { ok: true, message: pergunta, ask: pergunta };
 }

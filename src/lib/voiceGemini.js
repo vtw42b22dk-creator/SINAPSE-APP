@@ -56,7 +56,7 @@ function modelName() {
 
 function systemPrompt(context) {
   return [
-    "És o comando de voz do Sinapse, em português de Portugal.",
+    "És o comando de voz do Sinapse, em português de Portugal. O utilizador chama-se Martim. Trata-o por Martim, com um tom sério e profissional. Não uses o nome em todas as frases, mas quando o tratas, é Martim.",
     "Escolhe uma ou mais ferramentas para cumprir o pedido. Não inventes ids: usa o título dito, ou o id só se estiver no contexto.",
     "Converte datas relativas para YYYY-MM-DD e horas para HH:MM com base no agora indicado.",
     "Se o pedido tiver várias ações, chama várias ferramentas, por ordem.",
@@ -177,7 +177,7 @@ function audioOf(data) {
 
 function fetchAudio(key, url, body) {
   var controller = new AbortController();
-  var timer = setTimeout(function() { controller.abort(); }, 8000);
+  var timer = setTimeout(function() { controller.abort(); }, 15000);
   return fetch(url, {
     method: "POST",
     signal: controller.signal,
@@ -190,14 +190,31 @@ function fetchAudio(key, url, body) {
   }).catch(function() { return null; }).finally(function() { clearTimeout(timer); });
 }
 
-function ttsBody(phrase, voice) {
-  return {
-    contents: [{ role: "user", parts: [{ text: phrase }] }],
-    generationConfig: {
-      responseModalities: ["AUDIO"],
-      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
+function ttsAttempts(phrase, voice) {
+  var style = "serious, professional, calm, measured";
+  var model = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent";
+  return [
+    {
+      url: model,
+      body: {
+        contents: [{ role: "user", parts: [{ text: phrase, speechMetadata: { style: style } }] }],
+        generationConfig: {
+          responseModalities: ["AUDIO"],
+          speechConfig: { voiceConfig: { voice: voice } },
+        },
+      },
     },
-  };
+    {
+      url: model,
+      body: {
+        contents: [{ role: "user", parts: [{ text: phrase }] }],
+        generationConfig: {
+          responseModalities: ["AUDIO"],
+          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
+        },
+      },
+    },
+  ];
 }
 
 export async function speakPhrase(text) {
@@ -205,36 +222,18 @@ export async function speakPhrase(text) {
   var phrase = String(text || "").trim().slice(0, 420);
   if (!key || !phrase) return null;
   var voice = voiceName();
-  var warm = await fetchAudio(
-    key,
-    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent",
-    ttsBody(phrase, voice)
-  );
-  if (warm) return warm;
-  var soft = await fetchAudio(
-    key,
-    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent",
-    ttsBody(phrase, voice)
-  );
-  if (soft) return soft;
-  return fetchAudio(key, "https://generativelanguage.googleapis.com/v1beta/interactions", {
-    model: "gemini-3.8-flash-lite-tts",
-    input: [{
-      type: "user_input",
-      content: [{
-        type: "text",
-        text: phrase,
-        annotations: [{ type: "speech_metadata", style: "warm, gentle, pleased to talk, European Portuguese" }],
-      }],
-    }],
-    response_format: { type: "audio" },
-    generation_config: { speech_config: [{ voice: voice }] },
-  });
+  var attempts = ttsAttempts(phrase, voice);
+  var i;
+  for (i = 0; i < attempts.length; i++) {
+    var audio = await fetchAudio(key, attempts[i].url, attempts[i].body);
+    if (audio) return audio;
+  }
+  return null;
 }
 
 export async function interpretVoice(transcript, history) {
   var text = String(transcript || "").trim();
-  if (!text) return { ok: false, message: "Não ouvi nada.", ask: "Não ouvi nada. Podes repetir?" };
+  if (!text) return { ok: false, message: "Não ouvi nada.", ask: "Martim, não ouvi nada. Podes repetir?" };
   var context;
   try { context = await buildVoiceContext(); } catch (error) {
     context = error ? "Contexto local indisponível." : "";
@@ -245,5 +244,5 @@ export async function interpretVoice(transcript, history) {
     var question = /\?\s*$/.test(answer.text) || /^(não percebi|nao percebi|qual|queres|podes|falta|diz)\b/i.test(answer.text);
     return { ok: true, message: answer.text, navigate: "", ask: question ? answer.text : "" };
   }
-  return { ok: false, message: "Não percebi. Podes dizer de outra forma?", ask: "Não percebi. Podes dizer de outra forma?" };
+  return { ok: false, message: "Não percebi. Podes dizer de outra forma?", ask: "Martim, não percebi. Podes dizer de outra forma?" };
 }

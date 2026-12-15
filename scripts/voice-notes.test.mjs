@@ -28,8 +28,8 @@ test("um resumo com texto continua a ser resumo", function() {
 });
 
 test("nota em falta pede para repetir o nome", function() {
-  assert.equal(noteMissQuestion("nota", "aquário"), "Não encontrei a nota «aquário». Podes repetir o nome?");
-  assert.equal(noteMissQuestion("caderno", ""), "Não encontrei essa nota. Podes repetir o nome?");
+  assert.equal(noteMissQuestion("nota", "aquário"), "Martim, não encontrei a nota «aquário». Podes repetir o nome?");
+  assert.equal(noteMissQuestion("caderno", ""), "Martim, não encontrei essa nota. Podes repetir o nome?");
   assert.equal(noteMissQuestion("tarefa", "relatório"), "");
   assert.match(noteChoiceQuestion("Receitas, Diário"), /Qual delas\?/);
 });
