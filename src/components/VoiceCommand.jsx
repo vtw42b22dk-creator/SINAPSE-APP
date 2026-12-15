@@ -125,7 +125,7 @@ export default function VoiceCommand() {
     return new Uint8Array(buffer);
   }
 
-  function playAudio(audio) {
+  function playAudio(audio, gen) {
     var ctx = ensureAudio();
     if (!ctx || !audio || !audio.bytes) return Promise.reject(new Error("sem áudio"));
     var bytes = audio.bytes;
@@ -134,15 +134,18 @@ export default function VoiceCommand() {
       ? bytes
       : pcmToWav(bytes, 24000);
     var copy = wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength);
-    return ctx.decodeAudioData(copy).then(function(buffer) {
-      if (phaseRef.current !== "talk") return;
+    var ready = ctx.state === "suspended" ? ctx.resume() : Promise.resolve();
+    return ready.then(function() {
+      return ctx.decodeAudioData(copy);
+    }).then(function(buffer) {
+      if (talkGen.current !== gen) return;
       var source = ctx.createBufferSource();
       source.buffer = buffer;
       source.connect(ctx.destination);
       sourceRef.current = source;
       return new Promise(function(resolve) {
         source.onended = function() { resolve(); };
-        source.start(0);
+        try { source.start(0); } catch { resolve(); }
       });
     });
   }
@@ -156,11 +159,37 @@ export default function VoiceCommand() {
     try { synth.cancel(); } catch { /* já parado */ }
     var utter = new SpeechSynthesisUtterance(phrase);
     utter.lang = "pt-PT";
-    utter.rate = 0.94;
-    utter.pitch = 1.05;
+    utter.rate = 0.96;
+    utter.pitch = 1.04;
+    var voices = [];
+    try { voices = synth.getVoices() || []; } catch { /* sem vozes */ }
+    var pt = voices.filter(function(voice) { return /^pt/i.test(voice.lang || ""); });
+    var nice = pt.filter(function(voice) { return /natural|neural|google|online|premium/i.test(voice.name || ""); });
+    if (nice[0] || pt[0]) utter.voice = nice[0] || pt[0];
     utter.onend = done;
     utter.onerror = done;
     try { synth.speak(utter); } catch { done(); }
+  }
+
+  function say(phrase) {
+    var line = String(phrase || "").trim();
+    if (!line) return;
+    if (line.length > 180) line = line.slice(0, 176).trim() + ".";
+    var gen = talkGen.current + 1;
+    talkGen.current = gen;
+    stopAudio();
+    speakPhrase(line).then(function(audio) {
+      if (talkGen.current !== gen) return;
+      if (!audio) {
+        fallbackVoice(line, function() {});
+        return;
+      }
+      playAudio(audio, gen).catch(function() {
+        if (talkGen.current === gen) fallbackVoice(line, function() {});
+      });
+    }).catch(function() {
+      if (talkGen.current === gen) fallbackVoice(line, function() {});
+    });
   }
 
   function speakThenListen(phrase) {
@@ -183,7 +212,7 @@ export default function VoiceCommand() {
         fallbackVoice(phrase, after);
         return;
       }
-      playAudio(audio).then(after).catch(function() { fallbackVoice(phrase, after); });
+      playAudio(audio, gen).then(after).catch(function() { fallbackVoice(phrase, after); });
     }).catch(function() {
       if (talkGen.current !== gen || phaseRef.current !== "talk") return;
       fallbackVoice(phrase, after);
@@ -214,8 +243,10 @@ export default function VoiceCommand() {
     phaseRef.current = "idle";
     setPhase("idle");
     setText("");
-    pushToast(result && result.message ? result.message : "Feito.", !(result && result.ok));
+    var line = result && result.message ? result.message : "Feito.";
+    pushToast(line, !(result && result.ok));
     if (result && result.navigate) navigate(result.navigate);
+    if (result && result.ok) say(line);
   }
 
   function pushToast(message, bad) {
@@ -370,6 +401,7 @@ export default function VoiceCommand() {
       pushToast("Este browser não tem reconhecimento de voz. Usa o Chrome.", true);
       return;
     }
+    stopSpeaking();
     ensureAudio();
     replyModeRef.current = false;
     clearTimeout(silenceRef.current);
@@ -546,7 +578,7 @@ export default function VoiceCommand() {
         {help ? (
           <div className="vx-sheet" role="dialog" aria-label="Comandos de voz">
             <h2>Comandos de voz</h2>
-            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. Se o pedido não estiver claro, ela pergunta em voz alta. Enquanto fala, o microfone está fechado. Quando paras de responder, a frase segue sozinha. Dá para pedir subtarefas, notas, agenda, wishlist, dinheiro, foco, projetos, sinapses e a Vinted.</p>
+            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. A voz dela já vem da mesma chave, não se instala no Windows. Se o pedido não estiver claro, ela pergunta em voz alta. Enquanto fala, o microfone está fechado. Quando paras de responder, a frase segue sozinha. Dá para pedir subtarefas, notas, agenda, wishlist, dinheiro, foco, projetos, sinapses e a Vinted.</p>
             <p>No Windows, fora do site, <a href="SinapseVoz.bat" download>descarrega o SinapseVoz</a> e abre-o uma vez. Se o Chrome avisar, confirma. A partir daí o 0sina funciona em qualquer programa.</p>
             <p>São {groups.reduce(function(n, group) { return n + group.items.length; }, 0)} comandos.</p>
             {groups.map(function(group) {

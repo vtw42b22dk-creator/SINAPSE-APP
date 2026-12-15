@@ -166,11 +166,33 @@ function fetchAudio(key, url, body) {
   }).catch(function() { return null; }).finally(function() { clearTimeout(timer); });
 }
 
+function ttsBody(phrase, voice) {
+  return {
+    contents: [{ role: "user", parts: [{ text: phrase }] }],
+    generationConfig: {
+      responseModalities: ["AUDIO"],
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
+    },
+  };
+}
+
 export async function speakPhrase(text) {
   var key = geminiKey();
   var phrase = String(text || "").trim().slice(0, 420);
   if (!key || !phrase) return null;
-  var warm = await fetchAudio(key, "https://generativelanguage.googleapis.com/v1beta/interactions", {
+  var warm = await fetchAudio(
+    key,
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent",
+    ttsBody(phrase, "Sulafat")
+  );
+  if (warm) return warm;
+  var soft = await fetchAudio(
+    key,
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent",
+    ttsBody(phrase, "Aoede")
+  );
+  if (soft) return soft;
+  return fetchAudio(key, "https://generativelanguage.googleapis.com/v1beta/interactions", {
     model: "gemini-3.8-flash-lite-tts",
     input: [{
       type: "user_input",
@@ -183,18 +205,6 @@ export async function speakPhrase(text) {
     response_format: { type: "audio" },
     generation_config: { speech_config: [{ voice: "Sulafat" }] },
   });
-  if (warm) return warm;
-  return fetchAudio(
-    key,
-    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent",
-    {
-      contents: [{ role: "user", parts: [{ text: phrase }] }],
-      generationConfig: {
-        responseModalities: ["AUDIO"],
-        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Aoede" } } },
-      },
-    }
-  );
 }
 
 export async function interpretVoice(transcript, history) {
