@@ -290,6 +290,20 @@ async function apagarTarefa(args) {
   });
 }
 
+async function limparTarefas(args) {
+  var column = normColumn(args.coluna) || "done";
+  if (column !== "done" && column !== "inbox" && column !== "longdone") {
+    return fail("Só dá para esvaziar a Inbox, as concluídas ou as concluídas de longo prazo.");
+  }
+  return withTasks(async function(tasks) {
+    var list = tasks.filter(function(task) { return task.column === column; });
+    if (!list.length) return done("Essa lista já está vazia.", ["tasks"]);
+    await tasksStore.deleteTasksByIds(tasks, list.map(function(task) { return task.id; }));
+    var noun = list.length === 1 ? "tarefa" : "tarefas";
+    return done("Apaguei " + list.length + " " + noun + " em " + COLUMN_LABEL[column] + ".", ["tasks"]);
+  });
+}
+
 async function adicionarSubtarefa(args) {
   var titles = stepsOf(args.passos);
   var single = String(args.titulo || "").trim();
@@ -1714,6 +1728,7 @@ var HANDLERS = {
   mover_tarefa: moverTarefa,
   editar_tarefa: editarTarefa,
   apagar_tarefa: apagarTarefa,
+  limpar_tarefas: limparTarefas,
   adicionar_subtarefa: adicionarSubtarefa,
   concluir_subtarefa: concluirSubtarefa,
   renomear_subtarefa: renomearSubtarefa,

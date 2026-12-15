@@ -39,6 +39,7 @@ function systemPrompt(context) {
     "Só apagas, limpas cache ou relês histórico quando o pedido for explícito.",
     "Colunas de tarefas: inbox, today, done, long, longdone.",
     "Uma tarefa pode ter subtarefas, que são passos lá dentro. Se o pedido criar uma tarefa e os passos, usa criar_tarefa e mete os passos em subtarefas, separados por ponto e vírgula. Para acrescentar, concluir, renomear ou apagar um passo que já existe, usa a ferramenta dessa ação.",
+    "Para esvaziar a aba Concluído, a Inbox ou as concluídas de longo prazo, usa limpar_tarefas uma vez. Não chames apagar_tarefa em ciclo.",
     "Notas: texto, titulo ou resumo. Sinapses são os nós do mapa de um projeto.",
     "Sequências financeiras: geral (vida corrente) e projeto (projeto pessoal).",
     "Módulos de projeto: documents, investments, notes, analytics, inventory, stock.",
