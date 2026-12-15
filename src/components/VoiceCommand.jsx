@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { toolsByGroup } from "../lib/voiceCatalog";
+import { feedVoiceCode } from "../lib/voiceCode";
 import { hasGeminiKey, interpretVoice, saveGeminiKey } from "../lib/voiceGemini";
+
+var BRIDGE = "http://127.0.0.1:47321/voz?take=1";
 
 var CSS = [
   ".vx-anchor{position:fixed;z-index:80;left:50%;bottom:28px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;width:min(440px,calc(100vw - 28px));pointer-events:none}",
@@ -24,7 +27,8 @@ var CSS = [
   ".vx-pill.is-on .vx-mic{background:#7FBA96}",
   ".vx-sheet{width:100%;max-height:min(62vh,520px);overflow:auto;padding:16px 16px 8px;border-radius:22px;background:linear-gradient(168deg,rgba(255,255,255,.14),rgba(8,8,14,.72));border:1px solid rgba(255,255,255,.14);box-shadow:0 18px 50px rgba(0,0,0,.4);backdrop-filter:blur(28px);color:#F4F2EF;font-family:'Manrope',sans-serif}",
   ".vx-sheet h2{margin:0 0 6px;font-family:'Syne',sans-serif;font-size:18px;font-weight:650}",
-  ".vx-sheet p{margin:0 0 12px;color:rgba(244,242,239,.62);font-size:12.5px;line-height:1.45}",
+  ".vx-sheet p{margin:0 0 12px;color:rgba(244,242,239,.72);font-size:12.5px;line-height:1.45}",
+  ".vx-sheet a{color:#F4F2EF}",
   ".vx-group{margin:0 0 12px}",
   ".vx-group h3{margin:0 0 6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(244,242,239,.45)}",
   ".vx-ex{margin:0 0 4px;font-size:13px;line-height:1.4}",
@@ -54,13 +58,13 @@ export default function VoiceCommand() {
   var recRef = useRef(null);
   var finalRef = useRef("");
   var liveRef = useRef("");
-  var holdingRef = useRef(false);
-  var tapRef = useRef(false);
   var stopRef = useRef(function() {});
-  var silenceRef = useRef(0);
   var toastId = useRef(1);
   var phaseRef = useRef("idle");
   var startRef = useRef(function() {});
+  var toggleRef = useRef(function() {});
+  var codeRef = useRef({ buf: "", last: 0 });
+  var retriesRef = useRef(0);
   phaseRef.current = phase;
 
   function pushToast(message, bad) {
@@ -74,22 +78,20 @@ export default function VoiceCommand() {
   }
 
   function cleanupRec() {
-    clearTimeout(silenceRef.current);
     var rec = recRef.current;
     recRef.current = null;
     if (!rec) return;
     rec.onresult = null;
     rec.onerror = null;
     rec.onend = null;
-    try { rec.abort(); } catch { recRef.current = null; }
+    try { rec.abort(); } catch { try { rec.stop(); } catch { /* já fechado */ } }
   }
 
   function finish(send) {
     if (phaseRef.current === "idle" && !recRef.current) return;
     phaseRef.current = "idle";
+    retriesRef.current = 0;
     cleanupRec();
-    holdingRef.current = false;
-    tapRef.current = false;
     var said = (finalRef.current || liveRef.current || "").trim();
     finalRef.current = "";
     liveRef.current = "";
@@ -129,32 +131,9 @@ export default function VoiceCommand() {
 
   stopRef.current = finish;
 
-  function armSilence() {
-    if (holdingRef.current) return;
-    clearTimeout(silenceRef.current);
-    silenceRef.current = setTimeout(function() {
-      if (holdingRef.current) return;
-      if (!(finalRef.current || liveRef.current).trim()) return;
-      stopRef.current(true);
-    }, 1600);
-  }
-
-  function start(held) {
-    if (phaseRef.current === "think") return;
+  function openMic() {
     var Ctor = Speech();
-    if (!Ctor) {
-      pushToast("Este browser não tem reconhecimento de voz. Usa o Chrome.", true);
-      return;
-    }
-    cleanupRec();
-    finalRef.current = "";
-    liveRef.current = "";
-    setText("");
-    setHelp(false);
-    phaseRef.current = "listen";
-    setPhase("listen");
-    holdingRef.current = !!held;
-    tapRef.current = !held;
+    if (!Ctor) return false;
     var rec = new Ctor();
     rec.lang = "pt-PT";
     rec.continuous = true;
@@ -171,75 +150,136 @@ export default function VoiceCommand() {
       finalRef.current = finalText;
       liveRef.current = (finalText + interim).trim();
       setText(liveRef.current);
-      armSilence();
     };
     rec.onerror = function(event) {
       var code = event && event.error;
       if (code === "aborted" || code === "no-speech") return;
       if (code === "not-allowed") pushToast("O browser bloqueou o microfone.", true);
+      else if (code === "network") pushToast("Sem ligação para o reconhecimento de voz.", true);
       else pushToast("O microfone falhou.", true);
       stopRef.current(false);
     };
     rec.onend = function() {
       if (recRef.current !== rec) return;
-      if (holdingRef.current || tapRef.current) {
-        try { rec.start(); } catch (error) {
-          if (error) stopRef.current(!!(finalRef.current || liveRef.current).trim());
+      if (phaseRef.current !== "listen") return;
+      var heard = (liveRef.current || "").trim();
+      if (heard.length >= (finalRef.current || "").trim().length) finalRef.current = heard;
+      setTimeout(function retry() {
+        if (phaseRef.current !== "listen") return;
+        if (openMic()) {
+          retriesRef.current = 0;
+          return;
         }
-      }
+        retriesRef.current += 1;
+        if (retriesRef.current > 8) {
+          pushToast("O microfone parou.", true);
+          stopRef.current(!!(finalRef.current || liveRef.current).trim());
+          return;
+        }
+        setTimeout(retry, 400);
+      }, 250);
     };
     recRef.current = rec;
-    try { rec.start(); } catch (error) {
-      pushToast(error && error.name === "InvalidStateError" ? "O microfone já está ativo." : "Não consegui ligar o microfone.", true);
-      setPhase("idle");
+    try {
+      rec.start();
+      return true;
+    } catch {
+      rec.onresult = null;
+      rec.onerror = null;
+      rec.onend = null;
+      if (recRef.current === rec) recRef.current = null;
+      return false;
     }
   }
 
+  function start() {
+    if (phaseRef.current === "listen" || phaseRef.current === "think") return;
+    if (!Speech()) {
+      pushToast("Este browser não tem reconhecimento de voz. Usa o Chrome.", true);
+      return;
+    }
+    cleanupRec();
+    finalRef.current = "";
+    liveRef.current = "";
+    retriesRef.current = 0;
+    setText("");
+    setHelp(false);
+    phaseRef.current = "listen";
+    setPhase("listen");
+    if (!openMic()) {
+      phaseRef.current = "idle";
+      setPhase("idle");
+      pushToast("Não consegui ligar o microfone.", true);
+    }
+  }
+
+  function toggle() {
+    if (phaseRef.current === "think") return;
+    if (phaseRef.current === "listen") stopRef.current(true);
+    else start();
+  }
+
   startRef.current = start;
+  toggleRef.current = toggle;
 
   useEffect(function() {
     function onKeyDown(event) {
-      if (event.code !== "Space" || !event.altKey || event.repeat || event.ctrlKey || event.metaKey) return;
+      if (event.key === "Escape" && phaseRef.current === "listen") {
+        event.preventDefault();
+        event.stopPropagation();
+        stopRef.current(false);
+        return;
+      }
+      var target = event.target;
+      if (target && target.closest && target.closest(".vx-key")) return;
+      var next = feedVoiceCode(codeRef.current, event, Date.now());
+      codeRef.current = { buf: next.buf, last: next.last };
+      if (!next.consumed) return;
       event.preventDefault();
       event.stopPropagation();
-      if (phaseRef.current === "listen") {
-        if (tapRef.current) stopRef.current(true);
-        return;
-      }
-      startRef.current(true);
-    }
-    function onKeyUp(event) {
-      if (!holdingRef.current) return;
-      if (event.code !== "Space" && event.key !== "Alt" && event.code !== "AltLeft" && event.code !== "AltRight") return;
-      var said = (finalRef.current || liveRef.current || "").trim();
-      holdingRef.current = false;
-      if (!said) {
-        tapRef.current = true;
-        return;
-      }
-      stopRef.current(true);
-    }
-    function onEscape(event) {
-      if (event.key !== "Escape" || phaseRef.current !== "listen") return;
-      stopRef.current(false);
+      if (next.matched) toggleRef.current();
     }
     window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("keyup", onKeyUp, true);
-    window.addEventListener("keydown", onEscape);
     return function() {
       window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("keyup", onKeyUp, true);
-      window.removeEventListener("keydown", onEscape);
       cleanupRec();
     };
   }, []);
 
-  function onMicDown() {
-    if (phase === "listen") {
-      stopRef.current(true);
-      return;
+  useEffect(function() {
+    function takeLaunch() {
+      var params;
+      try { params = new URLSearchParams(window.location.search); } catch { return; }
+      if (params.get("voz") !== "1") return;
+      params.delete("voz");
+      var search = params.toString();
+      var next = window.location.pathname + (search ? "?" + search : "") + window.location.hash;
+      window.history.replaceState(null, "", next);
+      startRef.current();
     }
-    start(false);
+    function pollBridge() {
+      if (document.visibilityState !== "visible") return;
+      fetch(BRIDGE, { cache: "no-store", mode: "cors" }).then(function(response) {
+        if (!response.ok) return null;
+        return response.json();
+      }).then(function(data) {
+        if (!data || data.go !== "toggle") return;
+        toggleRef.current();
+      }).catch(function() {});
+    }
+    takeLaunch();
+    window.addEventListener("focus", pollBridge);
+    document.addEventListener("visibilitychange", pollBridge);
+    var timer = setInterval(pollBridge, 1000);
+    return function() {
+      window.removeEventListener("focus", pollBridge);
+      document.removeEventListener("visibilitychange", pollBridge);
+      clearInterval(timer);
+    };
+  }, []);
+
+  function onMic() {
+    toggle();
   }
 
   function saveKey(event) {
@@ -272,8 +312,8 @@ export default function VoiceCommand() {
   var hint = phase === "think"
     ? "A interpretar…"
     : phase === "listen"
-      ? (text || "A ouvir…")
-      : "Alt + Espaço";
+      ? (text || "A ouvir… podes pensar")
+      : "0sina";
 
   return createPortal(
     <div>
@@ -287,7 +327,9 @@ export default function VoiceCommand() {
         {help ? (
           <div className="vx-sheet" role="dialog" aria-label="Comandos de voz">
             <h2>Comandos de voz</h2>
-            <p>Carrega em Alt + Espaço, fala, e larga a tecla. Um toque curto fica à escuta até parares de falar. São {groups.reduce(function(n, group) { return n + group.items.length; }, 0)} comandos.</p>
+            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela.</p>
+            <p>No Windows, fora do site, <a href="SinapseVoz.bat" download>descarrega o SinapseVoz</a> e abre-o uma vez. Se o Chrome avisar, confirma. A partir daí o 0sina funciona em qualquer programa.</p>
+            <p>São {groups.reduce(function(n, group) { return n + group.items.length; }, 0)} comandos.</p>
             {groups.map(function(group) {
               return (
                 <div key={group.name} className="vx-group">
@@ -315,9 +357,9 @@ export default function VoiceCommand() {
         ) : null}
         <div className={"vx-pill" + (phase === "listen" ? " is-on" : "")}>
           <span className="vx-dot" aria-hidden="true" />
-          <span className={"vx-live" + (text ? "" : " is-dim")} aria-live="polite">{hint}</span>
+          <span className={"vx-live" + (text || phase === "listen" ? "" : " is-dim")} aria-live="polite">{hint}</span>
           <button type="button" className="vx-btn" aria-label="Lista de comandos" onClick={function() { setHelp(function(open) { return !open; }); }}>?</button>
-          <button type="button" className="vx-mic" aria-label={phase === "listen" ? "Parar e enviar" : "Falar"} onClick={onMicDown}>●</button>
+          <button type="button" className="vx-mic" aria-label={phase === "listen" ? "Parar e enviar" : "Falar"} onClick={onMic}>●</button>
         </div>
       </div>
     </div>,
