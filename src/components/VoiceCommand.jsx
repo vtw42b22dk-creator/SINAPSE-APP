@@ -146,6 +146,7 @@ export default function VoiceCommand() {
       if (talkGen.current !== gen) return;
       var source = ctx.createBufferSource();
       source.buffer = buffer;
+      source.playbackRate.value = 1.18;
       source.connect(ctx.destination);
       sourceRef.current = source;
       return new Promise(function(resolve) {
@@ -164,14 +165,14 @@ export default function VoiceCommand() {
     try { synth.cancel(); } catch { /* já parado */ }
     var utter = new SpeechSynthesisUtterance(phrase);
     utter.lang = "pt-PT";
-    utter.rate = 0.94;
+    utter.rate = 1.12;
     var voices = [];
     try { voices = synth.getVoices() || []; } catch { /* sem vozes */ }
-    var pt = voices.filter(function(voice) { return /^pt/i.test(voice.lang || ""); });
-    var male = pt.filter(function(voice) { return /daniel|male|homem|hugo/i.test(voice.name || ""); });
+    var portugal = voices.filter(function(voice) { return /^pt-PT/i.test(voice.lang || ""); });
+    var male = portugal.filter(function(voice) { return /daniel|male|homem|hugo/i.test(voice.name || ""); });
     if (male[0]) utter.voice = male[0];
-    else if (pt[0]) utter.voice = pt[0];
-    utter.pitch = male[0] ? 0.95 : 0.82;
+    else if (portugal[0]) utter.voice = portugal[0];
+    utter.pitch = 0.96;
     utter.onend = done;
     utter.onerror = done;
     try { synth.speak(utter); } catch { done(); }
@@ -326,7 +327,7 @@ export default function VoiceCommand() {
       if (!replyModeRef.current || phaseRef.current !== "listen") return;
       if (!(liveRef.current || finalRef.current || "").trim()) return;
       stopRef.current(true);
-    }, 1200);
+    }, 3000);
   }
 
   function openMic(reply) {
@@ -334,7 +335,7 @@ export default function VoiceCommand() {
     if (!Ctor) return false;
     var rec = new Ctor();
     rec.lang = "pt-PT";
-    rec.continuous = !reply;
+    rec.continuous = true;
     rec.interimResults = true;
     rec.onresult = function(event) {
       var finalText = finalRef.current;
@@ -364,10 +365,6 @@ export default function VoiceCommand() {
       var heard = (liveRef.current || finalRef.current || "").trim();
       if (heard.length >= (finalRef.current || "").trim().length) finalRef.current = heard;
       if (replyModeRef.current) {
-        if (heard) {
-          stopRef.current(true);
-          return;
-        }
         setTimeout(function() {
           if (phaseRef.current === "listen" && replyModeRef.current) openMic(true);
         }, 200);
@@ -584,7 +581,7 @@ export default function VoiceCommand() {
         {help ? (
           <div className="vx-sheet" role="dialog" aria-label="Comandos de voz">
             <h2>Comandos de voz</h2>
-            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. A voz escolhe-se aqui: carrega numa e ouve. Fica guardada neste browser. Se o pedido não estiver claro, ela pergunta em voz alta. Enquanto fala, o microfone está fechado. Quando paras de responder, a frase segue sozinha.</p>
+            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. A voz escolhe-se aqui: carrega numa e ouve. Fica guardada neste browser. Se o pedido não estiver claro, ela pergunta em voz alta. Enquanto fala, o microfone está fechado. Na resposta podes fazer pausas: a frase só segue quando paras de falar por uns instantes.</p>
             <div className="vx-voices" role="group" aria-label="Voz da IA">
               {VOICE_CHOICES.map(function(choice) {
                 return (

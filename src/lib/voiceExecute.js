@@ -20,6 +20,7 @@ import {
   addDays,
   bestMatch,
   clip,
+  daysBetween,
   escapeHtml,
   eur,
   fold,
@@ -27,6 +28,8 @@ import {
   noteChoiceQuestion,
   noteMissQuestion,
   normColor,
+  sameColor,
+  weekBounds,
   normColumn,
   normPriority,
   normTime,
@@ -562,6 +565,94 @@ async function apagarEvento(args) {
     if (picked.error) return fail(picked.error);
     await calendarStore.deleteEventById(events, picked.item.id);
     return done("Apaguei «" + picked.item.title + "».", ["calendar_events"]);
+  });
+}
+
+function flagOf(value, fallback) {
+  if (value == null || value === "") return fallback;
+  if (value === true || value === "true" || value === 1 || value === "1") return true;
+  if (value === false || value === "false" || value === 0 || value === "0") return false;
+  return fallback;
+}
+
+function spanOf(fromRaw, toRaw) {
+  var start = dayOf(fromRaw, "");
+  var end = dayOf(toRaw, start);
+  if (!start) return { error: "Diz os dias." };
+  if (!end || end < start) end = start;
+  if (daysBetween(start, end) > 45) return { error: "Esse intervalo é grande demais." };
+  return { start: start, end: end };
+}
+
+function eventsInSpan(events, start, end, color, query) {
+  return flatEvents(events).filter(function(ev) {
+    if (ev.day_key < start || ev.day_key > end) return false;
+    if (color && !sameColor(ev.color, color)) return false;
+    if (query && scoreMatch(query, ev.title) < 40) return false;
+    return true;
+  });
+}
+
+async function limparAgenda(args) {
+  var span = spanOf(args.de || args.dia, args.ate);
+  if (span.error) return fail(span.error);
+  var keepAllDay = flagOf(args.manter_dia_todo, true);
+  var color = String(args.cor || "").trim();
+  return withEvents(async function(events) {
+    var matched = eventsInSpan(events, span.start, span.end, color, "");
+    var remove = matched.filter(function(ev) { return !(keepAllDay && ev.allDay); });
+    var kept = matched.length - remove.length;
+    if (!remove.length) {
+      if (kept) return done("Não apaguei nada. Os eventos de dia todo ficam.", ["calendar_events"], { navigate: "/calendar" });
+      return done("Não há eventos para apagar entre " + span.start + " e " + span.end + ".", []);
+    }
+    await calendarStore.deleteEventsByIds(events, remove.map(function(ev) { return ev.id; }));
+    var line = "Apaguei " + remove.length + (remove.length === 1 ? " evento" : " eventos");
+    if (color) line += " " + fold(color);
+    line += ".";
+    if (kept) line += " Os de dia todo ficam.";
+    return done(line, ["calendar_events"], { navigate: "/calendar" });
+  });
+}
+
+async function copiarEventos(args) {
+  var span = spanOf(args.de || args.dia, args.ate);
+  if (span.error) return fail(span.error);
+  var dest = dayOf(args.para, "");
+  if (!dest) return fail("Diz para que dia queres copiar.");
+  var delta = daysBetween(span.start, dest);
+  if (delta === 0) return fail("A origem e o destino são os mesmos dias.");
+  var color = String(args.cor || "").trim();
+  var query = String(args.consulta || "").trim();
+  return withEvents(async function(events) {
+    var matched = eventsInSpan(events, span.start, span.end, color, query);
+    if (!matched.length) {
+      var empty = color
+        ? "Não encontrei eventos " + fold(color) + " entre " + span.start + " e " + span.end + "."
+        : "Não encontrei eventos entre " + span.start + " e " + span.end + ".";
+      return done(empty, []);
+    }
+    var stamp = Date.now();
+    matched.forEach(function(ev) {
+      var day = addDays(ev.day_key, delta);
+      events[day] = (events[day] || []).concat([{
+        id: uid("e"),
+        title: ev.title,
+        notes: ev.notes || "",
+        color: ev.color,
+        allDay: !!ev.allDay,
+        time: ev.allDay ? null : ev.time,
+        duration: ev.duration,
+        openEnd: !ev.allDay && !!ev.openEnd,
+        task_id: null,
+        updated: stamp,
+      }]);
+    });
+    await calendarStore.saveEvents(events);
+    var line = "Copiei " + matched.length + (matched.length === 1 ? " evento" : " eventos");
+    if (color) line += " " + fold(color);
+    line += " para " + dest + ".";
+    return done(line, ["calendar_events"], { navigate: "/calendar" });
   });
 }
 
@@ -1796,6 +1887,8 @@ var HANDLERS = {
   editar_evento: editarEvento,
   mover_evento: moverEvento,
   apagar_evento: apagarEvento,
+  limpar_agenda: limparAgenda,
+  copiar_eventos: copiarEventos,
   listar_agenda: listarAgenda,
   criar_desejo: criarDesejo,
   marcar_desejo_comprado: function(args) { return marcarDesejo(args, true); },
@@ -1877,6 +1970,12 @@ export async function buildVoiceContext() {
     "Data de hoje: " + now.iso + ". Hora: " + now.time + ".",
     "Amanhã: " + addDays(now.iso, 1) + ". Ontem: " + addDays(now.iso, -1) + ".",
   ];
+  var thisWeek = weekBounds(now.iso);
+  var lastWeek = weekBounds(addDays(thisWeek.start, -1));
+  var nextWeek = weekBounds(addDays(thisWeek.end, 1));
+  lines.push("Esta semana, segunda a domingo: " + thisWeek.start + " a " + thisWeek.end + ".");
+  lines.push("Semana passada: " + lastWeek.start + " a " + lastWeek.end + ".");
+  lines.push("Próxima semana: " + nextWeek.start + " a " + nextWeek.end + ".");
   try {
     var tasks = openTasks(await tasksStore.loadTasksLocal());
     lines.push("Tarefas abertas (" + tasks.length + "):");

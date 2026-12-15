@@ -59,6 +59,22 @@ export function addDays(iso, delta) {
   return dt.getUTCFullYear() + "-" + pad2(dt.getUTCMonth() + 1) + "-" + pad2(dt.getUTCDate());
 }
 
+export function daysBetween(fromIso, toIso) {
+  var a = String(fromIso || "").split("-");
+  var b = String(toIso || "").split("-");
+  var start = Date.UTC(+a[0], +a[1] - 1, +a[2]);
+  var end = Date.UTC(+b[0], +b[1] - 1, +b[2]);
+  if (!isFinite(start) || !isFinite(end)) return 0;
+  return Math.round((end - start) / 86400000);
+}
+
+/** Segunda a domingo da semana que contém o dia. */
+export function weekBounds(iso) {
+  var day = weekdayOf(iso);
+  var start = addDays(iso, day === 0 ? -6 : 1 - day);
+  return { start: start, end: addDays(start, 6) };
+}
+
 function weekdayOf(iso) {
   var parts = String(iso || "").split("-");
   return new Date(Date.UTC(+parts[0], +parts[1] - 1, +parts[2])).getUTCDay();
@@ -179,11 +195,36 @@ var COLOR_NAMES = {
   escuro: "#6E6E76",
 };
 
+var COLOR_FAMILY = {
+  branco: ["#E6E6E9"],
+  cinza: ["#A0A0A8", "#6E6E76"],
+  cinzento: ["#A0A0A8", "#6E6E76"],
+  escuro: ["#6E6E76", "#A0A0A8"],
+  verde: ["#7FBA96", "#8FB39B"],
+  dourado: ["#C9A978", "#C4A57C"],
+  amarelo: ["#C9A978", "#C4A57C"],
+  vermelho: ["#C89191", "#C08C8C"],
+  rosa: ["#C89191", "#C08C8C"],
+  azul: ["#7BA3B8", "#8FA8C4", "#8FA4C4"],
+};
+
 export function normColor(raw) {
   var text = String(raw || "").trim();
   if (/^#[0-9a-fA-F]{6}$/.test(text)) return text.toUpperCase();
   var named = COLOR_NAMES[fold(text)];
   return named || "";
+}
+
+/** O calendário guarda dois azuis. Sem filtro, qualquer cor conta. */
+export function sameColor(color, query) {
+  var asked = String(query || "").trim();
+  if (!asked) return true;
+  var got = String(color || "").trim().toUpperCase();
+  if (!got) return false;
+  var family = COLOR_FAMILY[fold(asked)];
+  if (family) return family.indexOf(got) >= 0;
+  var hex = normColor(asked);
+  return !!hex && hex === got;
 }
 
 export function stripHtml(value) {

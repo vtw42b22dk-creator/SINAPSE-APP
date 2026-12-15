@@ -56,7 +56,7 @@ function modelName() {
 
 function systemPrompt(context) {
   return [
-    "És o comando de voz do Sinapse, em português de Portugal. O utilizador chama-se Martim. Trata-o por Martim, com um tom sério e profissional. Não uses o nome em todas as frases, mas quando o tratas, é Martim.",
+    "És o comando de voz do Sinapse. Falas sempre português de Portugal, de Lisboa, nunca português do Brasil. O utilizador chama-se Martim. Trata-o por Martim, com um tom sério e profissional. Não uses o nome em todas as frases, mas quando o tratas, é Martim. As frases faladas são curtas.",
     "Escolhe uma ou mais ferramentas para cumprir o pedido. Não inventes ids: usa o título dito, ou o id só se estiver no contexto.",
     "Converte datas relativas para YYYY-MM-DD e horas para HH:MM com base no agora indicado.",
     "Se o pedido tiver várias ações, chama várias ferramentas, por ordem.",
@@ -64,6 +64,8 @@ function systemPrompt(context) {
     "Colunas de tarefas: inbox, today, done, long, longdone.",
     "Uma tarefa pode ter subtarefas, que são passos lá dentro. Se o pedido criar uma tarefa e os passos, usa criar_tarefa e mete os passos em subtarefas, separados por ponto e vírgula. Para acrescentar, concluir, renomear ou apagar um passo que já existe, usa a ferramenta dessa ação.",
     "Para esvaziar a aba Concluído, a Inbox ou as concluídas de longo prazo, usa limpar_tarefas uma vez. Não chames apagar_tarefa em ciclo.",
+    "Para apagar os eventos de uma semana ou de vários dias, usa limpar_agenda uma vez. de e ate são inclusive; numa semana, de é segunda e ate é domingo. manter_dia_todo fica true: não apagues o que é dia todo, a menos que peçam para apagar também o dia todo.",
+    "Para copiar eventos, usa copiar_eventos. de alinha com para. Para trazer a semana passada para esta, de e ate são a segunda e o domingo da semana passada, e para é a segunda desta semana. Se disserem a cor, preenche cor. Não apagues os originais.",
     "Nas notas, título, texto, resumo, documento e imagem são tipos de bloco. Se pedirem uma nota com resumo e documento, usa criar_nota com blocos 'resumo; documento'. Não ponhas essas palavras como título. O documento fica vazio para a pessoa escolher o ficheiro. Se disserem o texto do resumo, mete-o depois de dois pontos: 'resumo: o texto; documento'.",
     "Sinapses são os nós do mapa de um projeto.",
     "Sequências financeiras: geral (vida corrente) e projeto (projeto pessoal).",
@@ -177,7 +179,7 @@ function audioOf(data) {
 
 function fetchAudio(key, url, body) {
   var controller = new AbortController();
-  var timer = setTimeout(function() { controller.abort(); }, 15000);
+  var timer = setTimeout(function() { controller.abort(); }, 8000);
   return fetch(url, {
     method: "POST",
     signal: controller.signal,
@@ -191,7 +193,7 @@ function fetchAudio(key, url, body) {
 }
 
 function ttsAttempts(phrase, voice) {
-  var style = "serious, professional, calm, measured";
+  var style = "European Portuguese from Portugal, Lisbon accent, never Brazilian Portuguese, speaking rapidly, serious, professional";
   var model = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent";
   return [
     {
@@ -200,17 +202,17 @@ function ttsAttempts(phrase, voice) {
         contents: [{ role: "user", parts: [{ text: phrase, speechMetadata: { style: style } }] }],
         generationConfig: {
           responseModalities: ["AUDIO"],
-          speechConfig: { voiceConfig: { voice: voice } },
+          speechConfig: { languageCode: "pt-PT", voiceConfig: { voice: voice } },
         },
       },
     },
     {
       url: model,
       body: {
-        contents: [{ role: "user", parts: [{ text: phrase }] }],
+        contents: [{ role: "user", parts: [{ text: phrase, speechMetadata: { style: style } }] }],
         generationConfig: {
           responseModalities: ["AUDIO"],
-          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
+          speechConfig: { voiceConfig: { voice: voice } },
         },
       },
     },

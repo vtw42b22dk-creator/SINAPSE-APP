@@ -155,12 +155,19 @@ export async function saveEvents(events) {
 /** Remove evento localmente e na nuvem (evita reaparecer ao sincronizar). */
 export async function deleteEventById(events, eventId) {
   if (!eventId) return events || {};
+  return deleteEventsByIds(events, [eventId]);
+}
+
+export async function deleteEventsByIds(events, ids) {
+  var drop = {};
+  (ids || []).forEach(function(id) { if (id) drop[id] = true; });
   var next = {};
   Object.keys(events || {}).forEach(function(k) {
-    var list = (events[k] || []).filter(function(ev) { return ev.id !== eventId; });
+    var list = (events[k] || []).filter(function(ev) { return !drop[ev.id]; });
     if (list.length) next[k] = list;
   });
-  await deleteRemoteIds(TABLE, [eventId], KEY);
+  var list = Object.keys(drop);
+  if (list.length) await deleteRemoteIds(TABLE, list, KEY);
   await saveEvents(next);
   return next;
 }
