@@ -45,7 +45,8 @@ function systemPrompt(context) {
     "Sequências financeiras: geral (vida corrente) e projeto (projeto pessoal).",
     "Módulos de projeto: documents, investments, notes, analytics, inventory, stock.",
     "Se o pedido for ambíguo, incompleto ou tiver mais do que uma leitura, chama só a ferramenta perguntar, com uma pergunta curta. Não chames mais nenhuma ferramenta nesse turno.",
-    "Se houver mensagens anteriores, a última frase da pessoa é a resposta à tua pergunta. Completa o pedido com ela e não repitas a pergunta se já tiveres o que faltava.",
+    "Se houver mensagens anteriores, a última frase da pessoa é a resposta à tua pergunta. Se ela repetir o nome de uma nota, usa esse nome e esquece o que não foi encontrado.",
+    "Se não encontrares a nota, não inventes outra. A ferramenta pergunta o nome outra vez.",
     "Se for só conversa, sem ação nem consulta de dados, responde numa frase curta e não chames ferramentas.",
     "Se faltar um dado obrigatório (valor, título, qual dos dois), chama perguntar em vez de inventar.",
     "",
@@ -108,6 +109,92 @@ export async function askGemini(transcript, context, history) {
     ? data.candidates[0].content.parts
     : [];
   return { calls: callsOf(parts), text: textOf(parts) };
+}
+
+function bytesFromBase64(value) {
+  var bin = atob(String(value || ""));
+  var out = new Uint8Array(bin.length);
+  var i;
+  for (i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i) & 255;
+  return out;
+}
+
+function takeAudio(data, mime) {
+  if (!data) return null;
+  var bytes = bytesFromBase64(data);
+  if (bytes.length < 44) return null;
+  return { bytes: bytes, mime: String(mime || "") };
+}
+
+function audioOf(data) {
+  var parts = data && data.candidates && data.candidates[0] && data.candidates[0].content
+    ? data.candidates[0].content.parts
+    : [];
+  var i;
+  for (i = 0; i < parts.length; i++) {
+    var inline = parts[i] && (parts[i].inlineData || parts[i].inline_data);
+    if (inline && inline.data) return takeAudio(inline.data, inline.mimeType || inline.mime_type);
+  }
+  var output = data && (data.output_audio || data.outputAudio);
+  if (output && output.data) return takeAudio(output.data, output.mime_type || output.mimeType || "audio/wav");
+  var steps = data && data.steps ? data.steps : [];
+  for (i = 0; i < steps.length; i++) {
+    var content = steps[i] && steps[i].content ? steps[i].content : [];
+    var j;
+    for (j = 0; j < content.length; j++) {
+      var block = content[j];
+      if (block && block.data && (block.type === "audio" || block.mime_type || block.mimeType)) {
+        return takeAudio(block.data, block.mime_type || block.mimeType || "audio/wav");
+      }
+    }
+  }
+  return null;
+}
+
+function fetchAudio(key, url, body) {
+  var controller = new AbortController();
+  var timer = setTimeout(function() { controller.abort(); }, 8000);
+  return fetch(url, {
+    method: "POST",
+    signal: controller.signal,
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify(body),
+  }).then(function(response) {
+    return response.json().then(function(data) {
+      return response.ok ? audioOf(data) : null;
+    }).catch(function() { return null; });
+  }).catch(function() { return null; }).finally(function() { clearTimeout(timer); });
+}
+
+export async function speakPhrase(text) {
+  var key = geminiKey();
+  var phrase = String(text || "").trim().slice(0, 420);
+  if (!key || !phrase) return null;
+  var warm = await fetchAudio(key, "https://generativelanguage.googleapis.com/v1beta/interactions", {
+    model: "gemini-3.8-flash-lite-tts",
+    input: [{
+      type: "user_input",
+      content: [{
+        type: "text",
+        text: phrase,
+        annotations: [{ type: "speech_metadata", style: "warm, gentle, pleased to talk, European Portuguese" }],
+      }],
+    }],
+    response_format: { type: "audio" },
+    generation_config: { speech_config: [{ voice: "Sulafat" }] },
+  });
+  if (warm) return warm;
+  return fetchAudio(
+    key,
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent",
+    {
+      contents: [{ role: "user", parts: [{ text: phrase }] }],
+      generationConfig: {
+        responseModalities: ["AUDIO"],
+        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Aoede" } } },
+      },
+    }
+  );
 }
 
 export async function interpretVoice(transcript, history) {

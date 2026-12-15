@@ -201,6 +201,19 @@ export function eur(value) {
   return (Number(value) || 0).toLocaleString("pt-PT", { style: "currency", currency: "EUR" });
 }
 
+export function noteMissQuestion(kind, query) {
+  if (kind !== "nota" && kind !== "caderno") return "";
+  var name = clip(query, 60);
+  if (!name) return "Não encontrei essa nota. Podes repetir o nome?";
+  return "Não encontrei a nota «" + name + "». Podes repetir o nome?";
+}
+
+export function noteChoiceQuestion(names) {
+  var list = String(names || "").trim();
+  if (!list) return "Encontrei mais do que uma nota. Qual delas?";
+  return "Encontrei mais do que uma nota: " + list + ". Qual delas?";
+}
+
 export function clip(value, max) {
   var text = String(value || "").replace(/\s+/g, " ").trim();
   if (text.length <= max) return text;

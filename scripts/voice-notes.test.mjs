@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { noteBlocksFrom } from "../src/lib/voiceMatch.js";
+import { noteBlocksFrom, noteChoiceQuestion, noteMissQuestion } from "../src/lib/voiceMatch.js";
 
 test("resumo e documento não viram um título", function() {
   var blocks = noteBlocksFrom({ texto: "documento e resumo", tipo: "titulo" });
@@ -25,6 +25,13 @@ test("lista de blocos com texto no resumo e documento vazio", function() {
 test("um resumo com texto continua a ser resumo", function() {
   var blocks = noteBlocksFrom({ texto: "ideia para o aquário", tipo: "resumo" });
   assert.deepEqual(blocks, [{ kind: "summary", text: "ideia para o aquário" }]);
+});
+
+test("nota em falta pede para repetir o nome", function() {
+  assert.equal(noteMissQuestion("nota", "aquário"), "Não encontrei a nota «aquário». Podes repetir o nome?");
+  assert.equal(noteMissQuestion("caderno", ""), "Não encontrei essa nota. Podes repetir o nome?");
+  assert.equal(noteMissQuestion("tarefa", "relatório"), "");
+  assert.match(noteChoiceQuestion("Receitas, Diário"), /Qual delas\?/);
 });
 
 test("texto normal com a palavra e não se parte em tipos", function() {

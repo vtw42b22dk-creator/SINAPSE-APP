@@ -24,6 +24,8 @@ import {
   eur,
   fold,
   lisbonNow,
+  noteChoiceQuestion,
+  noteMissQuestion,
   normColor,
   normColumn,
   normPriority,
@@ -168,9 +170,14 @@ function subtaskRow(title) {
 
 function pickOne(list, query, labelOf, kind) {
   var match = bestMatch(list, query, labelOf);
-  if (!match.item) return { error: "Não encontrei " + kind + " «" + clip(query, 80) + "»." };
+  if (!match.item) {
+    var again = noteMissQuestion(kind, query);
+    if (again) return { error: again };
+    return { error: "Não encontrei " + kind + " «" + clip(query, 80) + "»." };
+  }
   if (match.ambiguous) {
-    var names = match.options.map(function(item) { return labelOf(item); }).join(" · ");
+    var names = match.options.map(function(item) { return labelOf(item); }).join(", ");
+    if (kind === "nota" || kind === "caderno") return { error: noteChoiceQuestion(names) };
     return { error: "Há vários " + kind + ": " + names + "." };
   }
   return { item: match.item };
@@ -1920,8 +1927,12 @@ export async function buildVoiceContext() {
 
 function clarify(result) {
   if (!result || result.ask || result.ok) return result;
-  if (/^(falta|diz |não percebi|nao percebi|qual )/i.test(result.message || "")) {
-    return { ok: true, message: result.message, ask: result.message };
+  var message = result.message || "";
+  if (/^(falta|diz |não percebi|nao percebi|qual )/i.test(message)) {
+    return { ok: true, message: message, ask: message };
+  }
+  if (/podes repetir o nome\?|qual delas\?/i.test(message)) {
+    return { ok: true, message: message, ask: message };
   }
   return result;
 }

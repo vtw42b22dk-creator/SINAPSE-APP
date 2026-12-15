@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { toolsByGroup } from "../lib/voiceCatalog";
 import { feedVoiceCode } from "../lib/voiceCode";
-import { hasGeminiKey, interpretVoice, saveGeminiKey } from "../lib/voiceGemini";
+import { hasGeminiKey, interpretVoice, saveGeminiKey, speakPhrase } from "../lib/voiceGemini";
 
 var BRIDGE = "http://127.0.0.1:47321/voz?take=1";
 
@@ -64,63 +64,130 @@ export default function VoiceCommand() {
   var toastId = useRef(1);
   var phaseRef = useRef("idle");
   var startRef = useRef(function() {});
+  var startReplyRef = useRef(function() {});
   var toggleRef = useRef(function() {});
   var codeRef = useRef({ buf: "", last: 0 });
   var retriesRef = useRef(0);
   var dialogueRef = useRef([]);
   var talkGen = useRef(0);
+  var replyModeRef = useRef(false);
+  var silenceRef = useRef(0);
+  var audioCtxRef = useRef(null);
+  var sourceRef = useRef(null);
   phaseRef.current = phase;
 
-  function stopSpeaking() {
-    talkGen.current += 1;
+  function ensureAudio() {
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    if (!audioCtxRef.current) audioCtxRef.current = new Ctx();
+    if (audioCtxRef.current.state === "suspended") audioCtxRef.current.resume();
+    return audioCtxRef.current;
+  }
+
+  function stopAudio() {
+    var source = sourceRef.current;
+    sourceRef.current = null;
+    if (source) {
+      source.onended = null;
+      try { source.stop(); } catch { /* já parado */ }
+    }
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch { /* sem voz */ }
   }
 
-  function speakThenListen(phrase) {
-    var gen = talkGen.current + 1;
-    talkGen.current = gen;
-    phaseRef.current = "talk";
-    setPhase("talk");
-    setText(phrase);
+  function stopSpeaking() {
+    talkGen.current += 1;
+    replyModeRef.current = false;
+    clearTimeout(silenceRef.current);
+    stopAudio();
+  }
+
+  function pcmToWav(pcm, rate) {
+    var buffer = new ArrayBuffer(44 + pcm.length);
+    var view = new DataView(buffer);
+    function writeStr(offset, str) {
+      var n;
+      for (n = 0; n < str.length; n++) view.setUint8(offset + n, str.charCodeAt(n));
+    }
+    writeStr(0, "RIFF");
+    view.setUint32(4, 36 + pcm.length, true);
+    writeStr(8, "WAVE");
+    writeStr(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, rate, true);
+    view.setUint32(28, rate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, "data");
+    view.setUint32(40, pcm.length, true);
+    new Uint8Array(buffer).set(pcm, 44);
+    return new Uint8Array(buffer);
+  }
+
+  function playAudio(audio) {
+    var ctx = ensureAudio();
+    if (!ctx || !audio || !audio.bytes) return Promise.reject(new Error("sem áudio"));
+    var bytes = audio.bytes;
+    var mime = String(audio.mime || "").toLowerCase();
+    var wav = mime.indexOf("wav") >= 0 || (bytes[0] === 82 && bytes[1] === 73 && bytes[2] === 70 && bytes[3] === 70)
+      ? bytes
+      : pcmToWav(bytes, 24000);
+    var copy = wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength);
+    return ctx.decodeAudioData(copy).then(function(buffer) {
+      if (phaseRef.current !== "talk") return;
+      var source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      sourceRef.current = source;
+      return new Promise(function(resolve) {
+        source.onended = function() { resolve(); };
+        source.start(0);
+      });
+    });
+  }
+
+  function fallbackVoice(phrase, done) {
     var synth = window.speechSynthesis;
     if (!synth || !window.SpeechSynthesisUtterance) {
-      startRef.current();
+      done();
       return;
     }
     try { synth.cancel(); } catch { /* já parado */ }
     var utter = new SpeechSynthesisUtterance(phrase);
     utter.lang = "pt-PT";
-    utter.rate = 1.02;
-    var voices = [];
-    try { voices = synth.getVoices() || []; } catch { /* sem vozes */ }
-    var voice = null;
-    var i;
-    for (i = 0; i < voices.length; i++) {
-      var lang = String(voices[i].lang || "").toLowerCase();
-      if (lang.indexOf("pt-pt") === 0 || lang === "pt_pt") { voice = voices[i]; break; }
+    utter.rate = 0.94;
+    utter.pitch = 1.05;
+    utter.onend = done;
+    utter.onerror = done;
+    try { synth.speak(utter); } catch { done(); }
+  }
+
+  function speakThenListen(phrase) {
+    var gen = talkGen.current + 1;
+    talkGen.current = gen;
+    replyModeRef.current = false;
+    clearTimeout(silenceRef.current);
+    cleanupRec();
+    stopAudio();
+    phaseRef.current = "talk";
+    setPhase("talk");
+    setText(phrase);
+    function after() {
+      if (talkGen.current !== gen || phaseRef.current !== "talk") return;
+      startReplyRef.current();
     }
-    if (!voice) {
-      for (i = 0; i < voices.length; i++) {
-        if (String(voices[i].lang || "").toLowerCase().indexOf("pt") === 0) { voice = voices[i]; break; }
+    speakPhrase(phrase).then(function(audio) {
+      if (talkGen.current !== gen || phaseRef.current !== "talk") return;
+      if (!audio) {
+        fallbackVoice(phrase, after);
+        return;
       }
-    }
-    if (voice) utter.voice = voice;
-    var opened = false;
-    function open() {
-      if (opened || talkGen.current !== gen) return;
-      opened = true;
-      if (phaseRef.current !== "talk") return;
-      startRef.current();
-    }
-    utter.onend = open;
-    utter.onerror = open;
-    var wait = Math.min(14000, 1600 + phrase.length * 70);
-    setTimeout(function() {
-      if (talkGen.current !== gen) return;
-      try { synth.cancel(); } catch { /* já parado */ }
-      open();
-    }, wait);
-    try { synth.speak(utter); } catch { open(); }
+      playAudio(audio).then(after).catch(function() { fallbackVoice(phrase, after); });
+    }).catch(function() {
+      if (talkGen.current !== gen || phaseRef.current !== "talk") return;
+      fallbackVoice(phrase, after);
+    });
   }
 
   function applyVoice(said, result) {
@@ -173,6 +240,8 @@ export default function VoiceCommand() {
 
   function finish(send) {
     if (phaseRef.current === "idle" && !recRef.current) return;
+    replyModeRef.current = false;
+    clearTimeout(silenceRef.current);
     phaseRef.current = "idle";
     retriesRef.current = 0;
     cleanupRec();
@@ -211,12 +280,24 @@ export default function VoiceCommand() {
 
   stopRef.current = finish;
 
-  function openMic() {
+  function armReplySilence() {
+    clearTimeout(silenceRef.current);
+    if (!replyModeRef.current) return;
+    var heard = (liveRef.current || finalRef.current || "").trim();
+    if (!heard) return;
+    silenceRef.current = setTimeout(function() {
+      if (!replyModeRef.current || phaseRef.current !== "listen") return;
+      if (!(liveRef.current || finalRef.current || "").trim()) return;
+      stopRef.current(true);
+    }, 1200);
+  }
+
+  function openMic(reply) {
     var Ctor = Speech();
     if (!Ctor) return false;
     var rec = new Ctor();
     rec.lang = "pt-PT";
-    rec.continuous = true;
+    rec.continuous = !reply;
     rec.interimResults = true;
     rec.onresult = function(event) {
       var finalText = finalRef.current;
@@ -230,6 +311,7 @@ export default function VoiceCommand() {
       finalRef.current = finalText;
       liveRef.current = (finalText + interim).trim();
       setText(liveRef.current);
+      if (reply) armReplySilence();
     };
     rec.onerror = function(event) {
       var code = event && event.error;
@@ -242,11 +324,21 @@ export default function VoiceCommand() {
     rec.onend = function() {
       if (recRef.current !== rec) return;
       if (phaseRef.current !== "listen") return;
-      var heard = (liveRef.current || "").trim();
+      var heard = (liveRef.current || finalRef.current || "").trim();
       if (heard.length >= (finalRef.current || "").trim().length) finalRef.current = heard;
+      if (replyModeRef.current) {
+        if (heard) {
+          stopRef.current(true);
+          return;
+        }
+        setTimeout(function() {
+          if (phaseRef.current === "listen" && replyModeRef.current) openMic(true);
+        }, 200);
+        return;
+      }
       setTimeout(function retry() {
-        if (phaseRef.current !== "listen") return;
-        if (openMic()) {
+        if (phaseRef.current !== "listen" || replyModeRef.current) return;
+        if (openMic(false)) {
           retriesRef.current = 0;
           return;
         }
@@ -278,6 +370,9 @@ export default function VoiceCommand() {
       pushToast("Este browser não tem reconhecimento de voz. Usa o Chrome.", true);
       return;
     }
+    ensureAudio();
+    replyModeRef.current = false;
+    clearTimeout(silenceRef.current);
     cleanupRec();
     finalRef.current = "";
     liveRef.current = "";
@@ -286,7 +381,32 @@ export default function VoiceCommand() {
     setHelp(false);
     phaseRef.current = "listen";
     setPhase("listen");
-    if (!openMic()) {
+    if (!openMic(false)) {
+      phaseRef.current = "idle";
+      setPhase("idle");
+      pushToast("Não consegui ligar o microfone.", true);
+    }
+  }
+
+  function startReply() {
+    if (!Speech()) {
+      pushToast("Este browser não tem reconhecimento de voz. Usa o Chrome.", true);
+      phaseRef.current = "idle";
+      setPhase("idle");
+      return;
+    }
+    ensureAudio();
+    replyModeRef.current = true;
+    clearTimeout(silenceRef.current);
+    cleanupRec();
+    finalRef.current = "";
+    liveRef.current = "";
+    retriesRef.current = 0;
+    phaseRef.current = "listen";
+    setPhase("listen");
+    setText("");
+    if (!openMic(true)) {
+      replyModeRef.current = false;
       phaseRef.current = "idle";
       setPhase("idle");
       pushToast("Não consegui ligar o microfone.", true);
@@ -295,9 +415,11 @@ export default function VoiceCommand() {
 
   function toggle() {
     if (phaseRef.current === "think") return;
+    ensureAudio();
     if (phaseRef.current === "talk") {
       stopSpeaking();
-      start();
+      if (dialogueRef.current.length) startReply();
+      else start();
       return;
     }
     if (phaseRef.current === "listen") stopRef.current(true);
@@ -305,6 +427,7 @@ export default function VoiceCommand() {
   }
 
   startRef.current = start;
+  startReplyRef.current = startReply;
   toggleRef.current = toggle;
 
   useEffect(function() {
@@ -324,7 +447,10 @@ export default function VoiceCommand() {
       if (!next.consumed) return;
       event.preventDefault();
       event.stopPropagation();
-      if (next.matched) toggleRef.current();
+      if (next.matched) {
+        ensureAudio();
+        toggleRef.current();
+      }
     }
     window.addEventListener("keydown", onKeyDown, true);
     var synth = window.speechSynthesis;
@@ -405,7 +531,7 @@ export default function VoiceCommand() {
     : phase === "talk"
       ? (text || "A perguntar…")
       : phase === "listen"
-        ? (text || (dialogueRef.current.length ? "A ouvir a resposta… podes pensar" : "A ouvir… podes pensar"))
+        ? (text || (replyModeRef.current ? "A ouvir… envio quando parares" : "A ouvir… podes pensar"))
         : "0sina";
 
   return createPortal(
@@ -420,7 +546,7 @@ export default function VoiceCommand() {
         {help ? (
           <div className="vx-sheet" role="dialog" aria-label="Comandos de voz">
             <h2>Comandos de voz</h2>
-            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. Se o pedido não estiver claro, ele pergunta em voz alta e fica à espera da resposta. Dá para pedir subtarefas, notas, agenda, wishlist, dinheiro, foco, projetos, sinapses e a Vinted.</p>
+            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. Se o pedido não estiver claro, ela pergunta em voz alta. Enquanto fala, o microfone está fechado. Quando paras de responder, a frase segue sozinha. Dá para pedir subtarefas, notas, agenda, wishlist, dinheiro, foco, projetos, sinapses e a Vinted.</p>
             <p>No Windows, fora do site, <a href="SinapseVoz.bat" download>descarrega o SinapseVoz</a> e abre-o uma vez. Se o Chrome avisar, confirma. A partir daí o 0sina funciona em qualquer programa.</p>
             <p>São {groups.reduce(function(n, group) { return n + group.items.length; }, 0)} comandos.</p>
             {groups.map(function(group) {
