@@ -5,14 +5,12 @@ var KEY_STORAGE = "sinapse-gemini-key";
 var VOICE_STORAGE = "sinapse-voice";
 
 export var VOICE_CHOICES = [
-  { id: "Sulafat", label: "Quente" },
-  { id: "Aoede", label: "Leve" },
-  { id: "Leda", label: "Jovem" },
-  { id: "Callirrhoe", label: "Solta" },
-  { id: "Achird", label: "Amiga" },
-  { id: "Despina", label: "Suave" },
-  { id: "Puck", label: "Viva" },
-  { id: "Charon", label: "Calma" },
+  { id: "Charon", label: "Séria" },
+  { id: "Orus", label: "Firme" },
+  { id: "Schedar", label: "Estável" },
+  { id: "Rasalgethi", label: "Narrador" },
+  { id: "Alnilam", label: "Segura" },
+  { id: "Iapetus", label: "Clara" },
 ];
 
 export function geminiKey() {
@@ -30,12 +28,12 @@ export function voiceName() {
   var saved = "";
   try { saved = localStorage.getItem(VOICE_STORAGE) || ""; } catch { saved = ""; }
   var known = VOICE_CHOICES.some(function(item) { return item.id === saved; });
-  return known ? saved : "Sulafat";
+  return known ? saved : "Charon";
 }
 
 export function saveVoiceName(id) {
   var known = VOICE_CHOICES.some(function(item) { return item.id === id; });
-  var next = known ? id : "Sulafat";
+  var next = known ? id : "Charon";
   try { localStorage.setItem(VOICE_STORAGE, next); } catch { return next; }
   return next;
 }
