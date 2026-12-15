@@ -215,6 +215,23 @@ export function normColor(raw) {
   return named || "";
 }
 
+export function voicesFromLibrary(data) {
+  var voices = data && (data.voices || data.voice) ? (data.voices || data.voice) : [];
+  var seen = {};
+  var out = [];
+  var presets = { charon: true, orus: true, schedar: true, rasalgethi: true, alnilam: true, iapetus: true };
+  voices.forEach(function(voice) {
+    if (!voice) return;
+    var id = String(voice.id || voice.voice || voice.name || "");
+    if (id.indexOf("/") >= 0) id = id.split("/").pop();
+    if (!id || seen[id] || presets[id.toLowerCase()]) return;
+    seen[id] = true;
+    var label = String(voice.displayName || voice.display_name || voice.description || id).replace(/\s+/g, " ").trim().slice(0, 28) || id;
+    out.push({ id: id, label: label });
+  });
+  return out.slice(0, 12);
+}
+
 /** O calendário guarda dois azuis. Sem filtro, qualquer cor conta. */
 export function sameColor(color, query) {
   var asked = String(query || "").trim();

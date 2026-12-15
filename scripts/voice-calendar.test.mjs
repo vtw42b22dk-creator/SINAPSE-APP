@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { daysBetween, sameColor, weekBounds } from "../src/lib/voiceMatch.js";
+import { daysBetween, sameColor, voicesFromLibrary, weekBounds } from "../src/lib/voiceMatch.js";
 
 test("a semana começa à segunda", function() {
   assert.deepEqual(weekBounds("2026-12-15"), { start: "2026-12-14", end: "2026-12-20" });
@@ -12,6 +12,21 @@ test("a semana começa à segunda", function() {
 test("uma semana de diferença são sete dias", function() {
   assert.equal(daysBetween("2026-12-07", "2026-12-14"), 7);
   assert.equal(daysBetween("2026-12-14", "2026-12-14"), 0);
+});
+
+test("a lista de vozes fica com o nome e sem as que já existem", function() {
+  var list = voicesFromLibrary({
+    voices: [
+      { id: "Charon", displayName: "Séria" },
+      { name: "voices/lisboa-grave", display_name: "Lisboa grave, homem" },
+      { id: "porto", displayName: "Porto" },
+      { id: "porto", displayName: "outra vez" },
+    ],
+  });
+  assert.deepEqual(list, [
+    { id: "lisboa-grave", label: "Lisboa grave, homem" },
+    { id: "porto", label: "Porto" },
+  ]);
 });
 
 test("azul apanha os dois azuis do calendário", function() {

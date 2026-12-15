@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { toolsByGroup } from "../lib/voiceCatalog";
 import { feedVoiceCode } from "../lib/voiceCode";
-import { hasGeminiKey, interpretVoice, saveGeminiKey, saveVoiceName, speakPhrase, VOICE_CHOICES, voiceName } from "../lib/voiceGemini";
+import { extraVoices, fetchPortugalVoices, hasGeminiKey, interpretVoice, isLocalVoice, localVoiceUri, saveGeminiKey, saveVoiceName, speakPhrase, VOICE_CHOICES, voiceName } from "../lib/voiceGemini";
 
 var BRIDGE = "http://127.0.0.1:47321/voz?take=1";
 
@@ -40,6 +40,8 @@ var CSS = [
   ".vx-voices{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}",
   ".vx-voices button{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#F4F2EF;border-radius:999px;padding:7px 11px;cursor:pointer;font-family:'Manrope',sans-serif;font-size:12.5px}",
   ".vx-voices button.is-on{background:#F4F2EF;color:#121216;border-color:#F4F2EF}",
+  ".vx-cap{margin:8px 0 6px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:rgba(244,242,239,.45)}",
+  ".vx-fetch{border:1px solid rgba(255,255,255,.16);background:transparent;color:#F4F2EF;border-radius:999px;padding:7px 12px;cursor:pointer;font-family:'Manrope',sans-serif;font-size:12.5px;margin:0 0 12px}",
 ].join("");
 
 function Speech() {
@@ -62,6 +64,12 @@ export default function VoiceCommand() {
   var draftKey = draftKeyS[0], setDraftKey = draftKeyS[1];
   var voiceS = useState(voiceName);
   var pickedVoice = voiceS[0], setPickedVoice = voiceS[1];
+  var extraS = useState(extraVoices);
+  var extra = extraS[0], setExtra = extraS[1];
+  var pcS = useState([]);
+  var pcVoices = pcS[0], setPcVoices = pcS[1];
+  var bringingS = useState(false);
+  var bringing = bringingS[0], setBringing = bringingS[1];
   var recRef = useRef(null);
   var finalRef = useRef("");
   var liveRef = useRef("");
@@ -156,7 +164,7 @@ export default function VoiceCommand() {
     });
   }
 
-  function fallbackVoice(phrase, done) {
+  function fallbackVoice(phrase, done, voiceUri) {
     var synth = window.speechSynthesis;
     if (!synth || !window.SpeechSynthesisUtterance) {
       done();
@@ -166,13 +174,26 @@ export default function VoiceCommand() {
     var utter = new SpeechSynthesisUtterance(phrase);
     utter.lang = "pt-PT";
     utter.rate = 1.12;
+    utter.pitch = 0.96;
     var voices = [];
     try { voices = synth.getVoices() || []; } catch { /* sem vozes */ }
-    var portugal = voices.filter(function(voice) { return /^pt-PT/i.test(voice.lang || ""); });
-    var male = portugal.filter(function(voice) { return /daniel|male|homem|hugo/i.test(voice.name || ""); });
-    if (male[0]) utter.voice = male[0];
-    else if (portugal[0]) utter.voice = portugal[0];
-    utter.pitch = 0.96;
+    var chosen;
+    if (voiceUri) {
+      chosen = voices.find(function(voice) { return voice.voiceURI === voiceUri || voice.name === voiceUri; }) || null;
+      if (!chosen) {
+        pushToast("Essa voz já não está neste computador.", true);
+        done();
+        return;
+      }
+    } else {
+      var portugal = voices.filter(function(voice) { return /^pt-PT/i.test(voice.lang || ""); });
+      var male = portugal.filter(function(voice) { return /daniel|male|homem|hugo/i.test(voice.name || ""); });
+      chosen = male[0] || portugal[0] || null;
+    }
+    if (chosen) {
+      utter.voice = chosen;
+      utter.lang = chosen.lang || "pt-PT";
+    }
     utter.onend = done;
     utter.onerror = done;
     try { synth.speak(utter); } catch { done(); }
@@ -185,6 +206,10 @@ export default function VoiceCommand() {
     var gen = talkGen.current + 1;
     talkGen.current = gen;
     stopAudio();
+    if (isLocalVoice(voiceName())) {
+      fallbackVoice(line, function() {}, localVoiceUri(voiceName()));
+      return;
+    }
     speakPhrase(line).then(function(audio) {
       if (talkGen.current !== gen) return;
       if (!audio) {
@@ -212,6 +237,10 @@ export default function VoiceCommand() {
     function after() {
       if (talkGen.current !== gen || phaseRef.current !== "talk") return;
       startReplyRef.current();
+    }
+    if (isLocalVoice(voiceName())) {
+      fallbackVoice(phrase, after, localVoiceUri(voiceName()));
+      return;
     }
     speakPhrase(phrase).then(function(audio) {
       if (talkGen.current !== gen || phaseRef.current !== "talk") return;
@@ -489,7 +518,15 @@ export default function VoiceCommand() {
     }
     window.addEventListener("keydown", onKeyDown, true);
     var synth = window.speechSynthesis;
-    function warmVoices() { try { synth.getVoices(); } catch { /* sem vozes ainda */ } }
+    function warmVoices() {
+      var list;
+      try { list = synth.getVoices() || []; } catch { list = []; }
+      var portugal = list.filter(function(voice) { return /^pt-PT/i.test(voice.lang || ""); });
+      setPcVoices(portugal.slice(0, 8).map(function(voice) {
+        var label = String(voice.name || "Portugal").replace(/Microsoft|Online \(Natural\)|Natural/gi, " ").replace(/\s+/g, " ").trim();
+        return { id: "pc:" + (voice.voiceURI || voice.name), label: label.slice(0, 22) || "Portugal" };
+      }));
+    }
     if (synth) {
       warmVoices();
       synth.addEventListener("voiceschanged", warmVoices);
@@ -581,9 +618,9 @@ export default function VoiceCommand() {
         {help ? (
           <div className="vx-sheet" role="dialog" aria-label="Comandos de voz">
             <h2>Comandos de voz</h2>
-            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. A voz escolhe-se aqui: carrega numa e ouve. Fica guardada neste browser. Se o pedido não estiver claro, ela pergunta em voz alta. Enquanto fala, o microfone está fechado. Na resposta podes fazer pausas: a frase só segue quando paras de falar por uns instantes.</p>
+            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. A voz escolhe-se aqui: carrega numa e ouve. Fica guardada neste browser. Um ficheiro de voz descarregado não entra no site. Se instalares uma voz de Portugal no Windows, ela aparece em baixo. O botão vai buscar vozes de Portugal para este browser. Se o pedido não estiver claro, ela pergunta em voz alta. Enquanto fala, o microfone está fechado. Na resposta podes fazer pausas: a frase só segue quando paras de falar por uns instantes.</p>
             <div className="vx-voices" role="group" aria-label="Voz da IA">
-              {VOICE_CHOICES.map(function(choice) {
+              {VOICE_CHOICES.concat(extra).concat(pcVoices).map(function(choice) {
                 return (
                   <button
                     key={choice.id}
@@ -593,7 +630,7 @@ export default function VoiceCommand() {
                       ensureAudio();
                       var next = saveVoiceName(choice.id);
                       setPickedVoice(next);
-                      if (!hasGeminiKey()) {
+                      if (!isLocalVoice(next) && !hasGeminiKey()) {
                         setAskKey(true);
                         pushToast("Primeiro guarda a chave, para eu poder falar.", true);
                         return;
@@ -604,6 +641,33 @@ export default function VoiceCommand() {
                 );
               })}
             </div>
+            {pcVoices.length ? <p className="vx-cap">As do computador já estão na lista</p> : <p className="vx-cap">No Windows: Definições, Hora e idioma, Voz, Adicionar vozes, Português de Portugal</p>}
+            <button
+              type="button"
+              className="vx-fetch"
+              disabled={bringing}
+              onClick={function() {
+                if (bringing) return;
+                if (!hasGeminiKey()) {
+                  setAskKey(true);
+                  pushToast("Primeiro guarda a chave.", true);
+                  return;
+                }
+                setBringing(true);
+                fetchPortugalVoices().then(function(list) {
+                  setExtra(list);
+                  setBringing(false);
+                  pushToast("Trouxe " + list.length + " vozes de Portugal. Carrega numa para ouvir.", false);
+                }).catch(function(error) {
+                  setBringing(false);
+                  if (error && error.code === "NO_KEY") {
+                    setAskKey(true);
+                    return;
+                  }
+                  pushToast(error && error.message ? error.message : "Não consegui ir buscar vozes.", true);
+                });
+              }}
+            >{bringing ? "A procurar…" : "Ir buscar vozes de Portugal"}</button>
             <p>No Windows, fora do site, <a href="SinapseVoz.bat" download>descarrega o SinapseVoz</a> e abre-o uma vez. Se o Chrome avisar, confirma. A partir daí o 0sina funciona em qualquer programa.</p>
             <p>São {groups.reduce(function(n, group) { return n + group.items.length; }, 0)} comandos.</p>
             {groups.map(function(group) {

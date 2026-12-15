@@ -1,8 +1,11 @@
 import { geminiDeclarations } from "./voiceCatalog";
 import { buildVoiceContext, executeVoiceCalls } from "./voiceExecute";
+import { voicesFromLibrary } from "./voiceMatch";
 
 var KEY_STORAGE = "sinapse-gemini-key";
 var VOICE_STORAGE = "sinapse-voice";
+var EXTRA_STORAGE = "sinapse-voice-extra";
+var LOCAL_PREFIX = "pc:";
 
 export var VOICE_CHOICES = [
   { id: "Charon", label: "Séria" },
@@ -24,18 +27,76 @@ export function hasGeminiKey() {
   return !!geminiKey();
 }
 
+export function isLocalVoice(id) {
+  return String(id || "").indexOf(LOCAL_PREFIX) === 0;
+}
+
+export function localVoiceUri(id) {
+  return isLocalVoice(id) ? String(id).slice(LOCAL_PREFIX.length) : "";
+}
+
+export function extraVoices() {
+  try {
+    var raw = JSON.parse(localStorage.getItem(EXTRA_STORAGE) || "[]");
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(function(item) {
+      return item && item.id && item.label && !isLocalVoice(item.id);
+    }).slice(0, 12);
+  } catch {
+    return [];
+  }
+}
+
+function knownVoice(id) {
+  if (isLocalVoice(id)) return true;
+  if (VOICE_CHOICES.some(function(item) { return item.id === id; })) return true;
+  return extraVoices().some(function(item) { return item.id === id; });
+}
+
 export function voiceName() {
-  var saved = "";
+  var saved;
   try { saved = localStorage.getItem(VOICE_STORAGE) || ""; } catch { saved = ""; }
-  var known = VOICE_CHOICES.some(function(item) { return item.id === saved; });
-  return known ? saved : "Charon";
+  return knownVoice(saved) ? saved : "Charon";
 }
 
 export function saveVoiceName(id) {
-  var known = VOICE_CHOICES.some(function(item) { return item.id === id; });
-  var next = known ? id : "Charon";
+  var next = knownVoice(id) ? id : "Charon";
   try { localStorage.setItem(VOICE_STORAGE, next); } catch { return next; }
   return next;
+}
+
+function saveExtraVoices(list) {
+  var next = (list || []).slice(0, 12);
+  try { localStorage.setItem(EXTRA_STORAGE, JSON.stringify(next)); } catch { return next; }
+  return next;
+}
+
+async function readVoiceList(key, query) {
+  var response = await fetch("https://generativelanguage.googleapis.com/v1beta/voices?" + query, {
+    headers: { "x-goog-api-key": key },
+  });
+  var data;
+  try { data = await response.json(); } catch { data = {}; }
+  if (!response.ok) {
+    var message = data && data.error && data.error.message ? data.error.message : "Não consegui ir buscar vozes.";
+    var error = new Error(message);
+    error.code = "VOICE_LIST";
+    throw error;
+  }
+  return voicesFromLibrary(data);
+}
+
+export async function fetchPortugalVoices() {
+  var key = geminiKey();
+  if (!key) {
+    var missing = new Error("Primeiro guarda a chave.");
+    missing.code = "NO_KEY";
+    throw missing;
+  }
+  var list = await readVoiceList(key, "language_code=pt-PT&gender=male&page_size=24");
+  if (!list.length) list = await readVoiceList(key, "language_code=pt-PT&page_size=24");
+  if (!list.length) throw new Error("A lista não trouxe vozes de Portugal.");
+  return saveExtraVoices(list);
 }
 
 export function saveGeminiKey(value) {
@@ -222,8 +283,8 @@ function ttsAttempts(phrase, voice) {
 export async function speakPhrase(text) {
   var key = geminiKey();
   var phrase = String(text || "").trim().slice(0, 420);
-  if (!key || !phrase) return null;
   var voice = voiceName();
+  if (isLocalVoice(voice) || !key || !phrase) return null;
   var attempts = ttsAttempts(phrase, voice);
   var i;
   for (i = 0; i < attempts.length; i++) {
