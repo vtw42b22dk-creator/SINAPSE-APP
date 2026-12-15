@@ -3,6 +3,7 @@ import * as projectModuleStore from "../lib/projectModuleStore";
 import { ModuleShell, PrimaryBtn } from "./ProjectModules";
 import { useCloudSync } from "../lib/useCloudSync";
 import { pauseCloudPull, isCloudPullPaused } from "../lib/cloudSyncGuard";
+import { onSync } from "../lib/syncEvents";
 
 var MC = "#8FA8C4";
 
@@ -255,6 +256,11 @@ export function ProjectStock(props) {
     setHidden(ui.hidden);
     setTab(ui.hidden && ui.tab === "invest" ? "stock" : ui.tab);
     projectModuleStore.loadStock(projectId).then(applyData);
+    return onSync(function(detail) {
+      if (!detail || !detail.forceLocal) return;
+      if (detail.table && detail.table !== "project_stock" && detail.table !== "*") return;
+      projectModuleStore.loadStock(projectId).then(applyData);
+    });
   }, [projectId]);
 
   function selectTab(id) {

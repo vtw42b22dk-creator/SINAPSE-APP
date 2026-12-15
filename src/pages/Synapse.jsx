@@ -9,6 +9,7 @@ import * as financeStore from "../lib/financeStore";
 import { DOC_RECENT_CSS } from "../lib/pageMotion";
 import { PageLoader } from "../components/PageLoader";
 import { HubBack, HUB_BACK_CSS } from "../components/HubBack";
+import { onSync } from "../lib/syncEvents";
 
 var DOC_ACCEPT = "image/jpeg,image/png,image/jpg,.jpg,.jpeg,.png,.pdf,application/pdf";
 var DOC_RECENT_MS = 15 * 60 * 1000;
@@ -793,6 +794,14 @@ export default function Synapse(props) {
   useEffect(function() {
     refreshProjectData();
   }, [activeProject && activeProject.id]);
+
+  useEffect(function() {
+    return onSync(function(detail) {
+      if (!detail || !detail.forceLocal) return;
+      if (detail.table && detail.table !== "synapse_nodes" && detail.table !== "*") return;
+      refreshProjectData(true);
+    });
+  }, [refreshProjectData]);
 
   useEffect(function() {
     if (!activeProject || !loaded) return;

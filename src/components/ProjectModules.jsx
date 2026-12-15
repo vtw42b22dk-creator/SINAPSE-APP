@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as projectModuleStore from "../lib/projectModuleStore";
 import { useCloudSync } from "../lib/useCloudSync";
 import { pauseCloudPull, isCloudPullPaused } from "../lib/cloudSyncGuard";
+import { onSync } from "../lib/syncEvents";
 
 var MC = {
   investments: "#8FB39B",
@@ -208,6 +209,11 @@ export function ProjectInvestments(props) {
 
   useEffect(function() {
     projectModuleStore.loadInvestments(projectId).then(setRows);
+    return onSync(function(detail) {
+      if (!detail || !detail.forceLocal) return;
+      if (detail.table && detail.table !== "project_investments" && detail.table !== "*") return;
+      projectModuleStore.loadInvestments(projectId).then(setRows);
+    });
   }, [projectId]);
 
   useCloudSync({
@@ -362,10 +368,16 @@ export function ProjectNotes(props) {
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("focus", load);
     window.addEventListener("online", load);
+    var stopSync = onSync(function(detail) {
+      if (!detail || !detail.forceLocal) return;
+      if (detail.table && detail.table !== "project_notes" && detail.table !== "*") return;
+      load();
+    });
     return function() {
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("focus", load);
       window.removeEventListener("online", load);
+      stopSync();
     };
   }, [projectId]);
 
@@ -480,9 +492,16 @@ export function ProjectAnalytics(props) {
   var items = itemsS[0], setItems = itemsS[1];
 
   useEffect(function() {
-    projectModuleStore.loadKpis(projectId).then(setKpis);
-    projectModuleStore.loadInvestments(projectId).then(setInvestments);
-    projectModuleStore.loadInventory(projectId).then(setItems);
+    function reload(table) {
+      if (table === "project_kpis" || table === "*") projectModuleStore.loadKpis(projectId).then(setKpis);
+      if (table === "project_investments" || table === "*") projectModuleStore.loadInvestments(projectId).then(setInvestments);
+      if (table === "project_inventory" || table === "*") projectModuleStore.loadInventory(projectId).then(setItems);
+    }
+    reload("*");
+    return onSync(function(detail) {
+      if (!detail || !detail.forceLocal) return;
+      reload(detail.table || "*");
+    });
   }, [projectId]);
 
   useCloudSync({
@@ -639,6 +658,11 @@ export function ProjectInventory(props) {
 
   useEffect(function() {
     projectModuleStore.loadInventory(projectId).then(setRows);
+    return onSync(function(detail) {
+      if (!detail || !detail.forceLocal) return;
+      if (detail.table && detail.table !== "project_inventory" && detail.table !== "*") return;
+      projectModuleStore.loadInventory(projectId).then(setRows);
+    });
   }, [projectId]);
 
   useCloudSync({

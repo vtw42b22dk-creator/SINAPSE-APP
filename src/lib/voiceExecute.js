@@ -152,6 +152,19 @@ function tagsOf(raw) {
   return String(raw || "").split(/[,;]/).map(function(tag) { return tag.trim(); }).filter(Boolean).slice(0, 8);
 }
 
+function stepsOf(raw) {
+  if (Array.isArray(raw)) {
+    return raw.map(function(item) { return String(item || "").trim(); }).filter(Boolean).slice(0, 24);
+  }
+  return String(raw || "").split(/\s*(?:\n|;|\|)\s*/).map(function(item) {
+    return item.trim();
+  }).filter(Boolean).slice(0, 24);
+}
+
+function subtaskRow(title) {
+  return { id: uid("st"), title: title, done: false };
+}
+
 function pickOne(list, query, labelOf, kind) {
   var match = bestMatch(list, query, labelOf);
   if (!match.item) return { error: "Não encontrei " + kind + " «" + clip(query, 80) + "»." };
@@ -196,10 +209,12 @@ async function criarTarefa(args) {
       due: due,
       column: column,
       tags: tagsOf(args.etiquetas),
+      subtasks: stepsOf(args.subtarefas).map(subtaskRow),
       source_type: "voice",
     });
     await tasksStore.saveTasksNow(tasks.concat([row]));
-    return done("Criei a tarefa «" + title + "» em " + (COLUMN_LABEL[column] || column) + ".", ["tasks"]);
+    var extra = row.subtasks.length ? " com " + row.subtasks.length + (row.subtasks.length === 1 ? " subtarefa" : " subtarefas") : "";
+    return done("Criei a tarefa «" + title + "» em " + (COLUMN_LABEL[column] || column) + extra + ".", ["tasks"]);
   });
 }
 
@@ -276,17 +291,20 @@ async function apagarTarefa(args) {
 }
 
 async function adicionarSubtarefa(args) {
-  var title = String(args.titulo || "").trim();
-  if (!title) return fail("Falta o texto da subtarefa.");
+  var titles = stepsOf(args.passos);
+  var single = String(args.titulo || "").trim();
+  if (single && titles.indexOf(single) < 0) titles = [single].concat(titles);
+  if (!titles.length) return fail("Falta o texto da subtarefa.");
   return withTasks(async function(tasks) {
     var picked = pickOne(tasks, args.id || args.consulta, taskLabel, "tarefa");
     if (picked.error) return fail(picked.error);
-    var subs = (picked.item.subtasks || []).concat([{ id: uid("st"), title: title, done: false }]);
+    var subs = (picked.item.subtasks || []).concat(titles.map(subtaskRow));
     var next = tasks.map(function(task) {
       return task.id === picked.item.id ? tasksStore.touchTask(task, { subtasks: subs }) : task;
     });
     await tasksStore.saveTasksNow(next);
-    return done("Adicionei «" + title + "» a «" + picked.item.title + "».", ["tasks"]);
+    var label = titles.length === 1 ? "«" + titles[0] + "»" : titles.length + " subtarefas";
+    return done("Adicionei " + label + " a «" + picked.item.title + "».", ["tasks"]);
   });
 }
 
@@ -307,6 +325,43 @@ async function concluirSubtarefa(args) {
     });
     await tasksStore.saveTasksNow(next);
     return done((markDone ? "Concluí" : "Reabri") + " o passo «" + sub.item.title + "».", ["tasks"]);
+  });
+}
+
+async function renomearSubtarefa(args) {
+  var step = String(args.passo || "").trim();
+  var title = String(args.titulo || "").trim();
+  if (!step || !title) return fail("Diz o passo e o nome novo.");
+  return withTasks(async function(tasks) {
+    var picked = pickOne(tasks, args.id || args.consulta, taskLabel, "tarefa");
+    if (picked.error) return fail(picked.error);
+    var sub = pickOne(picked.item.subtasks || [], step, function(item) { return item.title; }, "passo");
+    if (sub.error) return fail(sub.error);
+    var subs = (picked.item.subtasks || []).map(function(item) {
+      return item.id === sub.item.id ? Object.assign({}, item, { title: title }) : item;
+    });
+    var next = tasks.map(function(task) {
+      return task.id === picked.item.id ? tasksStore.touchTask(task, { subtasks: subs }) : task;
+    });
+    await tasksStore.saveTasksNow(next);
+    return done("O passo passou a chamar-se «" + title + "».", ["tasks"]);
+  });
+}
+
+async function apagarSubtarefa(args) {
+  var step = String(args.passo || "").trim();
+  if (!step) return fail("Diz qual é o passo a apagar.");
+  return withTasks(async function(tasks) {
+    var picked = pickOne(tasks, args.id || args.consulta, taskLabel, "tarefa");
+    if (picked.error) return fail(picked.error);
+    var sub = pickOne(picked.item.subtasks || [], step, function(item) { return item.title; }, "passo");
+    if (sub.error) return fail(sub.error);
+    var subs = (picked.item.subtasks || []).filter(function(item) { return item.id !== sub.item.id; });
+    var next = tasks.map(function(task) {
+      return task.id === picked.item.id ? tasksStore.touchTask(task, { subtasks: subs }) : task;
+    });
+    await tasksStore.saveTasksNow(next);
+    return done("Tirei o passo «" + sub.item.title + "» de «" + picked.item.title + "».", ["tasks"]);
   });
 }
 
@@ -335,7 +390,10 @@ async function listarTarefas(args) {
   }
   if (!list.length) return done("Não há tarefas nesse filtro.", []);
   var lines = list.slice(0, 8).map(function(task) {
-    return task.title + (task.due ? " (" + task.due + ")" : "");
+    var steps = (task.subtasks || []).map(function(item) { return item.title; }).filter(Boolean);
+    var tail = task.due ? " (" + task.due + ")" : "";
+    if (steps.length) tail += " [" + steps.join("; ") + "]";
+    return task.title + tail;
   });
   var more = list.length > 8 ? " e mais " + (list.length - 8) : "";
   return done(list.length + " tarefas: " + lines.join(", ") + more + ".", []);
@@ -763,13 +821,22 @@ async function ensureNoteSpace(name, color) {
   return { space: space, spaces: (spaces || []).concat([space]), created: true };
 }
 
+function noteKind(raw) {
+  var text = fold(raw);
+  if (/titulo/.test(text)) return "title";
+  if (/resumo/.test(text)) return "summary";
+  return "text";
+}
+
 async function criarNota(args) {
   var text = String(args.texto || "").trim();
   if (!text) return fail("Falta o texto da nota.");
   var ensured = await ensureNoteSpace(args.espaco);
   var html = escapeHtml(text).replace(/\n/g, "<br/>");
-  await journalStore.appendBlock(ensured.space.id, "text", html, { source: "voice" });
-  return done("Nota guardada em «" + ensured.space.title + "».", ["journal_spaces", "journal_blocks"]);
+  var kind = noteKind(args.tipo);
+  await journalStore.appendBlock(ensured.space.id, kind, html, { source: "voice" });
+  var label = kind === "title" ? "Título" : kind === "summary" ? "Resumo" : "Nota";
+  return done(label + " guardado em «" + ensured.space.title + "».", ["journal_spaces", "journal_blocks"]);
 }
 
 async function criarEspacoNotas(args) {
@@ -808,6 +875,61 @@ async function apagarNota(args) {
   await journalStore.deleteRemoteBlock(picked.item.id);
   await journalStore.saveBlocks(next);
   return done("Apaguei a nota.", ["journal_blocks"]);
+}
+
+async function editarNota(args) {
+  var text = String(args.texto || "").trim();
+  if (!text) return fail("Falta o texto.");
+  var blocks = await journalStore.loadBlocksLocal();
+  var spaces = await journalStore.loadSpacesLocal();
+  var pool = blocks || [];
+  if (args.espaco) {
+    var space = bestMatch(spaces, args.espaco, function(item) { return item.title; });
+    if (space.item) pool = pool.filter(function(block) { return block.space_id === space.item.id; });
+  }
+  var picked = pickOne(pool, args.consulta, function(block) { return stripHtml(block.content); }, "nota");
+  if (picked.error) return fail(picked.error);
+  var html = escapeHtml(text).replace(/\n/g, "<br/>");
+  var replace = /substitu/.test(fold(args.modo));
+  var content = replace ? html : ((picked.item.content || "") + "<br/>" + html);
+  var next = (blocks || []).map(function(block) {
+    return block.id === picked.item.id ? Object.assign({}, block, { content: content, updated: Date.now() }) : block;
+  });
+  journalStore.holdBlocks(next);
+  await journalStore.saveBlocks(next);
+  return done(replace ? "Substituí o texto da nota." : "Acrescentei texto à nota.", ["journal_blocks"]);
+}
+
+async function apagarEspacoNotas(args) {
+  var spaces = await journalStore.loadSpacesLocal();
+  if ((spaces || []).length <= 1) return fail("Não apago o único caderno.");
+  var picked = pickOne(spaces, args.consulta, function(space) { return space.title; }, "caderno");
+  if (picked.error) return fail(picked.error);
+  var blocks = await journalStore.loadBlocksLocal();
+  var deleted = (blocks || []).filter(function(block) { return block.space_id === picked.item.id; });
+  var nextBlocks = (blocks || []).filter(function(block) { return block.space_id !== picked.item.id; });
+  var nextSpaces = spaces.filter(function(space) { return space.id !== picked.item.id; });
+  journalStore.holdBlocks(nextBlocks);
+  await journalStore.deleteSpaceAndBlocks(picked.item.id, deleted.map(function(block) { return block.id; }));
+  await journalStore.saveSpaces(nextSpaces);
+  await journalStore.saveBlocks(nextBlocks);
+  return done("Apaguei o caderno «" + picked.item.title + "».", ["journal_spaces", "journal_blocks"]);
+}
+
+async function ocultarNota(args) {
+  var spaces = await journalStore.loadSpacesLocal();
+  var picked = pickOne(spaces, args.consulta, function(space) { return space.title; }, "caderno");
+  if (picked.error) return fail(picked.error);
+  var layout = await journalStore.loadNoteLayoutLocal();
+  if (!layout) layout = { blocks: [], assign: {}, collapsed: {}, hidden: {}, updated: Date.now() };
+  var hidden = Object.assign({}, layout.hidden || {});
+  var show = args.visivel !== false;
+  if (show) delete hidden[picked.item.id];
+  else hidden[picked.item.id] = 1;
+  layout.hidden = hidden;
+  layout.updated = Date.now();
+  await journalStore.saveNoteLayout(layout);
+  return done((show ? "Mostrei" : "Escondi") + " o caderno «" + picked.item.title + "».", ["journal_note_layout"]);
 }
 
 function focusMode(raw) {
@@ -1202,6 +1324,285 @@ async function apontarLoja(args) {
   });
 }
 
+async function renomearGrupoWishlist(args) {
+  var name = String(args.nome || "").trim();
+  if (!name) return fail("Falta o nome novo.");
+  var groups = await wishlistStore.loadGroups();
+  var picked = pickOne(groups, args.consulta, function(group) { return group.name; }, "grupo");
+  if (picked.error) return fail(picked.error);
+  var next = groups.map(function(group) {
+    return group.id === picked.item.id ? Object.assign({}, group, { name: name, updated: Date.now() }) : group;
+  });
+  await wishlistStore.saveGroups(next);
+  return done("O grupo passou a chamar-se «" + name + "».", ["wishlist_groups"]);
+}
+
+async function apagarGrupoWishlist(args) {
+  var groups = await wishlistStore.loadGroups();
+  if ((groups || []).length <= 1) return fail("Não apago o único grupo da wishlist.");
+  var picked = pickOne(groups, args.consulta, function(group) { return group.name; }, "grupo");
+  if (picked.error) return fail(picked.error);
+  var fallback = groups.find(function(group) { return group.id !== picked.item.id; });
+  var items = await wishlistStore.loadItems();
+  var nextItems = (items || []).map(function(item) {
+    return item.group_id === picked.item.id
+      ? Object.assign({}, item, { group_id: fallback ? fallback.id : null, updated: Date.now() })
+      : item;
+  });
+  var next = groups.filter(function(group) { return group.id !== picked.item.id; });
+  await wishlistStore.deleteGroup(picked.item.id);
+  await wishlistStore.saveGroups(next);
+  await wishlistStore.saveItems(nextItems);
+  return done("Apaguei o grupo «" + picked.item.name + "». Os desejos ficaram em «" + (fallback ? fallback.name : "nenhum") + "».", ["wishlist_groups", "wishlist_items"]);
+}
+
+async function editarProjetoFoco(args) {
+  var projects = await focusStore.loadProjects();
+  var picked = pickOne(projects, args.projeto, function(project) { return project.name; }, "projeto de foco");
+  if (picked.error) return fail(picked.error);
+  var patch = {};
+  if (args.nome) patch.name = String(args.nome).trim();
+  if (args.meta_horas != null && args.meta_horas !== "") patch.goal_hours = Number(args.meta_horas) || 0;
+  if (args.prazo) patch.deadline = dayOf(args.prazo, "") || "";
+  if (!Object.keys(patch).length) return fail("Diz o que queres mudar no projeto de foco.");
+  var next = projects.map(function(project) {
+    return project.id === picked.item.id ? Object.assign({}, project, patch) : project;
+  });
+  await focusStore.saveProjects(next);
+  return done("Atualizei o foco «" + (patch.name || picked.item.name) + "».", ["focus_projects"]);
+}
+
+async function apagarProjetoFoco(args) {
+  var projects = await focusStore.loadProjects();
+  var picked = pickOne(projects, args.projeto, function(project) { return project.name; }, "projeto de foco");
+  if (picked.error) return fail(picked.error);
+  var ideas = await focusStore.loadIdeas();
+  var metrics = await focusStore.loadMetrics();
+  var tasks = await focusStore.loadTasks();
+  await focusStore.deleteProjectFull(picked.item.id, projects, ideas, metrics, tasks);
+  return done("Apaguei o foco «" + picked.item.name + "».", ["focus_projects", "study_ideas", "study_metrics", "focus_tasks"]);
+}
+
+async function apagarIdeia(args) {
+  var ideas = await focusStore.loadIdeas();
+  var pool = (ideas || []).filter(function(idea) { return idea.kind !== "review"; });
+  if (args.projeto) {
+    var project = await resolveFocusProject(args.projeto);
+    if (project.error) return fail(project.error);
+    pool = pool.filter(function(idea) { return idea.project_id === project.item.id; });
+  }
+  var picked = pickOne(pool, args.consulta, function(idea) { return idea.content; }, "ideia");
+  if (picked.error) return fail(picked.error);
+  await focusStore.deleteIdea(ideas, picked.item.id);
+  return done("Apaguei a ideia.", ["study_ideas"]);
+}
+
+async function apagarTarefaFoco(args) {
+  var tasks = await focusStore.loadTasks();
+  var pool = tasks || [];
+  if (args.projeto) {
+    var project = await resolveFocusProject(args.projeto);
+    if (project.error) return fail(project.error);
+    pool = pool.filter(function(task) { return task.project_id === project.item.id; });
+  }
+  var picked = pickOne(pool, args.consulta, function(task) { return task.text || ""; }, "tarefa de estudo");
+  if (picked.error) return fail(picked.error);
+  await focusStore.deleteTask(tasks, picked.item.id);
+  return done("Apaguei a tarefa de estudo.", ["focus_tasks"]);
+}
+
+async function apagarInvestimento(args) {
+  var project = await projectByName(args.projeto);
+  if (project.error) return fail(project.error);
+  pauseCloudPull(12000, "project_investments");
+  var rows = await projectModuleStore.loadInvestments(project.item.id);
+  var picked = pickOne(rows, args.consulta, function(row) { return row.title; }, "movimento");
+  if (picked.error) return fail(picked.error);
+  await projectModuleStore.saveInvestments(project.item.id, rows.filter(function(row) { return row.id !== picked.item.id; }));
+  return done("Apaguei «" + picked.item.title + "» do projeto «" + project.item.name + "».", ["project_investments"]);
+}
+
+async function apagarMeta(args) {
+  var project = await projectByName(args.projeto);
+  if (project.error) return fail(project.error);
+  pauseCloudPull(12000, "project_kpis");
+  var rows = await projectModuleStore.loadKpis(project.item.id);
+  var picked = pickOne(rows, args.consulta, function(row) { return row.label; }, "meta");
+  if (picked.error) return fail(picked.error);
+  await projectModuleStore.saveKpis(project.item.id, rows.filter(function(row) { return row.id !== picked.item.id; }));
+  return done("Apaguei a meta «" + picked.item.label + "».", ["project_kpis"]);
+}
+
+async function atualizarInventario(args) {
+  var project = await projectByName(args.projeto);
+  if (project.error) return fail(project.error);
+  pauseCloudPull(12000, "project_inventory");
+  var rows = await projectModuleStore.loadInventory(project.item.id);
+  var picked = pickOne(rows, args.consulta, function(row) { return row.name; }, "componente");
+  if (picked.error) return fail(picked.error);
+  var patch = {};
+  if (args.quantidade != null && args.quantidade !== "") patch.quantity = Number(args.quantidade) || 0;
+  if (args.estado) patch.status = inventoryState(args.estado);
+  if (args.custo != null && args.custo !== "") patch.unitCost = moneyOf(args.custo) || 0;
+  if (!Object.keys(patch).length) return fail("Diz a quantidade, o estado ou o custo.");
+  var next = rows.map(function(row) {
+    return row.id === picked.item.id ? Object.assign({}, row, patch) : row;
+  });
+  await projectModuleStore.saveInventory(project.item.id, next);
+  return done("Atualizei «" + picked.item.name + "» no inventário.", ["project_inventory"]);
+}
+
+async function apagarInventario(args) {
+  var project = await projectByName(args.projeto);
+  if (project.error) return fail(project.error);
+  pauseCloudPull(12000, "project_inventory");
+  var rows = await projectModuleStore.loadInventory(project.item.id);
+  var picked = pickOne(rows, args.consulta, function(row) { return row.name; }, "componente");
+  if (picked.error) return fail(picked.error);
+  await projectModuleStore.saveInventory(project.item.id, rows.filter(function(row) { return row.id !== picked.item.id; }));
+  return done("Tirei «" + picked.item.name + "» do inventário.", ["project_inventory"]);
+}
+
+async function editarArtigo(args) {
+  var project = await projectByName(args.projeto);
+  if (project.error) return fail(project.error);
+  return withStock(project.item.id, async function(data) {
+    var picked = pickOne(data.items || [], args.consulta, function(item) { return item.nome; }, "artigo");
+    if (picked.error) return { error: picked.error };
+    data.items = (data.items || []).map(function(item) {
+      if (Number(item.id) !== Number(picked.item.id)) return item;
+      var next = Object.assign({}, item);
+      if (args.nome) next.nome = String(args.nome).trim();
+      if (args.compra != null && args.compra !== "") next.compra = moneyOf(args.compra) || 0;
+      if (args.venda_esperada != null && args.venda_esperada !== "") next.venda_esperada = moneyOf(args.venda_esperada) || null;
+      return next;
+    });
+    return { message: "Atualizei «" + (args.nome || picked.item.nome) + "» na loja." };
+  });
+}
+
+async function apagarArtigo(args) {
+  var project = await projectByName(args.projeto);
+  if (project.error) return fail(project.error);
+  return withStock(project.item.id, async function(data) {
+    var picked = pickOne(data.items || [], args.consulta, function(item) { return item.nome; }, "artigo");
+    if (picked.error) return { error: picked.error };
+    data.items = (data.items || []).filter(function(item) { return Number(item.id) !== Number(picked.item.id); });
+    data.deleted_ids = (data.deleted_ids || []).concat([Number(picked.item.id)]);
+    return { message: "Tirei «" + picked.item.nome + "» da loja." };
+  });
+}
+
+async function apagarApontamento(args) {
+  var project = await projectByName(args.projeto);
+  if (project.error) return fail(project.error);
+  return withStock(project.item.id, async function(data) {
+    var picked = pickOne(data.apontamentos || [], args.consulta, function(item) { return item.titulo; }, "apontamento");
+    if (picked.error) return { error: picked.error };
+    data.apontamentos = (data.apontamentos || []).filter(function(item) { return item.id !== picked.item.id; });
+    return { message: "Apaguei o apontamento «" + picked.item.titulo + "»." };
+  });
+}
+
+var SINAPSE_COLORS = ["#E6E6E9", "#8FB39B", "#C4A57C", "#C89191", "#8FA4C4"];
+
+function descendNodes(nodes, id) {
+  var all = [id];
+  (nodes || []).filter(function(node) { return node.parentId === id; }).forEach(function(child) {
+    all = all.concat(descendNodes(nodes, child.id));
+  });
+  return all;
+}
+
+async function withGraph(projectName, mutator) {
+  var project = await projectByName(projectName);
+  if (project.error) return fail(project.error);
+  var data = await synapseStore.loadProjectData(project.item.id);
+  data = data || { nodes: [], conns: [], collapsed: [] };
+  data.nodes = data.nodes || [];
+  data.conns = data.conns || [];
+  var result = await mutator(data, project.item);
+  if (result && result.error) return fail(result.error);
+  await synapseStore.saveProjectData(project.item.id, data);
+  return done(result.message, ["synapse_nodes"]);
+}
+
+async function criarSinapse(args) {
+  var name = String(args.nome || "").trim();
+  if (!name) return fail("Falta o nome da sinapse.");
+  return withGraph(args.projeto, async function(data) {
+    var parent = null;
+    if (args.pai) {
+      var picked = pickOne(data.nodes, args.pai, function(node) { return node.label; }, "sinapse");
+      if (picked.error) return { error: picked.error };
+      parent = picked.item;
+    }
+    var id = uid("n");
+    data.nodes = data.nodes.concat([{
+      id: id,
+      label: name,
+      x: parent ? parent.x + 160 : 120 + data.nodes.length * 28,
+      y: parent ? parent.y + 90 : 120,
+      color: parent && parent.parentId ? parent.color : SINAPSE_COLORS[data.nodes.length % SINAPSE_COLORS.length],
+      isChild: !!parent,
+      parentId: parent ? parent.id : null,
+      notes: "",
+      files: [],
+      links: [],
+      folders: [],
+      pinned: [],
+    }]);
+    if (parent) data.conns = data.conns.concat([{ from: parent.id, to: id }]);
+    return { message: "Criei a sinapse «" + name + "»." };
+  });
+}
+
+async function renomearSinapse(args) {
+  var name = String(args.nome || "").trim();
+  if (!name) return fail("Falta o nome novo.");
+  return withGraph(args.projeto, async function(data) {
+    var picked = pickOne(data.nodes, args.consulta, function(node) { return node.label; }, "sinapse");
+    if (picked.error) return { error: picked.error };
+    data.nodes = data.nodes.map(function(node) {
+      return node.id === picked.item.id ? Object.assign({}, node, { label: name }) : node;
+    });
+    return { message: "A sinapse passou a chamar-se «" + name + "»." };
+  });
+}
+
+async function apagarSinapse(args) {
+  return withGraph(args.projeto, async function(data) {
+    var picked = pickOne(data.nodes, args.consulta, function(node) { return node.label; }, "sinapse");
+    if (picked.error) return { error: picked.error };
+    var gone = descendNodes(data.nodes, picked.item.id);
+    data.nodes = data.nodes.filter(function(node) { return gone.indexOf(node.id) < 0; });
+    data.conns = data.conns.filter(function(conn) { return gone.indexOf(conn.from) < 0 && gone.indexOf(conn.to) < 0; });
+    return { message: "Apaguei a sinapse «" + (picked.item.label || "sem nome") + "»." };
+  });
+}
+
+async function ligarSinapses(args, remove) {
+  return withGraph(args.projeto, async function(data) {
+    var from = pickOne(data.nodes, args.de, function(node) { return node.label; }, "sinapse");
+    if (from.error) return { error: from.error };
+    var to = pickOne(data.nodes, args.para, function(node) { return node.label; }, "sinapse");
+    if (to.error) return { error: to.error };
+    var exists = (data.conns || []).some(function(conn) {
+      return (conn.from === from.item.id && conn.to === to.item.id) || (conn.from === to.item.id && conn.to === from.item.id);
+    });
+    if (remove) {
+      if (!exists) return { error: "Essas sinapses não estão ligadas." };
+      data.conns = data.conns.filter(function(conn) {
+        var pair = (conn.from === from.item.id && conn.to === to.item.id) || (conn.from === to.item.id && conn.to === from.item.id);
+        return !pair;
+      });
+      return { message: "Desliguei «" + from.item.label + "» de «" + to.item.label + "»." };
+    }
+    if (!exists) data.conns = data.conns.concat([{ from: from.item.id, to: to.item.id }]);
+    return { message: "Liguei «" + from.item.label + "» a «" + to.item.label + "»." };
+  });
+}
+
 async function pedirVinted(args) {
   var raw = fold(args.acao).replace(/\s+/g, " ");
   var dashed = raw.replace(/ /g, "-");
@@ -1315,6 +1716,8 @@ var HANDLERS = {
   apagar_tarefa: apagarTarefa,
   adicionar_subtarefa: adicionarSubtarefa,
   concluir_subtarefa: concluirSubtarefa,
+  renomear_subtarefa: renomearSubtarefa,
+  apagar_subtarefa: apagarSubtarefa,
   listar_tarefas: listarTarefas,
   criar_evento: criarEvento,
   editar_evento: editarEvento,
@@ -1327,6 +1730,8 @@ var HANDLERS = {
   editar_desejo: editarDesejo,
   apagar_desejo: apagarDesejo,
   criar_grupo_wishlist: criarGrupoWishlist,
+  renomear_grupo_wishlist: renomearGrupoWishlist,
+  apagar_grupo_wishlist: apagarGrupoWishlist,
   listar_wishlist: listarWishlist,
   registar_gasto: function(args) { return registarMovimento(args, "expense"); },
   registar_receita: function(args) { return registarMovimento(args, "income"); },
@@ -1338,6 +1743,9 @@ var HANDLERS = {
   criar_espaco_notas: criarEspacoNotas,
   renomear_espaco_notas: renomearEspacoNotas,
   apagar_nota: apagarNota,
+  editar_nota: editarNota,
+  apagar_espaco_notas: apagarEspacoNotas,
+  ocultar_nota: ocultarNota,
   iniciar_foco: iniciarFoco,
   pausar_foco: pausarFoco,
   retomar_foco: retomarFoco,
@@ -1348,6 +1756,10 @@ var HANDLERS = {
   adicionar_tarefa_foco: adicionarTarefaFoco,
   concluir_tarefa_foco: concluirTarefaFoco,
   somar_minutos_estudo: somarMinutos,
+  editar_projeto_foco: editarProjetoFoco,
+  apagar_projeto_foco: apagarProjetoFoco,
+  apagar_ideia: apagarIdeia,
+  apagar_tarefa_foco: apagarTarefaFoco,
   criar_projeto: criarProjeto,
   renomear_projeto: renomearProjeto,
   apagar_projeto: apagarProjeto,
@@ -1360,6 +1772,18 @@ var HANDLERS = {
   adicionar_artigo_loja: adicionarArtigo,
   vender_artigo_loja: venderArtigo,
   apontar_loja: apontarLoja,
+  apagar_investimento: apagarInvestimento,
+  apagar_meta_projeto: apagarMeta,
+  atualizar_inventario: atualizarInventario,
+  apagar_inventario: apagarInventario,
+  editar_artigo_loja: editarArtigo,
+  apagar_artigo_loja: apagarArtigo,
+  apagar_apontamento_loja: apagarApontamento,
+  criar_sinapse: criarSinapse,
+  renomear_sinapse: renomearSinapse,
+  apagar_sinapse: apagarSinapse,
+  ligar_sinapses: function(args) { return ligarSinapses(args, false); },
+  desligar_sinapses: function(args) { return ligarSinapses(args, true); },
   pedir_vinted: pedirVinted,
   ir_para: irPara,
   abrir_projeto: abrirProjeto,
@@ -1383,7 +1807,12 @@ export async function buildVoiceContext() {
     var tasks = openTasks(await tasksStore.loadTasksLocal());
     lines.push("Tarefas abertas (" + tasks.length + "):");
     tasks.slice(0, 40).forEach(function(task) {
-      lines.push(lineOf(task.id, task.title, [task.column, task.priority || "med", task.due || "sem prazo"].join(" | ")));
+      var bits = [task.column, task.priority || "med", task.due || "sem prazo"];
+      var steps = (task.subtasks || []).map(function(item) {
+        return (item.done ? "feito: " : "") + item.title;
+      }).filter(Boolean);
+      if (steps.length) bits.push("passos: " + steps.join("; "));
+      lines.push(lineOf(task.id, task.title, bits.join(" | ")));
     });
     if (tasks.length > 40) lines.push("… mais " + (tasks.length - 40) + " tarefas abertas.");
   } catch (e) {}
@@ -1423,7 +1852,7 @@ export async function executeVoiceCalls(calls) {
   var navigate = "";
   var list = calls || [];
   var i;
-  for (i = 0; i < list.length && i < 6; i++) {
+  for (i = 0; i < list.length && i < 12; i++) {
     var call = list[i] || {};
     var args = call.args || {};
     if (typeof args === "string") {

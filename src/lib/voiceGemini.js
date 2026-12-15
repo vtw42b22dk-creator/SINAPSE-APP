@@ -38,6 +38,8 @@ function systemPrompt(context) {
     "Se o pedido tiver várias ações, chama várias ferramentas, por ordem.",
     "Só apagas, limpas cache ou relês histórico quando o pedido for explícito.",
     "Colunas de tarefas: inbox, today, done, long, longdone.",
+    "Uma tarefa pode ter subtarefas, que são passos lá dentro. Se o pedido criar uma tarefa e os passos, usa criar_tarefa e mete os passos em subtarefas, separados por ponto e vírgula. Para acrescentar, concluir, renomear ou apagar um passo que já existe, usa a ferramenta dessa ação.",
+    "Notas: texto, titulo ou resumo. Sinapses são os nós do mapa de um projeto.",
     "Sequências financeiras: geral (vida corrente) e projeto (projeto pessoal).",
     "Módulos de projeto: documents, investments, notes, analytics, inventory, stock.",
     "Se for só conversa, sem ação nem consulta de dados, responde numa frase curta e não chames ferramentas.",
