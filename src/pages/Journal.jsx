@@ -937,6 +937,20 @@ export default function Journal() {
     return onSync(function(detail) {
       var table = detail && detail.table;
       if (table && table !== "*" && table !== "journal_spaces" && table !== "journal_blocks" && table !== "journal_note_layout") return;
+      if (detail && detail.forceLocal) {
+        clearTimeout(saveBlocksTimer.current);
+        skipSaveRef.current = true;
+        Promise.all([
+          journalStore.loadSpacesLocal(),
+          journalStore.loadBlocksLocal(),
+          journalStore.loadNoteLayoutLocal(),
+        ]).then(function(local) {
+          applyJournalData(local[0], local[1]);
+          applyNoteLayout(local[2]);
+          setTimeout(function() { skipSaveRef.current = false; }, 300);
+        });
+        return;
+      }
       syncFromCloud();
     });
   }, [isHydrated, syncFromCloud]);

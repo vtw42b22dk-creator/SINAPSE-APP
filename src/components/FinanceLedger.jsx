@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { alpha } from "../lib/theme";
 import { bySequence, sequenceId } from "../lib/financeSequences";
 import { isCloudPullPaused } from "../lib/cloudSyncGuard";
+import { onSync } from "../lib/syncEvents";
 
 var SAVE_DEBOUNCE_MS = 1800;
 
@@ -114,6 +115,10 @@ export default function FinanceLedger(props) {
   }, [store]);
 
   function pushToCloud() {
+    var tables = store.cloudTables || [];
+    for (var i = 0; i < tables.length; i++) {
+      if (isCloudPullPaused(tables[i])) return Promise.resolve();
+    }
     skipSaveRef.current = true;
     return Promise.all([
       saveCatsNow(categoriesRef.current),
@@ -159,6 +164,29 @@ export default function FinanceLedger(props) {
       });
     return function() { alive = false; };
   }, [store, pullCategories, pullRows]);
+
+  useEffect(function() {
+    if (!isHydrated) return;
+    return onSync(function(detail) {
+      if (!detail || !detail.forceLocal) return;
+      var table = detail.table;
+      var tables = store.cloudTables || [];
+      if (table && table !== "*" && tables.indexOf(table) < 0) return;
+      skipSaveRef.current = true;
+      clearTimeout(saveRowsTimer.current);
+      clearTimeout(saveCatTimer.current);
+      Promise.all([store.loadCategories(), store.loadRows()]).then(function(res) {
+        var cats = res[0] || [];
+        var nextRows = res[1] || [];
+        categoriesRef.current = cats;
+        rowsRef.current = nextRows;
+        setCategories(cats);
+        setRows(nextRows);
+        setTimeout(function() { skipSaveRef.current = false; }, 300);
+        onDataChange();
+      });
+    });
+  }, [isHydrated, store, onDataChange]);
 
   useEffect(function() {
     if (!isHydrated) return;

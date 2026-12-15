@@ -847,6 +847,19 @@ export default function Focus() {
   }, []);
 
   useEffect(function() {
+    function onVoiceFocus(event) {
+      var id = event && event.detail && event.detail.projectId;
+      if (!id) return;
+      focusStore.loadProjects().then(function(list) {
+        var project = (list || []).find(function(item) { return item.id === id; });
+        if (project) setActiveProject(project);
+      });
+    }
+    window.addEventListener("sinapse-voice-focus", onVoiceFocus);
+    return function() { window.removeEventListener("sinapse-voice-focus", onVoiceFocus); };
+  }, []);
+
+  useEffect(function() {
     focusTimer.setTimerHandlers({
       onFocusCredit: function(min) { playBeep(880); creditMinutes(min); },
       onPhaseChange: function() { playBeep(520); },
@@ -1038,6 +1051,7 @@ export default function Focus() {
     function onKey(e) {
       var tag = e.target && e.target.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       if (e.code === "Space") {
         e.preventDefault();
         if (timer.running) {

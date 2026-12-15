@@ -1,0 +1,1450 @@
+/* eslint-disable no-unused-vars, no-empty */
+import * as tasksStore from "./tasksStore";
+import * as calendarStore from "./calendarStore";
+import * as wishlistStore from "./wishlistStore";
+import * as financeStore from "./financeStore";
+import * as incomeStore from "./incomeStore";
+import * as journalStore from "./journalStore";
+import * as focusStore from "./focusStore";
+import * as focusTimer from "./focusTimer";
+import * as synapseStore from "./synapseStore";
+import * as projectModuleStore from "./projectModuleStore";
+import * as vintedStore from "./vintedStore";
+import { emitSync } from "./syncEvents";
+import { pauseCloudPull } from "./cloudSyncGuard";
+import { uid } from "./cloudStore";
+import { sequenceId, financeStats, monthLabel } from "./financeSequences";
+import { loadHidden, saveHidden } from "./navModules.jsx";
+import { parseAmount } from "./quickCapture";
+import {
+  addDays,
+  bestMatch,
+  clip,
+  escapeHtml,
+  eur,
+  fold,
+  lisbonNow,
+  normColor,
+  normColumn,
+  normPriority,
+  normTime,
+  resolveDay,
+  scoreMatch,
+  snapDuration,
+  stripHtml,
+} from "./voiceMatch";
+
+var COLUMN_LABEL = {
+  inbox: "inbox",
+  today: "hoje",
+  done: "concluídas",
+  long: "horizonte",
+  longdone: "horizonte concluído",
+};
+
+var DESTINATIONS = {
+  hub: "/",
+  inicio: "/",
+  home: "/",
+  calendario: "/calendar",
+  agenda: "/calendar",
+  tarefas: "/tasks",
+  notas: "/journal",
+  diario: "/journal",
+  wishlist: "/wishlist",
+  desejos: "/wishlist",
+  financeiro: "/finance",
+  financas: "/finance",
+  gastos: "/finance",
+  foco: "/focus",
+  estudio: "/focus",
+  projetos: "/projects",
+  vinted: "/vinted",
+  atalhos: "/quick",
+  rapido: "/quick",
+};
+
+var HUB_MODULES = {
+  calendario: "calendar",
+  agenda: "calendar",
+  foco: "focus",
+  estudio: "focus",
+  tarefas: "tasks",
+  notas: "journal",
+  diario: "journal",
+  projetos: "projects",
+  wishlist: "wishlist",
+  desejos: "wishlist",
+  financeiro: "finance",
+  financas: "finance",
+  vinted: "vinted",
+};
+
+var PROJECT_MODULES = {
+  documentos: "documents",
+  documents: "documents",
+  investimentos: "investments",
+  investments: "investments",
+  notas: "notes",
+  notes: "notes",
+  analytics: "analytics",
+  metas: "analytics",
+  kpis: "analytics",
+  inventario: "inventory",
+  inventory: "inventory",
+  loja: "stock",
+  stock: "stock",
+};
+
+var VINTED_ALIAS = {
+  atualizar: "atualizar",
+  sincronizar: "sync-anuncios",
+  "sincronizar anuncios": "sync-anuncios",
+  "reler historico": "reler-historico",
+  "publicar rascunhos": "publicar-rascunhos",
+  "analise de conta": "analise-conta",
+  "views e favoritos": "analytics",
+  "analise de mensagens": "mesa",
+  "marcar como lidas": "dar-lida",
+  "modo vendedor": "modo-vendedor",
+  "auto envio": "auto-envio",
+  "mensagem automatica": "msg-auto",
+  "modo fixar": "fixar-modo",
+  "minimizar fixadas": "fixar-min",
+  "modo escuro": "modo-escuro",
+  "limpar cache": "limpar-cache",
+  compra: "compra",
+};
+
+function fail(message) {
+  return { ok: false, message: message };
+}
+
+function done(message, tables, extra) {
+  (tables || []).forEach(function(table) {
+    emitSync(table, { forceLocal: true });
+  });
+  var result = { ok: true, message: message };
+  if (extra) {
+    Object.keys(extra).forEach(function(key) { result[key] = extra[key]; });
+  }
+  return result;
+}
+
+function todayIso() {
+  return lisbonNow().iso;
+}
+
+function dayOf(raw, fallback) {
+  if (raw == null || String(raw).trim() === "") return fallback || "";
+  return resolveDay(raw, todayIso());
+}
+
+function moneyOf(raw) {
+  if (typeof raw === "number" && isFinite(raw)) return raw;
+  return parseAmount(raw);
+}
+
+function tagsOf(raw) {
+  if (Array.isArray(raw)) {
+    return raw.map(function(tag) { return String(tag || "").trim(); }).filter(Boolean).slice(0, 8);
+  }
+  return String(raw || "").split(/[,;]/).map(function(tag) { return tag.trim(); }).filter(Boolean).slice(0, 8);
+}
+
+function pickOne(list, query, labelOf, kind) {
+  var match = bestMatch(list, query, labelOf);
+  if (!match.item) return { error: "Não encontrei " + kind + " «" + clip(query, 80) + "»." };
+  if (match.ambiguous) {
+    var names = match.options.map(function(item) { return labelOf(item); }).join(" · ");
+    return { error: "Há vários " + kind + ": " + names + "." };
+  }
+  return { item: match.item };
+}
+
+function taskLabel(task) {
+  return task.title || "";
+}
+
+function openTasks(tasks) {
+  return (tasks || []).filter(function(task) {
+    return task.column !== "done" && task.column !== "longdone";
+  });
+}
+
+function closedTasks(tasks) {
+  return (tasks || []).filter(function(task) {
+    return task.column === "done" || task.column === "longdone";
+  });
+}
+
+async function withTasks(mutator) {
+  pauseCloudPull(12000, "tasks");
+  var tasks = await tasksStore.loadTasks();
+  return mutator(tasks || []);
+}
+
+async function criarTarefa(args) {
+  var title = String(args.titulo || "").trim();
+  if (!title) return fail("Falta o título da tarefa.");
+  var column = normColumn(args.coluna) || "inbox";
+  var priority = normPriority(args.prioridade) || "med";
+  var due = dayOf(args.prazo, "") || null;
+  return withTasks(async function(tasks) {
+    var row = tasksStore.touchTask(tasksStore.newInboxTask(title, args.notas || ""), {
+      priority: priority,
+      due: due,
+      column: column,
+      tags: tagsOf(args.etiquetas),
+      source_type: "voice",
+    });
+    await tasksStore.saveTasksNow(tasks.concat([row]));
+    return done("Criei a tarefa «" + title + "» em " + (COLUMN_LABEL[column] || column) + ".", ["tasks"]);
+  });
+}
+
+async function concluirTarefa(args) {
+  return withTasks(async function(tasks) {
+    var picked = pickOne(openTasks(tasks), args.id || args.consulta, taskLabel, "tarefa aberta");
+    if (picked.error) return fail(picked.error);
+    var column = picked.item.column === "long" ? "longdone" : "done";
+    var next = tasks.map(function(task) {
+      return task.id === picked.item.id ? tasksStore.touchTask(task, { column: column }) : task;
+    });
+    await tasksStore.saveTasksNow(next);
+    return done("Concluí «" + picked.item.title + "».", ["tasks"]);
+  });
+}
+
+async function reabrirTarefa(args) {
+  return withTasks(async function(tasks) {
+    var picked = pickOne(closedTasks(tasks), args.id || args.consulta, taskLabel, "tarefa concluída");
+    if (picked.error) return fail(picked.error);
+    var column = picked.item.column === "longdone" ? "long" : "today";
+    var next = tasks.map(function(task) {
+      return task.id === picked.item.id ? tasksStore.touchTask(task, { column: column }) : task;
+    });
+    await tasksStore.saveTasksNow(next);
+    return done("Reabri «" + picked.item.title + "».", ["tasks"]);
+  });
+}
+
+async function moverTarefa(args) {
+  var column = normColumn(args.coluna);
+  if (!column) return fail("Diz a coluna: inbox, hoje, concluídas ou horizonte.");
+  return withTasks(async function(tasks) {
+    var picked = pickOne(tasks, args.id || args.consulta, taskLabel, "tarefa");
+    if (picked.error) return fail(picked.error);
+    if (picked.item.column === "long" && column === "done") column = "longdone";
+    if (picked.item.column === "longdone" && column === "today") column = "long";
+    var next = tasks.map(function(task) {
+      return task.id === picked.item.id ? tasksStore.touchTask(task, { column: column }) : task;
+    });
+    await tasksStore.saveTasksNow(next);
+    return done("Movi «" + picked.item.title + "» para " + COLUMN_LABEL[column] + ".", ["tasks"]);
+  });
+}
+
+async function editarTarefa(args) {
+  return withTasks(async function(tasks) {
+    var picked = pickOne(tasks, args.id || args.consulta, taskLabel, "tarefa");
+    if (picked.error) return fail(picked.error);
+    var patch = {};
+    if (args.titulo) patch.title = String(args.titulo).trim();
+    if (args.notas != null && String(args.notas).trim() !== "") patch.notes = String(args.notas);
+    var priority = normPriority(args.prioridade);
+    if (priority) patch.priority = priority;
+    if (args.limpar_prazo) patch.due = null;
+    else if (args.prazo) patch.due = dayOf(args.prazo, "") || null;
+    if (args.etiquetas != null && String(args.etiquetas).trim() !== "") patch.tags = tagsOf(args.etiquetas);
+    if (!Object.keys(patch).length) return fail("Diz o que queres mudar na tarefa.");
+    var next = tasks.map(function(task) {
+      return task.id === picked.item.id ? tasksStore.touchTask(task, patch) : task;
+    });
+    await tasksStore.saveTasksNow(next);
+    return done("Atualizei «" + (patch.title || picked.item.title) + "».", ["tasks"]);
+  });
+}
+
+async function apagarTarefa(args) {
+  return withTasks(async function(tasks) {
+    var picked = pickOne(tasks, args.id || args.consulta, taskLabel, "tarefa");
+    if (picked.error) return fail(picked.error);
+    await tasksStore.deleteTaskById(tasks, picked.item.id);
+    return done("Apaguei a tarefa «" + picked.item.title + "».", ["tasks"]);
+  });
+}
+
+async function adicionarSubtarefa(args) {
+  var title = String(args.titulo || "").trim();
+  if (!title) return fail("Falta o texto da subtarefa.");
+  return withTasks(async function(tasks) {
+    var picked = pickOne(tasks, args.id || args.consulta, taskLabel, "tarefa");
+    if (picked.error) return fail(picked.error);
+    var subs = (picked.item.subtasks || []).concat([{ id: uid("st"), title: title, done: false }]);
+    var next = tasks.map(function(task) {
+      return task.id === picked.item.id ? tasksStore.touchTask(task, { subtasks: subs }) : task;
+    });
+    await tasksStore.saveTasksNow(next);
+    return done("Adicionei «" + title + "» a «" + picked.item.title + "».", ["tasks"]);
+  });
+}
+
+async function concluirSubtarefa(args) {
+  var step = String(args.passo || "").trim();
+  if (!step) return fail("Diz qual é o passo.");
+  var markDone = args.feita === false ? false : true;
+  return withTasks(async function(tasks) {
+    var picked = pickOne(tasks, args.id || args.consulta, taskLabel, "tarefa");
+    if (picked.error) return fail(picked.error);
+    var sub = pickOne(picked.item.subtasks || [], step, function(item) { return item.title; }, "passo");
+    if (sub.error) return fail(sub.error);
+    var subs = (picked.item.subtasks || []).map(function(item) {
+      return item.id === sub.item.id ? Object.assign({}, item, { done: markDone }) : item;
+    });
+    var next = tasks.map(function(task) {
+      return task.id === picked.item.id ? tasksStore.touchTask(task, { subtasks: subs }) : task;
+    });
+    await tasksStore.saveTasksNow(next);
+    return done((markDone ? "Concluí" : "Reabri") + " o passo «" + sub.item.title + "».", ["tasks"]);
+  });
+}
+
+async function listarTarefas(args) {
+  var tasks = await tasksStore.loadTasksLocal();
+  var filter = fold(args.filtro || "abertas");
+  var today = todayIso();
+  var list = tasks || [];
+  if (filter === "hoje" || filter === "today") {
+    list = list.filter(function(task) { return task.column === "today" || task.due === today; });
+  } else if (filter === "inbox") {
+    list = list.filter(function(task) { return task.column === "inbox"; });
+  } else if (/horizonte|long/.test(filter)) {
+    list = list.filter(function(task) { return task.column === "long" || task.column === "longdone"; });
+  } else if (/conclu/.test(filter)) {
+    list = closedTasks(list);
+  } else if (/atras/.test(filter)) {
+    list = openTasks(list).filter(function(task) { return task.due && task.due < today; });
+  } else if (filter === "todas" || filter === "tudo") {
+    list = list.slice();
+  } else {
+    list = openTasks(list);
+  }
+  if (args.consulta) {
+    list = list.filter(function(task) { return scoreMatch(args.consulta, task.title) >= 40; });
+  }
+  if (!list.length) return done("Não há tarefas nesse filtro.", []);
+  var lines = list.slice(0, 8).map(function(task) {
+    return task.title + (task.due ? " (" + task.due + ")" : "");
+  });
+  var more = list.length > 8 ? " e mais " + (list.length - 8) : "";
+  return done(list.length + " tarefas: " + lines.join(", ") + more + ".", []);
+}
+
+function flatEvents(events) {
+  var list = [];
+  Object.keys(events || {}).forEach(function(day) {
+    (events[day] || []).forEach(function(ev) {
+      list.push(Object.assign({}, ev, { day_key: day }));
+    });
+  });
+  return list;
+}
+
+function cloneEvents(events) {
+  var copy = {};
+  Object.keys(events || {}).forEach(function(day) {
+    copy[day] = (events[day] || []).map(function(ev) { return Object.assign({}, ev); });
+  });
+  return copy;
+}
+
+function eventPhrase(ev) {
+  if (ev.allDay) return "dia todo";
+  if (ev.openEnd) return (ev.time || "") + " em aberto";
+  return ev.time || "sem hora";
+}
+
+async function withEvents(mutator) {
+  pauseCloudPull(12000, "calendar_events");
+  var events = cloneEvents(await calendarStore.loadEvents());
+  return mutator(events);
+}
+
+async function criarEvento(args) {
+  var title = String(args.titulo || "").trim();
+  if (!title) return fail("Falta o título do evento.");
+  var day = dayOf(args.dia, todayIso());
+  if (!day) return fail("Não percebi o dia do evento.");
+  var end = args.ate ? dayOf(args.ate, "") : "";
+  var allDay = !!args.dia_todo || !!end;
+  var time = allDay ? null : (normTime(args.hora) || null);
+  if (!allDay && !time) return fail("Diz a hora ou se é o dia todo.");
+  var color = normColor(args.cor) || "#7BA3B8";
+  var stamp = Date.now();
+  var days = allDay ? daysSpan(day, end || day) : [day];
+  return withEvents(async function(events) {
+    days.forEach(function(key) {
+      var ev = {
+        id: uid("e"),
+        title: title,
+        notes: args.notas || "",
+        color: color,
+        allDay: allDay,
+        time: allDay ? null : time,
+        duration: allDay ? 60 : snapDuration(args.duracao_minutos),
+        openEnd: !allDay && !!args.fim_aberto,
+        task_id: null,
+        updated: stamp,
+      };
+      events[key] = (events[key] || []).concat([ev]);
+    });
+    await calendarStore.saveEvents(events);
+    var when = allDay ? (days.length > 1 ? days[0] + " a " + days[days.length - 1] : day) : day + " às " + time;
+    return done("Marquei «" + title + "» em " + when + ".", ["calendar_events"]);
+  });
+}
+
+function daysSpan(start, end) {
+  var out = [];
+  var cursor = start;
+  var guard = 0;
+  var last = end && end >= start ? end : start;
+  while (cursor && guard < 21) {
+    out.push(cursor);
+    if (cursor >= last) break;
+    cursor = addDays(cursor, 1);
+    guard += 1;
+  }
+  return out;
+}
+
+function findEvent(events, args) {
+  var list = flatEvents(events);
+  var day = dayOf(args.dia, "");
+  if (day) {
+    var sameDay = list.filter(function(ev) { return ev.day_key === day; });
+    if (sameDay.length) list = sameDay;
+  }
+  return pickOne(list, args.id || args.consulta, function(ev) { return ev.title; }, "evento");
+}
+
+async function editarEvento(args) {
+  return withEvents(async function(events) {
+    var picked = findEvent(events, args);
+    if (picked.error) return fail(picked.error);
+    var ev = (events[picked.item.day_key] || []).find(function(item) { return item.id === picked.item.id; });
+    if (!ev) return fail("Não encontrei o evento.");
+    if (args.titulo) ev.title = String(args.titulo).trim();
+    if (args.notas != null && String(args.notas).trim() !== "") ev.notes = String(args.notas);
+    if (args.cor) {
+      var color = normColor(args.cor);
+      if (color) ev.color = color;
+    }
+    if (args.dia_todo === true) {
+      ev.allDay = true;
+      ev.time = null;
+      ev.openEnd = false;
+    } else if (args.dia_todo === false) {
+      ev.allDay = false;
+    }
+    if (!ev.allDay && args.hora) ev.time = normTime(args.hora) || ev.time;
+    if (args.duracao_minutos) ev.duration = snapDuration(args.duracao_minutos);
+    if (args.fim_aberto != null && !ev.allDay) ev.openEnd = !!args.fim_aberto;
+    ev.updated = Date.now();
+    await calendarStore.saveEvents(events);
+    return done("Atualizei «" + ev.title + "».", ["calendar_events"]);
+  });
+}
+
+async function moverEvento(args) {
+  var nextDay = dayOf(args.novo_dia, "");
+  if (!nextDay) return fail("Diz para que dia queres mover o evento.");
+  var nextTime = args.nova_hora ? normTime(args.nova_hora) : "";
+  return withEvents(async function(events) {
+    var picked = findEvent(events, args);
+    if (picked.error) return fail(picked.error);
+    var from = picked.item.day_key;
+    events[from] = (events[from] || []).filter(function(ev) { return ev.id !== picked.item.id; });
+    if (!events[from].length) delete events[from];
+    var moved = Object.assign({}, picked.item, { updated: Date.now() });
+    delete moved.day_key;
+    if (nextTime && !moved.allDay) moved.time = nextTime;
+    events[nextDay] = (events[nextDay] || []).concat([moved]);
+    await calendarStore.saveEvents(events);
+    return done("Movi «" + moved.title + "» para " + nextDay + (moved.time && !moved.allDay ? " às " + moved.time : "") + ".", ["calendar_events"]);
+  });
+}
+
+async function apagarEvento(args) {
+  return withEvents(async function(events) {
+    var picked = findEvent(events, args);
+    if (picked.error) return fail(picked.error);
+    await calendarStore.deleteEventById(events, picked.item.id);
+    return done("Apaguei «" + picked.item.title + "».", ["calendar_events"]);
+  });
+}
+
+async function listarAgenda(args) {
+  var start = dayOf(args.dia, todayIso());
+  if (!start) return fail("Diz o dia.");
+  var end = args.ate ? dayOf(args.ate, "") : start;
+  if (!end || end < start) end = start;
+  var events = flatEvents(await calendarStore.loadEvents());
+  var days = daysSpan(start, end);
+  var lines = [];
+  days.forEach(function(day) {
+    events.filter(function(ev) { return ev.day_key === day; }).forEach(function(ev) {
+      lines.push(day + " " + eventPhrase(ev) + " " + ev.title);
+    });
+  });
+  if (!lines.length) return done("Não há eventos entre " + start + " e " + end + ".", []);
+  return done(lines.slice(0, 8).join(". ") + (lines.length > 8 ? "." : "."), []);
+}
+
+async function withWishlist(mutator) {
+  pauseCloudPull(12000, "wishlist_items");
+  pauseCloudPull(12000, "wishlist_groups");
+  var groups = await wishlistStore.loadGroups();
+  var items = await wishlistStore.loadItems();
+  return mutator(groups || [], items || []);
+}
+
+function groupByName(groups, name) {
+  if (!name) return groups[0] || null;
+  var picked = bestMatch(groups, name, function(group) { return group.name; });
+  if (picked.item && !picked.ambiguous && scoreMatch(name, picked.item.name) >= 70) return picked.item;
+  return null;
+}
+
+async function criarDesejo(args) {
+  var title = String(args.titulo || "").trim();
+  if (!title) return fail("Falta o nome do desejo.");
+  return withWishlist(async function(groups, items) {
+    var group = groupByName(groups, args.grupo);
+    if (args.grupo && !group) {
+      group = wishlistStore.newGroup(String(args.grupo).trim());
+      var color = normColor(args.cor);
+      if (color) group.color = color;
+      groups = groups.concat([group]);
+      await wishlistStore.saveGroups(groups);
+    }
+    var row = wishlistStore.newItem(title, group && group.id);
+    var price = moneyOf(args.preco);
+    if (isFinite(price) && price >= 0 && args.preco != null && args.preco !== "") row.price = price;
+    if (args.url) row.url = String(args.url).trim();
+    var priority = normPriority(args.prioridade);
+    if (priority) row.priority = priority;
+    if (args.notas) row.notes = String(args.notas);
+    await wishlistStore.saveItems(items.concat([row]));
+    return done("Adicionei «" + title + "» à wishlist" + (group ? " (" + group.name + ")" : "") + ".", ["wishlist_items", "wishlist_groups"]);
+  });
+}
+
+async function marcarDesejo(args, purchased) {
+  return withWishlist(async function(groups, items) {
+    var pool = items.filter(function(item) { return !!item.purchased !== purchased; });
+    var picked = pickOne(pool.length ? pool : items, args.id || args.consulta, function(item) { return item.title; }, "desejo");
+    if (picked.error) return fail(picked.error);
+    var next = items.map(function(item) {
+      if (item.id !== picked.item.id) return item;
+      return Object.assign({}, item, { purchased: purchased, updated: Date.now() });
+    });
+    await wishlistStore.saveItems(next);
+    return done((purchased ? "Marquei como comprado" : "Reabri") + " «" + picked.item.title + "».", ["wishlist_items"]);
+  });
+}
+
+async function editarDesejo(args) {
+  return withWishlist(async function(groups, items) {
+    var picked = pickOne(items, args.id || args.consulta, function(item) { return item.title; }, "desejo");
+    if (picked.error) return fail(picked.error);
+    var group = args.grupo ? groupByName(groups, args.grupo) : null;
+    if (args.grupo && !group) return fail("Não encontrei o grupo «" + args.grupo + "».");
+    var next = items.map(function(item) {
+      if (item.id !== picked.item.id) return item;
+      var copy = Object.assign({}, item, { updated: Date.now() });
+      if (args.titulo) copy.title = String(args.titulo).trim();
+      if (args.preco != null && args.preco !== "") {
+        var price = moneyOf(args.preco);
+        if (isFinite(price)) copy.price = price;
+      }
+      if (args.url != null && String(args.url).trim() !== "") copy.url = String(args.url).trim();
+      var priority = normPriority(args.prioridade);
+      if (priority) copy.priority = priority;
+      if (args.notas != null && String(args.notas).trim() !== "") copy.notes = String(args.notas);
+      if (group) copy.group_id = group.id;
+      return copy;
+    });
+    await wishlistStore.saveItems(next);
+    return done("Atualizei «" + (args.titulo || picked.item.title) + "».", ["wishlist_items"]);
+  });
+}
+
+async function apagarDesejo(args) {
+  return withWishlist(async function(groups, items) {
+    var picked = pickOne(items, args.id || args.consulta, function(item) { return item.title; }, "desejo");
+    if (picked.error) return fail(picked.error);
+    var next = items.filter(function(item) { return item.id !== picked.item.id; });
+    await wishlistStore.deleteItem(picked.item.id);
+    if (next.length) await wishlistStore.saveItems(next);
+    return done("Apaguei «" + picked.item.title + "» da wishlist.", ["wishlist_items"]);
+  });
+}
+
+async function criarGrupoWishlist(args) {
+  var name = String(args.nome || "").trim();
+  if (!name) return fail("Falta o nome do grupo.");
+  return withWishlist(async function(groups) {
+    if (groupByName(groups, name)) return done("O grupo «" + name + "» já existe.", []);
+    var group = wishlistStore.newGroup(name);
+    var color = normColor(args.cor);
+    if (color) group.color = color;
+    await wishlistStore.saveGroups(groups.concat([group]));
+    return done("Criei o grupo «" + name + "».", ["wishlist_groups"]);
+  });
+}
+
+async function listarWishlist(args) {
+  var items = await wishlistStore.loadItemsLocal();
+  var groups = await wishlistStore.loadGroupsLocal();
+  var wantBought = !!args.comprados;
+  var list = (items || []).filter(function(item) { return !!item.purchased === wantBought; });
+  if (args.grupo) {
+    var group = groupByName(groups || [], args.grupo);
+    if (!group) return fail("Não encontrei o grupo «" + args.grupo + "».");
+    list = list.filter(function(item) { return item.group_id === group.id; });
+  }
+  if (!list.length) return done(wantBought ? "Não há desejos comprados." : "A wishlist está vazia.", []);
+  var lines = list.slice(0, 8).map(function(item) {
+    return item.title + (item.price ? " (" + eur(item.price) + ")" : "");
+  });
+  return done(lines.join(", ") + (list.length > 8 ? " e mais " + (list.length - 8) : "") + ".", []);
+}
+
+function financeKind(raw) {
+  var text = fold(raw);
+  if (/receit|recurso|entrada|income|ganh/.test(text)) return "income";
+  if (/gasto|despes|expense|said/.test(text)) return "expense";
+  return "";
+}
+
+async function ensureMoneyCategory(kind, name) {
+  if (!name) return ["Outro"];
+  var store = kind === "income" ? incomeStore : financeStore;
+  var table = kind === "income" ? "income_categories" : "finance_categories";
+  pauseCloudPull(12000, table);
+  var categories = await store.loadCategories();
+  var exists = (categories || []).some(function(cat) { return fold(cat.name) === fold(name); });
+  if (!exists) {
+    await store.saveCategories((categories || []).concat([store.newCategory(name)]));
+    emitSync(table, { forceLocal: true });
+  }
+  return [name];
+}
+
+async function registarMovimento(args, kind) {
+  var title = String(args.titulo || "").trim() || (kind === "income" ? "Recurso" : "Gasto");
+  var amount = moneyOf(args.valor);
+  if (!isFinite(amount) || amount < 0) return fail("Diz o valor em euros.");
+  var day = dayOf(args.dia, todayIso()) || todayIso();
+  var sequence = sequenceId(args.sequencia);
+  var table = kind === "income" ? "incomes" : "expenses";
+  pauseCloudPull(12000, table);
+  var categories = await ensureMoneyCategory(kind, args.categoria ? String(args.categoria).trim() : "");
+  var rows = kind === "income" ? await incomeStore.pullIncomes() : await financeStore.pullExpenses();
+  var row = kind === "income"
+    ? incomeStore.newIncome(title, amount, categories, day, sequence)
+    : financeStore.newExpense(title, amount, categories, day, sequence);
+  if (args.notas) row.notes = String(args.notas);
+  if (kind === "income") await incomeStore.saveIncomes([row].concat(rows || []));
+  else await financeStore.saveExpenses([row].concat(rows || []));
+  var label = kind === "income" ? "Receita" : "Gasto";
+  return done(label + " de " + eur(amount) + " em «" + title + "».", [table]);
+}
+
+async function editarMovimento(args) {
+  var kind = financeKind(args.tipo);
+  if (!kind) return fail("Diz se é um gasto ou uma receita.");
+  var table = kind === "income" ? "incomes" : "expenses";
+  pauseCloudPull(12000, table);
+  var rows = kind === "income" ? await incomeStore.pullIncomes() : await financeStore.pullExpenses();
+  var day = dayOf(args.dia, "");
+  var pool = rows || [];
+  if (day) {
+    var same = pool.filter(function(row) { return row.day === day; });
+    if (same.length) pool = same;
+  }
+  var picked = pickOne(pool, args.id || args.consulta, function(row) { return row.title + " " + row.day; }, kind === "income" ? "receita" : "gasto");
+  if (picked.error) return fail(picked.error);
+  if (args.categoria) await ensureMoneyCategory(kind, String(args.categoria).trim());
+  var next = (rows || []).map(function(row) {
+    if (row.id !== picked.item.id) return row;
+    var copy = Object.assign({}, row);
+    if (args.titulo) copy.title = String(args.titulo).trim();
+    if (args.valor != null && args.valor !== "") {
+      var amount = moneyOf(args.valor);
+      if (isFinite(amount)) copy.amount = amount;
+    }
+    if (args.dia) copy.day = dayOf(args.dia, row.day) || row.day;
+    if (args.categoria) copy.categories = [String(args.categoria).trim()];
+    if (args.sequencia) copy.sequence = sequenceId(args.sequencia);
+    if (args.notas != null && String(args.notas).trim() !== "") copy.notes = String(args.notas);
+    return copy;
+  });
+  if (kind === "income") await incomeStore.saveIncomes(next);
+  else await financeStore.saveExpenses(next);
+  return done("Atualizei o movimento «" + (args.titulo || picked.item.title) + "».", [table]);
+}
+
+async function apagarMovimento(args) {
+  var kind = financeKind(args.tipo);
+  if (!kind) return fail("Diz se é um gasto ou uma receita.");
+  var table = kind === "income" ? "incomes" : "expenses";
+  pauseCloudPull(12000, table);
+  var rows = kind === "income" ? await incomeStore.pullIncomes() : await financeStore.pullExpenses();
+  var day = dayOf(args.dia, "");
+  var pool = rows || [];
+  if (day) {
+    var same = pool.filter(function(row) { return row.day === day; });
+    if (same.length) pool = same;
+  }
+  var picked = pickOne(pool, args.id || args.consulta, function(row) { return row.title + " " + row.day; }, kind === "income" ? "receita" : "gasto");
+  if (picked.error) return fail(picked.error);
+  var next = (rows || []).filter(function(row) { return row.id !== picked.item.id; });
+  if (kind === "income") {
+    await incomeStore.deleteIncome(picked.item.id);
+    if (next.length) await incomeStore.saveIncomes(next);
+  } else {
+    await financeStore.deleteExpense(picked.item.id);
+    if (next.length) await financeStore.saveExpenses(next);
+  }
+  return done("Apaguei «" + picked.item.title + "».", [table]);
+}
+
+async function criarCategoriaFinanceira(args) {
+  var kind = financeKind(args.tipo);
+  var name = String(args.nome || "").trim();
+  if (!kind || !name) return fail("Diz o tipo e o nome da categoria.");
+  await ensureMoneyCategory(kind, name);
+  return done("Categoria «" + name + "» pronta.", [kind === "income" ? "income_categories" : "finance_categories"]);
+}
+
+async function resumoFinanceiro(args) {
+  var today = todayIso();
+  var month = /^\d{4}-\d{2}$/.test(String(args.mes || "")) ? String(args.mes) : today.slice(0, 7);
+  var expenses = await financeStore.loadExpenses();
+  var incomes = await incomeStore.loadIncomes();
+  var stats = financeStats(expenses, incomes, month);
+  return done(
+    "Saldo vivo " + eur(stats.saldo) + ". Em " + (monthLabel(month) || month) + ": entradas " + eur(stats.monthEarned) + ", saídas " + eur(stats.monthSpent) + ", ficou " + eur(stats.monthNet) + ".",
+    []
+  );
+}
+
+async function noteSpaces() {
+  pauseCloudPull(12000, "journal_spaces");
+  pauseCloudPull(12000, "journal_blocks");
+  return journalStore.loadSpacesLocal();
+}
+
+async function ensureNoteSpace(name, color) {
+  var spaces = await noteSpaces();
+  var title = String(name || "Voz").trim() || "Voz";
+  var found = bestMatch(spaces, title, function(space) { return space.title; });
+  if (found.item && !found.ambiguous && scoreMatch(title, found.item.title) >= 70) return { space: found.item, spaces: spaces, created: false };
+  var space = {
+    id: uid("js"),
+    title: title,
+    color: normColor(color) || "#C89191",
+    updated: Date.now(),
+  };
+  await journalStore.saveSpaces((spaces || []).concat([space]));
+  return { space: space, spaces: (spaces || []).concat([space]), created: true };
+}
+
+async function criarNota(args) {
+  var text = String(args.texto || "").trim();
+  if (!text) return fail("Falta o texto da nota.");
+  var ensured = await ensureNoteSpace(args.espaco);
+  var html = escapeHtml(text).replace(/\n/g, "<br/>");
+  await journalStore.appendBlock(ensured.space.id, "text", html, { source: "voice" });
+  return done("Nota guardada em «" + ensured.space.title + "».", ["journal_spaces", "journal_blocks"]);
+}
+
+async function criarEspacoNotas(args) {
+  var name = String(args.nome || "").trim();
+  if (!name) return fail("Falta o nome do caderno.");
+  var ensured = await ensureNoteSpace(name, args.cor);
+  if (!ensured.created) return done("O caderno «" + ensured.space.title + "» já existe.", []);
+  return done("Criei o caderno «" + ensured.space.title + "».", ["journal_spaces"]);
+}
+
+async function renomearEspacoNotas(args) {
+  var name = String(args.nome || "").trim();
+  if (!name) return fail("Falta o nome novo.");
+  var spaces = await noteSpaces();
+  var picked = pickOne(spaces, args.consulta, function(space) { return space.title; }, "caderno");
+  if (picked.error) return fail(picked.error);
+  var next = spaces.map(function(space) {
+    return space.id === picked.item.id ? Object.assign({}, space, { title: name, updated: Date.now() }) : space;
+  });
+  await journalStore.saveSpaces(next);
+  return done("O caderno passou a chamar-se «" + name + "».", ["journal_spaces"]);
+}
+
+async function apagarNota(args) {
+  var blocks = await journalStore.loadBlocksLocal();
+  var spaces = await journalStore.loadSpacesLocal();
+  var pool = blocks || [];
+  if (args.espaco) {
+    var space = bestMatch(spaces, args.espaco, function(item) { return item.title; });
+    if (space.item) pool = pool.filter(function(block) { return block.space_id === space.item.id; });
+  }
+  var picked = pickOne(pool, args.consulta, function(block) { return stripHtml(block.content); }, "nota");
+  if (picked.error) return fail(picked.error);
+  var next = (blocks || []).filter(function(block) { return block.id !== picked.item.id; });
+  journalStore.holdBlocks(next);
+  await journalStore.deleteRemoteBlock(picked.item.id);
+  await journalStore.saveBlocks(next);
+  return done("Apaguei a nota.", ["journal_blocks"]);
+}
+
+function focusMode(raw) {
+  var text = fold(raw);
+  if (/exame/.test(text)) return "exame";
+  if (/deep|fundo/.test(text)) return "deep";
+  if (/sprint/.test(text)) return "sprint";
+  if (/custom|personal/.test(text)) return "custom";
+  return "pomodoro";
+}
+
+async function focusProjects() {
+  var list = await focusStore.loadProjects();
+  if (!list.length) list = await focusStore.ensureDefaultProject(list);
+  return list || [];
+}
+
+async function resolveFocusProject(name) {
+  var list = await focusProjects();
+  if (!name) {
+    var currentId = focusTimer.getState().projectId || focusStore.loadActiveProjectId();
+    var current = list.find(function(project) { return project.id === currentId; }) || list[0];
+    return { item: current, list: list };
+  }
+  var picked = pickOne(list, name, function(project) { return project.name; }, "projeto de foco");
+  picked.list = list;
+  return picked;
+}
+
+function activateFocus(project) {
+  if (!project) return;
+  focusStore.saveActiveProjectId(project.id);
+  focusTimer.bindProject(project.id);
+  try {
+    window.dispatchEvent(new CustomEvent("sinapse-voice-focus", { detail: { projectId: project.id } }));
+  } catch (e) {}
+}
+
+async function creditFocus(minutes) {
+  if (!minutes) return;
+  var projectId = focusTimer.getState().projectId || focusStore.loadActiveProjectId();
+  if (!projectId) return;
+  pauseCloudPull(12000, "study_metrics");
+  var metrics = await focusStore.loadMetrics();
+  var next = focusStore.addMinutesToDay(metrics, projectId, todayIso(), minutes);
+  await focusStore.saveMetrics(next);
+  emitSync("study_metrics", { forceLocal: true });
+}
+
+async function iniciarFoco(args) {
+  var state = focusTimer.getState();
+  if (state.running) return done("O cronómetro já está a correr.", []);
+  var project = await resolveFocusProject(args.projeto);
+  if (project.error) return fail(project.error);
+  var mode = focusMode(args.modo);
+  var patch = { modeId: mode };
+  if (mode === "custom") {
+    if (args.minutos_foco) patch.customFocus = Math.max(1, Math.round(Number(args.minutos_foco) || 30));
+    if (args.minutos_pausa) patch.customBreak = Math.max(1, Math.round(Number(args.minutos_pausa) || 10));
+  }
+  activateFocus(project.item);
+  focusTimer.configureTimer(patch);
+  focusTimer.startTimer();
+  return done("Foco iniciado" + (project.item ? " em «" + project.item.name + "»" : "") + ".", ["focus_projects"]);
+}
+
+async function pausarFoco() {
+  var state = focusTimer.getState();
+  if (!state.running) return done("O cronómetro já está em pausa.", []);
+  var credit = focusTimer.pauseTimer();
+  await creditFocus(credit);
+  return done("Foco em pausa.", ["study_metrics"]);
+}
+
+async function retomarFoco() {
+  var state = focusTimer.getState();
+  if (state.running) return done("O cronómetro já está a correr.", []);
+  focusTimer.startTimer();
+  return done("Foco retomado.", []);
+}
+
+async function pararFoco() {
+  var credit = focusTimer.resetTimer();
+  await creditFocus(credit);
+  return done("Cronómetro reposto.", ["study_metrics"]);
+}
+
+async function criarProjetoFoco(args) {
+  var name = String(args.nome || "").trim();
+  if (!name) return fail("Falta o nome do projeto de foco.");
+  pauseCloudPull(12000, "focus_projects");
+  var list = await focusProjects();
+  var row = focusStore.newProject(name, {
+    goal_hours: Number(args.meta_horas) || 0,
+    deadline: dayOf(args.prazo, "") || "",
+  });
+  await focusStore.saveProjects([row].concat(list));
+  activateFocus(row);
+  return done("Criei o projeto de foco «" + name + "».", ["focus_projects"]);
+}
+
+async function escolherProjetoFoco(args) {
+  var project = await resolveFocusProject(args.projeto);
+  if (project.error) return fail(project.error);
+  activateFocus(project.item);
+  return done("Foco em «" + project.item.name + "».", ["focus_projects"]);
+}
+
+async function registarIdeia(args) {
+  var text = String(args.texto || "").trim();
+  if (!text) return fail("Falta o texto da ideia.");
+  var project = await resolveFocusProject(args.projeto);
+  if (project.error) return fail(project.error);
+  var kind = /revis/.test(fold(args.tipo)) ? "review" : "idea";
+  pauseCloudPull(12000, "study_ideas");
+  var ideas = await focusStore.loadIdeas();
+  var row = focusStore.newIdea(text, project.item.id, kind);
+  await focusStore.saveIdeas([row].concat(ideas || []));
+  return done("Ideia guardada em «" + project.item.name + "».", ["study_ideas"]);
+}
+
+async function adicionarTarefaFoco(args) {
+  var text = String(args.texto || "").trim();
+  if (!text) return fail("Falta o texto da tarefa de estudo.");
+  var project = await resolveFocusProject(args.projeto);
+  if (project.error) return fail(project.error);
+  pauseCloudPull(12000, "focus_tasks");
+  var tasks = await focusStore.loadTasks();
+  var row = focusStore.newTask(text, project.item.id);
+  await focusStore.saveTasks([row].concat(tasks || []));
+  return done("Tarefa de estudo «" + text + "» em «" + project.item.name + "».", ["focus_tasks"]);
+}
+
+async function concluirTarefaFoco(args) {
+  var project = await resolveFocusProject(args.projeto);
+  if (project.error) return fail(project.error);
+  pauseCloudPull(12000, "focus_tasks");
+  var tasks = await focusStore.loadTasks();
+  var pool = (tasks || []).filter(function(task) { return task.project_id === project.item.id; });
+  var picked = pickOne(pool.length ? pool : tasks, args.consulta, function(task) { return task.text; }, "tarefa de estudo");
+  if (picked.error) return fail(picked.error);
+  var markDone = args.feita === false ? false : true;
+  var next = (tasks || []).map(function(task) {
+    return task.id === picked.item.id ? Object.assign({}, task, { done: markDone, updated: Date.now() }) : task;
+  });
+  await focusStore.saveTasks(next);
+  return done((markDone ? "Concluí" : "Reabri") + " «" + picked.item.text + "».", ["focus_tasks"]);
+}
+
+async function somarMinutos(args) {
+  var minutes = Math.round(Number(args.minutos) || 0);
+  if (minutes <= 0) return fail("Diz os minutos.");
+  var project = await resolveFocusProject(args.projeto);
+  if (project.error) return fail(project.error);
+  var day = dayOf(args.dia, todayIso()) || todayIso();
+  pauseCloudPull(12000, "study_metrics");
+  var metrics = await focusStore.loadMetrics();
+  var next = focusStore.addMinutesToDay(metrics, project.item.id, day, minutes);
+  await focusStore.saveMetrics(next);
+  return done("Somei " + minutes + " min a «" + project.item.name + "».", ["study_metrics"]);
+}
+
+async function synapseList() {
+  pauseCloudPull(12000, "synapse_projects");
+  return synapseStore.loadProjects();
+}
+
+async function criarProjeto(args) {
+  var name = String(args.nome || "").trim();
+  if (!name) return fail("Falta o nome do projeto.");
+  var list = await synapseList();
+  var row = synapseStore.newProject(name, {
+    description: args.descricao || "",
+    color: normColor(args.cor) || "#E6E6E9",
+  });
+  await synapseStore.saveProjects([row].concat(list || []));
+  return done("Criei o projeto «" + name + "».", ["synapse_projects"], { navigate: "/projects/" + row.id });
+}
+
+async function renomearProjeto(args) {
+  var list = await synapseList();
+  var picked = pickOne(list, args.consulta, function(project) { return project.name; }, "projeto");
+  if (picked.error) return fail(picked.error);
+  var name = String(args.nome || "").trim();
+  var next = list.map(function(project) {
+    if (project.id !== picked.item.id) return project;
+    return Object.assign({}, project, {
+      name: name || project.name,
+      description: args.descricao != null && String(args.descricao).trim() !== "" ? String(args.descricao) : project.description,
+      updated: Date.now(),
+    });
+  });
+  await synapseStore.saveProjects(next);
+  return done("Atualizei o projeto «" + (name || picked.item.name) + "».", ["synapse_projects"]);
+}
+
+async function apagarProjeto(args) {
+  var list = await synapseList();
+  var picked = pickOne(list, args.consulta, function(project) { return project.name; }, "projeto");
+  if (picked.error) return fail(picked.error);
+  await synapseStore.deleteProject(picked.item.id, list);
+  return done("Apaguei o projeto «" + picked.item.name + "».", ["synapse_projects"]);
+}
+
+async function ativarModulo(args) {
+  var moduleId = PROJECT_MODULES[fold(args.modulo)] || "";
+  if (!moduleId) return fail("Módulo desconhecido. Usa documentos, investimentos, notas, metas, inventário ou loja.");
+  var list = await synapseList();
+  var picked = pickOne(list, args.projeto, function(project) { return project.name; }, "projeto");
+  if (picked.error) return fail(picked.error);
+  var on = args.ativo === false ? false : true;
+  var next = list.map(function(project) {
+    if (project.id !== picked.item.id) return project;
+    var modules = Object.assign({}, project.modules || {});
+    modules[moduleId] = on;
+    return Object.assign({}, project, { modules: modules, updated: Date.now() });
+  });
+  await synapseStore.saveProjects(next);
+  return done((on ? "Ativei" : "Desliguei") + " o módulo no projeto «" + picked.item.name + "».", ["synapse_projects"]);
+}
+
+async function projectByName(name) {
+  var list = await synapseStore.loadProjects();
+  var picked = pickOne(list, name, function(project) { return project.name; }, "projeto");
+  return picked;
+}
+
+async function registarInvestimento(args) {
+  var project = await projectByName(args.projeto);
+  if (project.error) return fail(project.error);
+  var title = String(args.titulo || "").trim() || "Movimento";
+  var amount = moneyOf(args.valor);
+  if (!isFinite(amount) || amount < 0) return fail("Diz o valor.");
+  var type = /credit|recuper|receb|volt|lucr/.test(fold(args.tipo)) ? "credit" : "debit";
+  pauseCloudPull(12000, "project_investments");
+  var rows = await projectModuleStore.loadInvestments(project.item.id);
+  var row = projectModuleStore.newInvestment({
+    title: title,
+    amount: amount,
+    type: type,
+    day: dayOf(args.dia, todayIso()) || todayIso(),
+    notes: args.notas || "",
+  });
+  await projectModuleStore.saveInvestments(project.item.id, [row].concat(rows || []));
+  return done((type === "credit" ? "Recuperei " : "Registei ") + eur(amount) + " em «" + project.item.name + "».", ["project_investments"]);
+}
+
+async function criarMeta(args) {
+  var project = await projectByName(args.projeto);
+  if (project.error) return fail(project.error);
+  var label = String(args.etiqueta || "").trim();
+  if (!label) return fail("Falta o nome da meta.");
+  pauseCloudPull(12000, "project_kpis");
+  var rows = await projectModuleStore.loadKpis(project.item.id);
+  var row = projectModuleStore.newKpi({
+    label: label,
+    target: Number(args.alvo) || 100,
+    current: Number(args.atual) || 0,
+    unit: args.unidade || "",
+  });
+  await projectModuleStore.saveKpis(project.item.id, [row].concat(rows || []));
+  return done("Meta «" + label + "» criada em «" + project.item.name + "».", ["project_kpis"]);
+}
+
+async function atualizarMeta(args) {
+  var project = await projectByName(args.projeto);
+  if (project.error) return fail(project.error);
+  pauseCloudPull(12000, "project_kpis");
+  var rows = await projectModuleStore.loadKpis(project.item.id);
+  var picked = pickOne(rows, args.consulta, function(row) { return row.label; }, "meta");
+  if (picked.error) return fail(picked.error);
+  var next = rows.map(function(row) {
+    if (row.id !== picked.item.id) return row;
+    return Object.assign({}, row, {
+      current: args.atual != null && args.atual !== "" ? Number(args.atual) || 0 : row.current,
+      target: args.alvo != null && args.alvo !== "" ? Number(args.alvo) || row.target : row.target,
+      updated: Date.now(),
+    });
+  });
+  await projectModuleStore.saveKpis(project.item.id, next);
+  return done("Atualizei a meta «" + picked.item.label + "».", ["project_kpis"]);
+}
+
+function inventoryState(raw) {
+  var text = fold(raw);
+  if (/compr|acquired|tenho|cheg/.test(text)) return "acquired";
+  if (/gast|deplet|acab/.test(text)) return "depleted";
+  return "missing";
+}
+
+async function adicionarInventario(args) {
+  var project = await projectByName(args.projeto);
+  if (project.error) return fail(project.error);
+  var name = String(args.nome || "").trim();
+  if (!name) return fail("Falta o nome do componente.");
+  pauseCloudPull(12000, "project_inventory");
+  var rows = await projectModuleStore.loadInventory(project.item.id);
+  var row = projectModuleStore.newInventoryItem({
+    name: name,
+    quantity: Number(args.quantidade) || 1,
+    status: inventoryState(args.estado),
+    unitCost: moneyOf(args.custo) || 0,
+    category: /capital/.test(fold(args.categoria)) ? "capital" : "circulating",
+    notes: args.notas || "",
+  });
+  await projectModuleStore.saveInventory(project.item.id, [row].concat(rows || []));
+  return done("«" + name + "» entrou no inventário de «" + project.item.name + "».", ["project_inventory"]);
+}
+
+async function anotarProjeto(args) {
+  var project = await projectByName(args.projeto);
+  if (project.error) return fail(project.error);
+  var text = String(args.texto || "").trim();
+  if (!text) return fail("Falta o texto.");
+  var notes = await projectModuleStore.loadNotes(project.item.id);
+  var body = ((notes && notes.body) || "").trim();
+  var stamp = lisbonNow().label;
+  body = body ? body + "\n\n" + stamp + " — " + text : text;
+  await projectModuleStore.saveNotes(project.item.id, { body: body });
+  return done("Nota acrescentada a «" + project.item.name + "».", ["project_notes"]);
+}
+
+async function withStock(projectId, mutator) {
+  pauseCloudPull(12000, "project_stock");
+  var data = await projectModuleStore.loadStock(projectId);
+  var result = await mutator(data || { items: [], apontamentos: [], next_id: 1 });
+  if (result && result.error) return fail(result.error);
+  await projectModuleStore.saveStock(projectId, data);
+  return done(result.message, ["project_stock"]);
+}
+
+async function adicionarArtigo(args) {
+  var project = await projectByName(args.projeto);
+  if (project.error) return fail(project.error);
+  var name = String(args.nome || "").trim();
+  if (!name) return fail("Falta o nome do artigo.");
+  var buy = moneyOf(args.compra);
+  return withStock(project.item.id, async function(data) {
+    var id = Number(data.next_id) || 1;
+    data.next_id = id + 1;
+    data.items = (data.items || []).concat([{
+      id: id,
+      nome: name,
+      compra: isFinite(buy) ? buy : 0,
+      venda: 0,
+      venda_esperada: isFinite(moneyOf(args.venda_esperada)) ? moneyOf(args.venda_esperada) : null,
+      custo_adicional: 0,
+      status: "Disponível",
+      data_compra: dayOf(args.dia, todayIso()) || todayIso(),
+      data_venda: null,
+    }]);
+    return { message: "«" + name + "» entrou na loja de «" + project.item.name + "»." };
+  });
+}
+
+async function venderArtigo(args) {
+  var project = await projectByName(args.projeto);
+  if (project.error) return fail(project.error);
+  var price = moneyOf(args.venda);
+  if (!isFinite(price) || price < 0) return fail("Diz o preço de venda.");
+  return withStock(project.item.id, async function(data) {
+    var available = (data.items || []).filter(function(item) { return item.status !== "Vendido"; });
+    var picked = pickOne(available.length ? available : data.items, args.consulta, function(item) { return item.nome; }, "artigo");
+    if (picked.error) return { error: picked.error };
+    data.items = (data.items || []).map(function(item) {
+      if (Number(item.id) !== Number(picked.item.id)) return item;
+      return Object.assign({}, item, {
+        status: "Vendido",
+        venda: price,
+        data_venda: dayOf(args.dia, todayIso()) || todayIso(),
+      });
+    });
+    return { message: "Vendi «" + picked.item.nome + "» por " + eur(price) + "." };
+  });
+}
+
+async function apontarLoja(args) {
+  var project = await projectByName(args.projeto);
+  if (project.error) return fail(project.error);
+  var title = String(args.titulo || "").trim();
+  if (!title) return fail("Falta a descrição do apontamento.");
+  var amount = moneyOf(args.valor);
+  return withStock(project.item.id, async function(data) {
+    data.apontamentos = [{
+      id: uid("ap"),
+      titulo: title,
+      valor: isFinite(amount) ? amount : 0,
+      dia: dayOf(args.dia, todayIso()) || todayIso(),
+      created: Date.now(),
+    }].concat(data.apontamentos || []);
+    return { message: "Apontamento «" + title + "» na loja de «" + project.item.name + "»." };
+  });
+}
+
+async function pedirVinted(args) {
+  var raw = fold(args.acao).replace(/\s+/g, " ");
+  var dashed = raw.replace(/ /g, "-");
+  var action = VINTED_ALIAS[raw] || (VINTED_ALIAS[dashed] ? VINTED_ALIAS[dashed] : dashed);
+  var allowed = {
+    atualizar: true,
+    "sync-anuncios": true,
+    "reler-historico": true,
+    "publicar-rascunhos": true,
+    "analise-conta": true,
+    analytics: true,
+    mesa: true,
+    "dar-lida": true,
+    "modo-vendedor": true,
+    "auto-envio": true,
+    "msg-auto": true,
+    "fixar-modo": true,
+    "fixar-min": true,
+    "modo-escuro": true,
+    compra: true,
+    "limpar-cache": true,
+  };
+  if (!allowed[action]) return fail("Não conheço essa ação da Vinted.");
+  var payload = { acao: action };
+  if (args.ligado != null) payload.ligado = !!args.ligado;
+  if (args.texto) payload.texto = String(args.texto);
+  if (action === "modo-vendedor" || action === "auto-envio" || action === "fixar-modo" || action === "fixar-min" || action === "modo-escuro" || action === "compra") {
+    payload.ligado = args.ligado == null ? true : !!args.ligado;
+    if (action === "compra") payload.ativo = payload.ligado;
+  }
+  await vintedStore.pedirComando("acao", payload);
+  return done("Pedido enviado à Vinted: " + action + ".", ["vinted_comandos"]);
+}
+
+async function irPara(args) {
+  var key = fold(args.destino);
+  var path = DESTINATIONS[key];
+  if (!path) return fail("Não conheço o destino «" + clip(args.destino, 40) + "».");
+  return done("A abrir.", [], { navigate: path });
+}
+
+async function abrirProjeto(args) {
+  var list = await synapseStore.loadProjects();
+  var picked = pickOne(list, args.projeto, function(project) { return project.name; }, "projeto");
+  if (picked.error) return fail(picked.error);
+  return done("A abrir «" + picked.item.name + "».", [], { navigate: "/projects/" + picked.item.id });
+}
+
+async function mostrarModulo(args) {
+  var id = HUB_MODULES[fold(args.modulo)];
+  if (!id) return fail("Não conheço esse módulo.");
+  var hidden = loadHidden();
+  var visible = args.visivel !== false;
+  var next = hidden.filter(function(item) { return item !== id; });
+  if (!visible) next.push(id);
+  saveHidden(next);
+  return done((visible ? "O módulo fica visível" : "Escondi o módulo") + " no hub.", []);
+}
+
+async function safeList(loader) {
+  try { return await loader(); } catch (e) { return []; }
+}
+
+async function oQueTenhoHoje() {
+  var today = todayIso();
+  var tasks = openTasks(await safeList(function() { return tasksStore.loadTasksLocal(); }));
+  var due = tasks.filter(function(task) {
+    return task.column === "today" || task.due === today || (task.due && task.due < today);
+  });
+  var events = [];
+  try {
+    events = flatEvents(await calendarStore.loadEvents()).filter(function(ev) { return ev.day_key === today; });
+  } catch (e) {}
+  var parts = [];
+  if (events.length) {
+    parts.push("Agenda: " + events.slice(0, 5).map(function(ev) { return eventPhrase(ev) + " " + ev.title; }).join(", "));
+  } else {
+    parts.push("Agenda de hoje vazia");
+  }
+  if (due.length) {
+    parts.push("Tarefas: " + due.slice(0, 6).map(function(task) { return task.title; }).join(", "));
+  } else {
+    parts.push("Sem tarefas para hoje");
+  }
+  return done(parts.join(". ") + ".", []);
+}
+
+async function procurar(args) {
+  var query = String(args.texto || "").trim();
+  if (!query) return fail("Diz o que queres procurar.");
+  var hits = [];
+  function add(kind, label) {
+    if (hits.length >= 8) return;
+    if (scoreMatch(query, label) >= 40) hits.push(kind + ": " + clip(label, 80));
+  }
+  (await safeList(function() { return tasksStore.loadTasksLocal(); })).forEach(function(task) { add("Tarefa", task.title); });
+  try { flatEvents(await calendarStore.loadEvents()).forEach(function(ev) { add("Evento", ev.title); }); } catch (e) {}
+  (await safeList(function() { return wishlistStore.loadItemsLocal(); })).forEach(function(item) { add("Desejo", item.title); });
+  (await safeList(function() { return synapseStore.loadProjects(); })).forEach(function(project) { add("Projeto", project.name); });
+  (await safeList(function() { return journalStore.loadBlocksLocal(); })).forEach(function(block) { add("Nota", stripHtml(block.content)); });
+  if (!hits.length) return done("Não encontrei «" + clip(query, 60) + "».", []);
+  return done(hits.join(". ") + ".", []);
+}
+
+var HANDLERS = {
+  criar_tarefa: criarTarefa,
+  concluir_tarefa: concluirTarefa,
+  reabrir_tarefa: reabrirTarefa,
+  mover_tarefa: moverTarefa,
+  editar_tarefa: editarTarefa,
+  apagar_tarefa: apagarTarefa,
+  adicionar_subtarefa: adicionarSubtarefa,
+  concluir_subtarefa: concluirSubtarefa,
+  listar_tarefas: listarTarefas,
+  criar_evento: criarEvento,
+  editar_evento: editarEvento,
+  mover_evento: moverEvento,
+  apagar_evento: apagarEvento,
+  listar_agenda: listarAgenda,
+  criar_desejo: criarDesejo,
+  marcar_desejo_comprado: function(args) { return marcarDesejo(args, true); },
+  reabrir_desejo: function(args) { return marcarDesejo(args, false); },
+  editar_desejo: editarDesejo,
+  apagar_desejo: apagarDesejo,
+  criar_grupo_wishlist: criarGrupoWishlist,
+  listar_wishlist: listarWishlist,
+  registar_gasto: function(args) { return registarMovimento(args, "expense"); },
+  registar_receita: function(args) { return registarMovimento(args, "income"); },
+  editar_movimento: editarMovimento,
+  apagar_movimento: apagarMovimento,
+  criar_categoria_financeira: criarCategoriaFinanceira,
+  resumo_financeiro: resumoFinanceiro,
+  criar_nota: criarNota,
+  criar_espaco_notas: criarEspacoNotas,
+  renomear_espaco_notas: renomearEspacoNotas,
+  apagar_nota: apagarNota,
+  iniciar_foco: iniciarFoco,
+  pausar_foco: pausarFoco,
+  retomar_foco: retomarFoco,
+  parar_foco: pararFoco,
+  criar_projeto_foco: criarProjetoFoco,
+  escolher_projeto_foco: escolherProjetoFoco,
+  registar_ideia: registarIdeia,
+  adicionar_tarefa_foco: adicionarTarefaFoco,
+  concluir_tarefa_foco: concluirTarefaFoco,
+  somar_minutos_estudo: somarMinutos,
+  criar_projeto: criarProjeto,
+  renomear_projeto: renomearProjeto,
+  apagar_projeto: apagarProjeto,
+  ativar_modulo_projeto: ativarModulo,
+  registar_investimento: registarInvestimento,
+  criar_meta_projeto: criarMeta,
+  atualizar_meta_projeto: atualizarMeta,
+  adicionar_inventario: adicionarInventario,
+  anotar_projeto: anotarProjeto,
+  adicionar_artigo_loja: adicionarArtigo,
+  vender_artigo_loja: venderArtigo,
+  apontar_loja: apontarLoja,
+  pedir_vinted: pedirVinted,
+  ir_para: irPara,
+  abrir_projeto: abrirProjeto,
+  mostrar_modulo: mostrarModulo,
+  o_que_tenho_hoje: oQueTenhoHoje,
+  procurar: procurar,
+};
+
+function lineOf(id, title, extra) {
+  return "- " + id + " | " + clip(title, 90) + (extra ? " | " + extra : "");
+}
+
+export async function buildVoiceContext() {
+  var now = lisbonNow();
+  var lines = [
+    "Agora: " + now.label + ".",
+    "Data de hoje: " + now.iso + ". Hora: " + now.time + ".",
+    "Amanhã: " + addDays(now.iso, 1) + ". Ontem: " + addDays(now.iso, -1) + ".",
+  ];
+  try {
+    var tasks = openTasks(await tasksStore.loadTasksLocal());
+    lines.push("Tarefas abertas (" + tasks.length + "):");
+    tasks.slice(0, 40).forEach(function(task) {
+      lines.push(lineOf(task.id, task.title, [task.column, task.priority || "med", task.due || "sem prazo"].join(" | ")));
+    });
+    if (tasks.length > 40) lines.push("… mais " + (tasks.length - 40) + " tarefas abertas.");
+  } catch (e) {}
+  try {
+    var today = now.iso;
+    var tomorrow = addDays(today, 1);
+    var upcoming = flatEvents(await calendarStore.loadEvents()).filter(function(ev) {
+      return ev.day_key === today || ev.day_key === tomorrow;
+    });
+    lines.push("Eventos de hoje e amanhã (" + upcoming.length + "):");
+    upcoming.slice(0, 20).forEach(function(ev) {
+      lines.push(lineOf(ev.id, ev.title, ev.day_key + " " + eventPhrase(ev)));
+    });
+  } catch (e) {}
+  try {
+    var projects = await synapseStore.loadProjects();
+    lines.push("Projetos: " + (projects || []).slice(0, 20).map(function(project) {
+      return project.name + " (" + project.id + ")";
+    }).join("; "));
+  } catch (e) {}
+  try {
+    var focus = await focusStore.loadProjects();
+    var active = focusStore.loadActiveProjectId();
+    lines.push("Projetos de foco: " + (focus || []).slice(0, 12).map(function(project) {
+      return project.name + (project.id === active ? " [ativo]" : "");
+    }).join("; "));
+  } catch (e) {}
+  try {
+    var wishes = (await wishlistStore.loadItemsLocal()).filter(function(item) { return !item.purchased; });
+    lines.push("Wishlist por comprar: " + wishes.slice(0, 15).map(function(item) { return item.title; }).join("; "));
+  } catch (e) {}
+  return lines.join("\n");
+}
+
+export async function executeVoiceCalls(calls) {
+  var results = [];
+  var navigate = "";
+  var list = calls || [];
+  var i;
+  for (i = 0; i < list.length && i < 6; i++) {
+    var call = list[i] || {};
+    var args = call.args || {};
+    if (typeof args === "string") {
+      try { args = JSON.parse(args); } catch (e) { args = {}; }
+    }
+    var handler = HANDLERS[call.name];
+    var result;
+    try {
+      result = handler ? await handler(args || {}) : fail("Não conheço a ferramenta " + (call.name || "") + ".");
+    } catch (error) {
+      result = fail(error && error.message ? error.message : "Não consegui concluir o pedido.");
+    }
+    results.push(result || fail("Sem resposta."));
+    if (result && result.navigate) navigate = result.navigate;
+    if (!result || !result.ok) break;
+  }
+  return {
+    ok: results.length > 0 && results.every(function(result) { return result.ok; }),
+    message: results.map(function(result) { return result.message; }).filter(Boolean).join(" "),
+    navigate: navigate,
+  };
+}
+
+export var VOICE_HANDLER_NAMES = Object.keys(HANDLERS);

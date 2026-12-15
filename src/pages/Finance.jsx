@@ -14,6 +14,7 @@ import {
   sequenceLabel,
   shiftMonthKey,
 } from "../lib/financeSequences";
+import { onSync } from "../lib/syncEvents";
 
 var MODULE_ACCENT = moduleColor("finance");
 var EXPENSE_ACCENT = "#C08C8C";
@@ -108,6 +109,15 @@ export default function Finance() {
     function onFocus() { refreshData(); }
     window.addEventListener("focus", onFocus);
     return function() { window.removeEventListener("focus", onFocus); };
+  }, [refreshData]);
+
+  useEffect(function() {
+    return onSync(function(detail) {
+      if (!detail || !detail.forceLocal) return;
+      var table = detail.table;
+      if (table && table !== "*" && table !== "expenses" && table !== "incomes" && table !== "finance_categories" && table !== "income_categories") return;
+      refreshData();
+    });
   }, [refreshData]);
 
   useEffect(function() {

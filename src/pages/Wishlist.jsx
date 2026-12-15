@@ -6,6 +6,7 @@ import { MODULE_ENTRY_CSS } from "../lib/pageMotion";
 import { pageBg, pageText } from "../lib/ThemeContext";
 import { useCloudSync } from "../lib/useCloudSync";
 import { isCloudPullPaused } from "../lib/cloudSyncGuard";
+import { onSync } from "../lib/syncEvents";
 import { RECOVERY_EVENT, shouldSkipCloudSync } from "../lib/recoveryFlags";
 import { moduleColor, moduleGlow, MODULE_GLOW_CSS, PALETTE } from "../lib/theme";
 
@@ -166,6 +167,7 @@ export default function Wishlist() {
     },
     onPull: syncFromCloud,
     onPush: function() {
+      if (isCloudPullPaused("wishlist_items") || isCloudPullPaused("wishlist_groups")) return Promise.resolve();
       skipSaveRef.current = true;
       return persist(groupsRef.current, itemsRef.current).finally(function() {
         lastSaveAt.current = Date.now();
@@ -173,6 +175,20 @@ export default function Wishlist() {
       });
     },
   });
+
+  useEffect(function() {
+    if (!loaded) return;
+    return onSync(function(detail) {
+      if (!detail || !detail.forceLocal) return;
+      var table = detail.table;
+      if (table && table !== "*" && table !== "wishlist_items" && table !== "wishlist_groups") return;
+      skipSaveRef.current = true;
+      Promise.all([wishlistStore.loadGroupsLocal(), wishlistStore.loadItemsLocal()]).then(function(res) {
+        applyWishlistData(res[0] || [], res[1] || []);
+        setTimeout(function() { skipSaveRef.current = false; }, 300);
+      });
+    });
+  }, [loaded]);
 
   function reloadLocalOnly() {
     skipSaveRef.current = true;

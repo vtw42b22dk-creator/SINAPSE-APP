@@ -8,6 +8,7 @@ import { moduleColor, moduleGlow, MODULE_GLOW_CSS } from "../lib/theme";
 import { useCloudSync } from "../lib/useCloudSync";
 import { layoutAllDaySpans } from "../lib/calendarSpans";
 import { isCloudPullPaused } from "../lib/cloudSyncGuard";
+import { onSync } from "../lib/syncEvents";
 import { hasTouchPrimary } from "../lib/mobileUi";
 
 var ACCENT = moduleColor("calendar");
@@ -1516,10 +1517,24 @@ export default function Calendar() {
       });
     },
     onPush: function() {
-      if (!loaded || skipSaveRef.current) return Promise.resolve();
+      if (!loaded || skipSaveRef.current || isCloudPullPaused("calendar_events")) return Promise.resolve();
       return calendarStore.saveEvents(eventsRef.current);
     },
   });
+
+  useEffect(function() {
+    if (!loaded) return;
+    return onSync(function(detail) {
+      if (!detail || !detail.forceLocal) return;
+      var table = detail.table;
+      if (table && table !== "*" && table !== "calendar_events") return;
+      skipSaveRef.current = true;
+      calendarStore.loadEvents().then(function(data) {
+        setEvents(data || {});
+        setTimeout(function() { skipSaveRef.current = false; }, 300);
+      });
+    });
+  }, [loaded]);
 
   useEffect(function() {
     function tickToday() { todayS[1](freshTodayParts()); }

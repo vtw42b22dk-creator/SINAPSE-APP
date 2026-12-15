@@ -399,6 +399,16 @@ export default function Tasks() {
     return onSync(function(detail) {
       var table = detail && detail.table;
       if (table && table !== "*" && table !== "tasks") return;
+      if (detail && detail.forceLocal) {
+        clearTimeout(saveTimerRef.current);
+        dirtyRef.current = false;
+        skipSaveRef.current = true;
+        taskStore.loadTasksLocal().then(function(local) {
+          commitTasks(local || []);
+          setTimeout(function() { skipSaveRef.current = false; }, 300);
+        });
+        return;
+      }
       syncFromCloud();
     });
   }, [loaded, syncFromCloud]);

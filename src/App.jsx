@@ -15,6 +15,7 @@ import AuthGate from './components/AuthGate'
 import SyncRoot from './components/SyncRoot'
 import VintedLink from './components/VintedLink'
 import AppShell from './components/AppShell'
+import VoiceCommand from './components/VoiceCommand'
 import RouteAccent from './lib/RouteAccent'
 import { AuthProvider } from './lib/AuthContext'
 import { ThemeProvider } from './lib/ThemeContext'
@@ -49,6 +50,7 @@ export default function App() {
               <Route path="/focus" element={<Focus />} />
             </Routes>
             </AppShell>
+            <VoiceCommand />
             </SyncRoot>
           </AuthGate>
         </HashRouter>
