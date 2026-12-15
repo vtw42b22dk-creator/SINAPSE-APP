@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { toolsByGroup } from "../lib/voiceCatalog";
 import { feedVoiceCode } from "../lib/voiceCode";
-import { extraVoices, fetchPortugalVoices, hasGeminiKey, interpretVoice, isLocalVoice, localVoiceUri, saveGeminiKey, saveVoiceName, speakPhrase, VOICE_CHOICES, voiceName } from "../lib/voiceGemini";
+import { elevenKey, extraVoices, fetchElevenVoices, fetchPortugalVoices, hasGeminiKey, interpretVoice, isElevenVoice, isLocalVoice, localVoiceUri, savedElevenVoice, saveGeminiKey, saveVoiceName, speakPhrase, VOICE_CHOICES, voiceName } from "../lib/voiceGemini";
 
 var BRIDGE = "http://127.0.0.1:47321/voz?take=1";
 
@@ -42,6 +42,7 @@ var CSS = [
   ".vx-voices button.is-on{background:#F4F2EF;color:#121216;border-color:#F4F2EF}",
   ".vx-cap{margin:8px 0 6px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:rgba(244,242,239,.45)}",
   ".vx-fetch{border:1px solid rgba(255,255,255,.16);background:transparent;color:#F4F2EF;border-radius:999px;padding:7px 12px;cursor:pointer;font-family:'Manrope',sans-serif;font-size:12.5px;margin:0 0 12px}",
+  ".vx-eleven{display:flex;flex-direction:column;gap:8px;margin:0 0 12px}",
 ].join("");
 
 function Speech() {
@@ -70,6 +71,15 @@ export default function VoiceCommand() {
   var pcVoices = pcS[0], setPcVoices = pcS[1];
   var bringingS = useState(false);
   var bringing = bringingS[0], setBringing = bringingS[1];
+  var elevenDraftS = useState("");
+  var elevenDraft = elevenDraftS[0], setElevenDraft = elevenDraftS[1];
+  var elevenBusyS = useState(false);
+  var elevenBusy = elevenBusyS[0], setElevenBusy = elevenBusyS[1];
+  var elevenS = useState(function() {
+    var id = savedElevenVoice();
+    return id ? [{ id: "xi:" + id, label: "ElevenLabs" }] : [];
+  });
+  var elevenVoices = elevenS[0], setElevenVoices = elevenS[1];
   var recRef = useRef(null);
   var finalRef = useRef("");
   var liveRef = useRef("");
@@ -143,10 +153,10 @@ export default function VoiceCommand() {
     if (!ctx || !audio || !audio.bytes) return Promise.reject(new Error("sem áudio"));
     var bytes = audio.bytes;
     var mime = String(audio.mime || "").toLowerCase();
-    var wav = mime.indexOf("wav") >= 0 || (bytes[0] === 82 && bytes[1] === 73 && bytes[2] === 70 && bytes[3] === 70)
-      ? bytes
-      : pcmToWav(bytes, 24000);
-    var copy = wav.buffer.slice(wav.byteOffset, wav.byteOffset + wav.byteLength);
+    var isWav = mime.indexOf("wav") >= 0 || (bytes[0] === 82 && bytes[1] === 73 && bytes[2] === 70 && bytes[3] === 70);
+    var isMp3 = mime.indexOf("mpeg") >= 0 || mime.indexOf("mp3") >= 0 || (bytes[0] === 73 && bytes[1] === 68 && bytes[2] === 51);
+    var payload = isWav || isMp3 ? bytes : pcmToWav(bytes, 24000);
+    var copy = payload.buffer.slice(payload.byteOffset, payload.byteOffset + payload.byteLength);
     var ready = ctx.state === "suspended" ? ctx.resume() : Promise.resolve();
     return ready.then(function() {
       return ctx.decodeAudioData(copy);
@@ -154,7 +164,7 @@ export default function VoiceCommand() {
       if (talkGen.current !== gen) return;
       var source = ctx.createBufferSource();
       source.buffer = buffer;
-      source.playbackRate.value = 1.18;
+      source.playbackRate.value = isMp3 ? 1 : 1.18;
       source.connect(ctx.destination);
       sourceRef.current = source;
       return new Promise(function(resolve) {
@@ -199,6 +209,43 @@ export default function VoiceCommand() {
     try { synth.speak(utter); } catch { done(); }
   }
 
+  function hear(phrase, gen, after) {
+    function done() { if (after) after(); }
+    if (isLocalVoice(voiceName())) {
+      fallbackVoice(phrase, done, localVoiceUri(voiceName()));
+      return;
+    }
+    speakPhrase(phrase).then(function(audio) {
+      if (talkGen.current !== gen) return;
+      if (!audio) {
+        if (isElevenVoice(voiceName())) {
+          pushToast("A voz do ElevenLabs não respondeu.", true);
+          done();
+          return;
+        }
+        fallbackVoice(phrase, done);
+        return;
+      }
+      playAudio(audio, gen).then(done).catch(function() {
+        if (talkGen.current !== gen) return;
+        if (isElevenVoice(voiceName())) {
+          pushToast("Não consegui tocar a voz do ElevenLabs.", true);
+          done();
+          return;
+        }
+        fallbackVoice(phrase, done);
+      });
+    }).catch(function(error) {
+      if (talkGen.current !== gen) return;
+      if (isElevenVoice(voiceName())) {
+        pushToast(error && error.message ? error.message : "A voz do ElevenLabs falhou.", true);
+        done();
+        return;
+      }
+      fallbackVoice(phrase, done);
+    });
+  }
+
   function say(phrase) {
     var line = String(phrase || "").trim();
     if (!line) return;
@@ -206,22 +253,7 @@ export default function VoiceCommand() {
     var gen = talkGen.current + 1;
     talkGen.current = gen;
     stopAudio();
-    if (isLocalVoice(voiceName())) {
-      fallbackVoice(line, function() {}, localVoiceUri(voiceName()));
-      return;
-    }
-    speakPhrase(line).then(function(audio) {
-      if (talkGen.current !== gen) return;
-      if (!audio) {
-        fallbackVoice(line, function() {});
-        return;
-      }
-      playAudio(audio, gen).catch(function() {
-        if (talkGen.current === gen) fallbackVoice(line, function() {});
-      });
-    }).catch(function() {
-      if (talkGen.current === gen) fallbackVoice(line, function() {});
-    });
+    hear(line, gen);
   }
 
   function speakThenListen(phrase) {
@@ -238,21 +270,7 @@ export default function VoiceCommand() {
       if (talkGen.current !== gen || phaseRef.current !== "talk") return;
       startReplyRef.current();
     }
-    if (isLocalVoice(voiceName())) {
-      fallbackVoice(phrase, after, localVoiceUri(voiceName()));
-      return;
-    }
-    speakPhrase(phrase).then(function(audio) {
-      if (talkGen.current !== gen || phaseRef.current !== "talk") return;
-      if (!audio) {
-        fallbackVoice(phrase, after);
-        return;
-      }
-      playAudio(audio, gen).then(after).catch(function() { fallbackVoice(phrase, after); });
-    }).catch(function() {
-      if (talkGen.current !== gen || phaseRef.current !== "talk") return;
-      fallbackVoice(phrase, after);
-    });
+    hear(phrase, gen, after);
   }
 
   function applyVoice(said, result) {
@@ -618,9 +636,9 @@ export default function VoiceCommand() {
         {help ? (
           <div className="vx-sheet" role="dialog" aria-label="Comandos de voz">
             <h2>Comandos de voz</h2>
-            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. A voz escolhe-se aqui: carrega numa e ouve. Fica guardada neste browser. Um ficheiro de voz descarregado não entra no site. Se instalares uma voz de Portugal no Windows, ela aparece em baixo. O botão vai buscar vozes de Portugal para este browser. Se o pedido não estiver claro, ela pergunta em voz alta. Enquanto fala, o microfone está fechado. Na resposta podes fazer pausas: a frase só segue quando paras de falar por uns instantes.</p>
+            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. A voz escolhe-se aqui: carrega numa e ouve. Fica guardada neste browser. Para uma voz do ElevenLabs, cola a chave e carrega em Ver vozes. Se o pedido não estiver claro, ela pergunta em voz alta. Enquanto fala, o microfone está fechado. Na resposta podes fazer pausas: a frase só segue quando paras de falar por uns instantes.</p>
             <div className="vx-voices" role="group" aria-label="Voz da IA">
-              {VOICE_CHOICES.concat(extra).concat(pcVoices).map(function(choice) {
+              {VOICE_CHOICES.concat(elevenVoices).concat(extra).concat(pcVoices).map(function(choice) {
                 return (
                   <button
                     key={choice.id}
@@ -630,9 +648,13 @@ export default function VoiceCommand() {
                       ensureAudio();
                       var next = saveVoiceName(choice.id);
                       setPickedVoice(next);
-                      if (!isLocalVoice(next) && !hasGeminiKey()) {
+                      if (!isLocalVoice(next) && !isElevenVoice(next) && !hasGeminiKey()) {
                         setAskKey(true);
                         pushToast("Primeiro guarda a chave, para eu poder falar.", true);
+                        return;
+                      }
+                      if (isElevenVoice(next) && !elevenKey()) {
+                        pushToast("Cola a chave do ElevenLabs.", true);
                         return;
                       }
                       say("Olá, Martim. Esta é a voz " + choice.label.toLowerCase() + ".");
@@ -641,6 +663,45 @@ export default function VoiceCommand() {
                 );
               })}
             </div>
+            <form
+              className="vx-eleven"
+              onSubmit={function(event) {
+                event.preventDefault();
+                if (elevenBusy) return;
+                var typed = elevenDraft.trim();
+                if (!typed && !elevenKey()) {
+                  pushToast("Cola a chave do ElevenLabs.", true);
+                  return;
+                }
+                setElevenBusy(true);
+                fetchElevenVoices(typed || elevenKey()).then(function(list) {
+                  setElevenDraft("");
+                  setElevenVoices(list);
+                  setElevenBusy(false);
+                  if (!list.length) {
+                    pushToast("Essa conta não tem vozes.", true);
+                    return;
+                  }
+                  pushToast("Escolhe a voz do ElevenLabs.", false);
+                }).catch(function(error) {
+                  setElevenBusy(false);
+                  pushToast(error && error.message ? error.message : "Não consegui ver as vozes.", true);
+                });
+              }}
+            >
+              <p className="vx-cap">ElevenLabs</p>
+              <div className="vx-key">
+                <input
+                  type="password"
+                  autoComplete="off"
+                  placeholder={elevenKey() ? "Chave já guardada" : "Chave do ElevenLabs"}
+                  value={elevenDraft}
+                  onChange={function(event) { setElevenDraft(event.target.value); }}
+                  aria-label="Chave do ElevenLabs"
+                />
+                <button type="submit">{elevenBusy ? "…" : "Ver vozes"}</button>
+              </div>
+            </form>
             {pcVoices.length ? <p className="vx-cap">As do computador já estão na lista</p> : <p className="vx-cap">No Windows: Definições, Hora e idioma, Voz, Adicionar vozes, Português de Portugal</p>}
             <button
               type="button"

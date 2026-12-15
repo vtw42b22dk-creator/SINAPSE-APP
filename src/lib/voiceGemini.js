@@ -1,11 +1,14 @@
 import { geminiDeclarations } from "./voiceCatalog";
 import { buildVoiceContext, executeVoiceCalls } from "./voiceExecute";
-import { voicesFromLibrary } from "./voiceMatch";
+import { parseElevenVoice, voicesFromLibrary } from "./voiceMatch";
 
 var KEY_STORAGE = "sinapse-gemini-key";
 var VOICE_STORAGE = "sinapse-voice";
 var EXTRA_STORAGE = "sinapse-voice-extra";
 var LOCAL_PREFIX = "pc:";
+var ELEVEN_PREFIX = "xi:";
+var ELEVEN_KEY = "sinapse-eleven-key";
+var ELEVEN_VOICE = "sinapse-eleven-voice";
 
 export var VOICE_CHOICES = [
   { id: "Charon", label: "Séria" },
@@ -31,6 +34,27 @@ export function isLocalVoice(id) {
   return String(id || "").indexOf(LOCAL_PREFIX) === 0;
 }
 
+export function isElevenVoice(id) {
+  return String(id || "").indexOf(ELEVEN_PREFIX) === 0;
+}
+
+export function elevenKey() {
+  try { return (localStorage.getItem(ELEVEN_KEY) || "").trim(); } catch { return ""; }
+}
+
+export function savedElevenVoice() {
+  try { return parseElevenVoice(localStorage.getItem(ELEVEN_VOICE) || ""); } catch { return ""; }
+}
+
+export function saveElevenKey(value) {
+  var next = String(value || "").trim();
+  try {
+    if (next) localStorage.setItem(ELEVEN_KEY, next);
+    else localStorage.removeItem(ELEVEN_KEY);
+  } catch { return ""; }
+  return next;
+}
+
 export function localVoiceUri(id) {
   return isLocalVoice(id) ? String(id).slice(LOCAL_PREFIX.length) : "";
 }
@@ -49,6 +73,7 @@ export function extraVoices() {
 
 function knownVoice(id) {
   if (isLocalVoice(id)) return true;
+  if (isElevenVoice(id) && parseElevenVoice(id) === savedElevenVoice()) return true;
   if (VOICE_CHOICES.some(function(item) { return item.id === id; })) return true;
   return extraVoices().some(function(item) { return item.id === id; });
 }
@@ -60,6 +85,14 @@ export function voiceName() {
 }
 
 export function saveVoiceName(id) {
+  if (isElevenVoice(id)) {
+    var bare = parseElevenVoice(id);
+    if (!bare) return voiceName();
+    try { localStorage.setItem(ELEVEN_VOICE, bare); } catch { return voiceName(); }
+    var choice = ELEVEN_PREFIX + bare;
+    try { localStorage.setItem(VOICE_STORAGE, choice); } catch { return choice; }
+    return choice;
+  }
   var next = knownVoice(id) ? id : "Charon";
   try { localStorage.setItem(VOICE_STORAGE, next); } catch { return next; }
   return next;
@@ -280,11 +313,90 @@ function ttsAttempts(phrase, voice) {
   ];
 }
 
+function elevenMessage(response, data) {
+  if (response.status === 401) return "A chave do ElevenLabs não serve.";
+  if (response.status === 429) return "O ElevenLabs pediu para esperar um pouco.";
+  var detail = data && data.detail;
+  var text = "";
+  if (detail && detail.message) text = detail.message;
+  else if (typeof detail === "string") text = detail;
+  else if (data && data.message) text = data.message;
+  text = String(text || "").replace(/\s+/g, " ").trim();
+  if (text) return text.slice(0, 140);
+  return "O ElevenLabs não aceitou o pedido.";
+}
+
+export async function fetchElevenVoices(key) {
+  var token = String(key || "").trim() || elevenKey();
+  if (!token) {
+    var missing = new Error("Cola a chave do ElevenLabs.");
+    missing.code = "NO_ELEVEN";
+    throw missing;
+  }
+  var response = await fetch("https://api.elevenlabs.io/v1/voices", {
+    headers: { "xi-api-key": token },
+  });
+  var data;
+  try { data = await response.json(); } catch { data = {}; }
+  if (!response.ok) throw new Error(elevenMessage(response, data));
+  saveElevenKey(token);
+  var voices = data && data.voices ? data.voices : [];
+  return voices.map(function(voice) {
+    var id = parseElevenVoice(voice && voice.voice_id);
+    var label = String(voice && voice.name || "Voz").replace(/\s+/g, " ").trim().slice(0, 28);
+    return id ? { id: ELEVEN_PREFIX + id, label: label || "Voz" } : null;
+  }).filter(Boolean).slice(0, 24);
+}
+
+export async function speakEleven(text) {
+  var token = elevenKey();
+  var id = savedElevenVoice();
+  var phrase = String(text || "").trim().slice(0, 420);
+  if (!token) throw new Error("Cola a chave do ElevenLabs.");
+  if (!id) throw new Error("Escolhe uma voz do ElevenLabs.");
+  if (!phrase) return null;
+  var controller = new AbortController();
+  var timer = setTimeout(function() { controller.abort(); }, 12000);
+  try {
+    var response = await fetch("https://api.elevenlabs.io/v1/text-to-speech/" + encodeURIComponent(id) + "?output_format=mp3_44100_128", {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        "Content-Type": "application/json",
+        "Accept": "audio/mpeg",
+        "xi-api-key": token,
+      },
+      body: JSON.stringify({
+        text: phrase,
+        model_id: "eleven_turbo_v2_5",
+        language_code: "pt",
+        voice_settings: { stability: 0.5, similarity_boost: 0.8, speed: 1.08 },
+      }),
+    });
+    if (!response.ok) {
+      var data;
+      try { data = await response.json(); } catch { data = {}; }
+      throw new Error(elevenMessage(response, data));
+    }
+    var bytes = new Uint8Array(await response.arrayBuffer());
+    if (!bytes.length) throw new Error("O ElevenLabs não devolveu som.");
+    return { bytes: bytes, mime: "audio/mpeg" };
+  } catch (error) {
+    if (error && error.name === "AbortError") throw new Error("O ElevenLabs demorou demais.", { cause: error });
+    if (error && /failed to fetch|network/i.test(error.message || "")) throw new Error("Não consegui falar com o ElevenLabs.", { cause: error });
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function speakPhrase(text) {
   var key = geminiKey();
   var phrase = String(text || "").trim().slice(0, 420);
   var voice = voiceName();
-  if (isLocalVoice(voice) || !key || !phrase) return null;
+  if (isLocalVoice(voice) || !phrase) return null;
+  if (isElevenVoice(voice)) return speakEleven(phrase);
+  if (!key) return null;
   var attempts = ttsAttempts(phrase, voice);
   var i;
   for (i = 0; i < attempts.length; i++) {

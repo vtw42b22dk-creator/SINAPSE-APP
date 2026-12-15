@@ -215,6 +215,16 @@ export function normColor(raw) {
   return named || "";
 }
 
+export function parseElevenVoice(raw) {
+  var text = String(raw || "").trim();
+  if (!text) return "";
+  var url = text.match(/(?:voice\/|voice_id=|voiceId=)([A-Za-z0-9]{10,40})/);
+  if (url) return url[1];
+  var bare = text.replace(/^xi:/, "");
+  if (/^[A-Za-z0-9]{10,40}$/.test(bare)) return bare;
+  return "";
+}
+
 export function voicesFromLibrary(data) {
   var voices = data && (data.voices || data.voice) ? (data.voices || data.voice) : [];
   var seen = {};

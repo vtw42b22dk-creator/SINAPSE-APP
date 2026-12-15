@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { daysBetween, sameColor, voicesFromLibrary, weekBounds } from "../src/lib/voiceMatch.js";
+import { daysBetween, parseElevenVoice, sameColor, voicesFromLibrary, weekBounds } from "../src/lib/voiceMatch.js";
 
 test("a semana começa à segunda", function() {
   assert.deepEqual(weekBounds("2026-12-15"), { start: "2026-12-14", end: "2026-12-20" });
@@ -27,6 +27,13 @@ test("a lista de vozes fica com o nome e sem as que já existem", function() {
     { id: "lisboa-grave", label: "Lisboa grave, homem" },
     { id: "porto", label: "Porto" },
   ]);
+});
+
+test("o identificador do ElevenLabs sai do endereço da voz", function() {
+  assert.equal(parseElevenVoice("https://elevenlabs.io/app/voice-library?voiceId=abcDEF1234567890xy"), "abcDEF1234567890xy");
+  assert.equal(parseElevenVoice("https://elevenlabs.io/app/voice-lab/voice/abcDEF1234567890xy"), "abcDEF1234567890xy");
+  assert.equal(parseElevenVoice("xi:abcDEF1234567890xy"), "abcDEF1234567890xy");
+  assert.equal(parseElevenVoice("curta"), "");
 });
 
 test("azul apanha os dois azuis do calendário", function() {
