@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { daysBetween, parseElevenVoice, sameColor, voicesFromLibrary, weekBounds } from "../src/lib/voiceMatch.js";
+import { daysBetween, parseElevenVoice, sameColor, voiceKeepAsked, voiceStopAsked, voiceUndoAsked, voicesFromLibrary, weekBounds } from "../src/lib/voiceMatch.js";
 
 test("a semana começa à segunda", function() {
   assert.deepEqual(weekBounds("2026-12-15"), { start: "2026-12-14", end: "2026-12-20" });
@@ -34,6 +34,16 @@ test("o identificador do ElevenLabs sai do endereço da voz", function() {
   assert.equal(parseElevenVoice("https://elevenlabs.io/app/voice-lab/voice/abcDEF1234567890xy"), "abcDEF1234567890xy");
   assert.equal(parseElevenVoice("xi:abcDEF1234567890xy"), "abcDEF1234567890xy");
   assert.equal(parseElevenVoice("curta"), "");
+});
+
+test("voltar atrás, continuar e parar são pedidos distintos", function() {
+  assert.equal(voiceUndoAsked("volta atrás"), true);
+  assert.equal(voiceUndoAsked("não era isso"), true);
+  assert.equal(voiceUndoAsked("desfaz a tarefa do leite"), false);
+  assert.equal(voiceKeepAsked("continua a falar comigo"), true);
+  assert.equal(voiceKeepAsked("continua a tarefa"), false);
+  assert.equal(voiceStopAsked("pára"), true);
+  assert.equal(voiceStopAsked("para amanhã"), false);
 });
 
 test("azul apanha os dois azuis do calendário", function() {

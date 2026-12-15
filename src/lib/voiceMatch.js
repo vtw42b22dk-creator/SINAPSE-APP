@@ -372,3 +372,22 @@ export function noteBlocksFrom(args) {
   }
   return blocks;
 }
+
+export function voiceUndoAsked(text) {
+  var s = fold(text);
+  if (!s) return false;
+  if (/^(desfaz|desfazer|desfaz isso|desfaz a ultima|desfaz o ultimo|anula|anula isso|cancela isso|cancela o ultimo|volta atras|voltar atras|nao era isso)$/.test(s)) return true;
+  return /volta atras|voltar atras|nao era isso|desfaz isso|desfaz a ultima|desfaz o ultimo/.test(s);
+}
+
+export function voiceKeepAsked(text) {
+  var s = fold(text);
+  if (!s) return false;
+  if (/^(continua|fica|continua a falar|fica comigo)$/.test(s)) return true;
+  return /continua a falar|continua a ouvir|fica a falar|fica a ouvir|fica a escuta|fala comigo|vamos continuar|podes continuar|nao pares|sem clicar/.test(s);
+}
+
+export function voiceStopAsked(text) {
+  var s = fold(text);
+  return /^(para|chega|podes parar|ja chega|para de ouvir|deixa de ouvir|cala te|podes parar de ouvir)$/.test(s);
+}

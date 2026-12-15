@@ -4,6 +4,8 @@ import { useNavigate } from "react-router-dom";
 import { toolsByGroup } from "../lib/voiceCatalog";
 import { feedVoiceCode } from "../lib/voiceCode";
 import { elevenKey, extraVoices, fetchElevenVoices, fetchPortugalVoices, hasGeminiKey, interpretVoice, isElevenVoice, isLocalVoice, localVoiceUri, savedElevenVoice, saveGeminiKey, saveVoiceName, speakPhrase, VOICE_CHOICES, voiceName } from "../lib/voiceGemini";
+import { voiceKeepAsked, voiceStopAsked, voiceUndoAsked } from "../lib/voiceMatch";
+import { captureVoiceState, rememberVoiceUndo, undoLastVoice } from "../lib/voiceUndo";
 
 var BRIDGE = "http://127.0.0.1:47321/voz?take=1";
 
@@ -92,6 +94,9 @@ export default function VoiceCommand() {
   var dialogueRef = useRef([]);
   var talkGen = useRef(0);
   var replyModeRef = useRef(false);
+  var stayRef = useRef(false);
+  var stayS = useState(false);
+  var stayOn = stayS[0], setStayOn = stayS[1];
   var silenceRef = useRef(0);
   var audioCtxRef = useRef(null);
   var sourceRef = useRef(null);
@@ -232,14 +237,26 @@ export default function VoiceCommand() {
     });
   }
 
-  function say(phrase) {
+  function say(phrase, after) {
     var line = String(phrase || "").trim();
-    if (!line) return;
+    if (!line) {
+      if (after) after();
+      return;
+    }
     if (line.length > 180) line = line.slice(0, 176).trim() + ".";
     var gen = talkGen.current + 1;
     talkGen.current = gen;
     stopAudio();
-    hear(line, gen);
+    hear(line, gen, after);
+  }
+
+  function followStay() {
+    if (stayRef.current) startReplyRef.current();
+  }
+
+  function setStay(on) {
+    stayRef.current = !!on;
+    setStayOn(!!on);
   }
 
   function speakThenListen(phrase) {
@@ -269,6 +286,7 @@ export default function VoiceCommand() {
         setPhase("idle");
         setText("");
         pushToast("Não consegui perceber. Diz numa frase mais curta.", true);
+        followStay();
         return;
       }
       dialogueRef.current = dialogueRef.current.concat([
@@ -286,7 +304,8 @@ export default function VoiceCommand() {
     var line = result && result.message ? result.message : "Feito.";
     pushToast(line, !(result && result.ok));
     if (result && result.navigate) navigate(result.navigate);
-    if (result && result.ok) say(line);
+    if (result && result.ok) say(line, followStay);
+    else followStay();
   }
 
   function pushToast(message, bad) {
@@ -324,6 +343,28 @@ export default function VoiceCommand() {
     if (!send) return;
     if (!said) {
       pushToast("Não ouvi nada.", true);
+      followStay();
+      return;
+    }
+    if (voiceStopAsked(said)) {
+      setStay(false);
+      say("Paro por aqui.");
+      return;
+    }
+    if (voiceKeepAsked(said)) {
+      setStay(true);
+      dialogueRef.current = [];
+      speakThenListen("Estou aqui, Martim. Diz o próximo pedido.");
+      return;
+    }
+    if (voiceUndoAsked(said)) {
+      undoLastVoice().then(function(undone) {
+        pushToast(undone.message, !undone.ok);
+        say(undone.ok ? "Voltei atrás, Martim." : undone.message, followStay);
+      }).catch(function() {
+        pushToast("Não consegui voltar atrás.", true);
+        followStay();
+      });
       return;
     }
     if (!hasGeminiKey()) {
@@ -335,17 +376,29 @@ export default function VoiceCommand() {
     phaseRef.current = "think";
     setPhase("think");
     setText(said);
-    interpretVoice(said, dialogueRef.current.slice()).then(function(result) {
-      applyVoice(said, result);
-    }).catch(function(error) {
+    captureVoiceState().then(function(before) {
+      interpretVoice(said, dialogueRef.current.slice()).then(function(result) {
+        captureVoiceState().then(function(after) {
+          rememberVoiceUndo(before, after);
+          applyVoice(said, result);
+        }).catch(function() { applyVoice(said, result); });
+      }).catch(function(error) {
+        phaseRef.current = "idle";
+        setPhase("idle");
+        if (error && error.code === "NO_KEY") {
+          setAskKey(true);
+          followStay();
+          return;
+        }
+        setText("");
+        pushToast(error && error.message ? error.message : "O pedido falhou.", true);
+        followStay();
+      });
+    }).catch(function() {
       phaseRef.current = "idle";
       setPhase("idle");
-      if (error && error.code === "NO_KEY") {
-        setAskKey(true);
-        return;
-      }
-      setText("");
-      pushToast(error && error.message ? error.message : "O pedido falhou.", true);
+      pushToast("O pedido falhou.", true);
+      followStay();
     });
   }
 
@@ -505,6 +558,7 @@ export default function VoiceCommand() {
         event.stopPropagation();
         stopSpeaking();
         dialogueRef.current = [];
+        setStay(false);
         stopRef.current(false);
         return;
       }
@@ -592,7 +646,7 @@ export default function VoiceCommand() {
     : phase === "talk"
       ? (text || "A perguntar…")
       : phase === "listen"
-        ? (text || (replyModeRef.current ? "A ouvir… envio quando parares" : "A ouvir… podes pensar"))
+        ? (text || (stayOn ? "A ouvir… diz o próximo" : replyModeRef.current ? "A ouvir… envio quando parares" : "A ouvir… podes pensar"))
         : "0sina";
 
   return createPortal(
@@ -607,7 +661,7 @@ export default function VoiceCommand() {
         {help ? (
           <div className="vx-sheet" role="dialog" aria-label="Comandos de voz">
             <h2>Comandos de voz</h2>
-            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. A voz Séria é de Portugal e é gratuita: não usa as vozes do Windows. Carrega nela para ouvir. Fica guardada neste browser. Se o pedido não estiver claro, ela pergunta em voz alta. Enquanto fala, o microfone está fechado. Na resposta podes fazer pausas: a frase só segue quando paras de falar por uns instantes.</p>
+            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. Se disseres «continua a falar comigo», ele fica à escuta: falas, paras um instante, e o pedido segue, sem clicar. «Pára» acaba com isso. «Volta atrás» anula o último pedido. A voz Séria é de Portugal e é gratuita. Se o pedido não estiver claro, ela pergunta em voz alta. Enquanto fala, o microfone está fechado.</p>
             <div className="vx-voices" role="group" aria-label="Voz da IA">
               {VOICE_CHOICES.concat(elevenVoices).concat(extra).map(function(choice) {
                 return (
