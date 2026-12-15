@@ -81,6 +81,7 @@ function knownVoice(id) {
 export function voiceName() {
   var saved;
   try { saved = localStorage.getItem(VOICE_STORAGE) || ""; } catch { saved = ""; }
+  if (isLocalVoice(saved)) return "Charon";
   return knownVoice(saved) ? saved : "Charon";
 }
 
@@ -271,9 +272,9 @@ function audioOf(data) {
   return null;
 }
 
-function fetchAudio(key, url, body) {
+function fetchAudio(key, url, body, waitMs) {
   var controller = new AbortController();
-  var timer = setTimeout(function() { controller.abort(); }, 8000);
+  var timer = setTimeout(function() { controller.abort(); }, waitMs || 12000);
   return fetch(url, {
     method: "POST",
     signal: controller.signal,
@@ -286,30 +287,25 @@ function fetchAudio(key, url, body) {
   }).catch(function() { return null; }).finally(function() { clearTimeout(timer); });
 }
 
+function ttsBody(phrase, voice, style, languageCode) {
+  var speech = { voiceConfig: { voice: voice } };
+  if (languageCode) speech.languageCode = languageCode;
+  return {
+    contents: [{ role: "user", parts: [{ text: phrase, speechMetadata: { style: style } }] }],
+    generationConfig: {
+      responseModalities: ["AUDIO"],
+      speechConfig: speech,
+    },
+  };
+}
+
 function ttsAttempts(phrase, voice) {
-  var style = "European Portuguese from Portugal, Lisbon accent, never Brazilian Portuguese, speaking rapidly, serious, professional";
-  var model = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent";
+  var style = "Male, European Portuguese from Lisbon, Portugal, serious and professional, speaking at a brisk pace. Not Brazilian Portuguese.";
+  var quality = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent";
+  var fast = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent";
   return [
-    {
-      url: model,
-      body: {
-        contents: [{ role: "user", parts: [{ text: phrase, speechMetadata: { style: style } }] }],
-        generationConfig: {
-          responseModalities: ["AUDIO"],
-          speechConfig: { languageCode: "pt-PT", voiceConfig: { voice: voice } },
-        },
-      },
-    },
-    {
-      url: model,
-      body: {
-        contents: [{ role: "user", parts: [{ text: phrase, speechMetadata: { style: style } }] }],
-        generationConfig: {
-          responseModalities: ["AUDIO"],
-          speechConfig: { voiceConfig: { voice: voice } },
-        },
-      },
-    },
+    { url: quality, body: ttsBody(phrase, voice, style, "pt-PT") },
+    { url: fast, body: ttsBody(phrase, voice, style, "pt-PT") },
   ];
 }
 

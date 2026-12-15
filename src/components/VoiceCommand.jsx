@@ -67,8 +67,6 @@ export default function VoiceCommand() {
   var pickedVoice = voiceS[0], setPickedVoice = voiceS[1];
   var extraS = useState(extraVoices);
   var extra = extraS[0], setExtra = extraS[1];
-  var pcS = useState([]);
-  var pcVoices = pcS[0], setPcVoices = pcS[1];
   var bringingS = useState(false);
   var bringing = bringingS[0], setBringing = bringingS[1];
   var elevenDraftS = useState("");
@@ -218,31 +216,19 @@ export default function VoiceCommand() {
     speakPhrase(phrase).then(function(audio) {
       if (talkGen.current !== gen) return;
       if (!audio) {
-        if (isElevenVoice(voiceName())) {
-          pushToast("A voz do ElevenLabs não respondeu.", true);
-          done();
-          return;
-        }
-        fallbackVoice(phrase, done);
+        pushToast(isElevenVoice(voiceName()) ? "A voz do ElevenLabs não respondeu." : "A voz não respondeu. Tenta outra vez.", true);
+        done();
         return;
       }
       playAudio(audio, gen).then(done).catch(function() {
         if (talkGen.current !== gen) return;
-        if (isElevenVoice(voiceName())) {
-          pushToast("Não consegui tocar a voz do ElevenLabs.", true);
-          done();
-          return;
-        }
-        fallbackVoice(phrase, done);
+        pushToast("Não consegui tocar a voz.", true);
+        done();
       });
     }).catch(function(error) {
       if (talkGen.current !== gen) return;
-      if (isElevenVoice(voiceName())) {
-        pushToast(error && error.message ? error.message : "A voz do ElevenLabs falhou.", true);
-        done();
-        return;
-      }
-      fallbackVoice(phrase, done);
+      pushToast(error && error.message ? error.message : "A voz falhou.", true);
+      done();
     });
   }
 
@@ -535,23 +521,8 @@ export default function VoiceCommand() {
       }
     }
     window.addEventListener("keydown", onKeyDown, true);
-    var synth = window.speechSynthesis;
-    function warmVoices() {
-      var list;
-      try { list = synth.getVoices() || []; } catch { list = []; }
-      var portugal = list.filter(function(voice) { return /^pt-PT/i.test(voice.lang || ""); });
-      setPcVoices(portugal.slice(0, 8).map(function(voice) {
-        var label = String(voice.name || "Portugal").replace(/Microsoft|Online \(Natural\)|Natural/gi, " ").replace(/\s+/g, " ").trim();
-        return { id: "pc:" + (voice.voiceURI || voice.name), label: label.slice(0, 22) || "Portugal" };
-      }));
-    }
-    if (synth) {
-      warmVoices();
-      synth.addEventListener("voiceschanged", warmVoices);
-    }
     return function() {
       window.removeEventListener("keydown", onKeyDown, true);
-      if (synth) synth.removeEventListener("voiceschanged", warmVoices);
       stopSpeaking();
       cleanupRec();
     };
@@ -636,9 +607,9 @@ export default function VoiceCommand() {
         {help ? (
           <div className="vx-sheet" role="dialog" aria-label="Comandos de voz">
             <h2>Comandos de voz</h2>
-            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. A voz escolhe-se aqui: carrega numa e ouve. Fica guardada neste browser. Para uma voz do ElevenLabs, cola a chave e carrega em Ver vozes. Se o pedido não estiver claro, ela pergunta em voz alta. Enquanto fala, o microfone está fechado. Na resposta podes fazer pausas: a frase só segue quando paras de falar por uns instantes.</p>
+            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. A voz Séria é de Portugal e é gratuita: não usa as vozes do Windows. Carrega nela para ouvir. Fica guardada neste browser. Se o pedido não estiver claro, ela pergunta em voz alta. Enquanto fala, o microfone está fechado. Na resposta podes fazer pausas: a frase só segue quando paras de falar por uns instantes.</p>
             <div className="vx-voices" role="group" aria-label="Voz da IA">
-              {VOICE_CHOICES.concat(elevenVoices).concat(extra).concat(pcVoices).map(function(choice) {
+              {VOICE_CHOICES.concat(elevenVoices).concat(extra).map(function(choice) {
                 return (
                   <button
                     key={choice.id}
@@ -702,7 +673,7 @@ export default function VoiceCommand() {
                 <button type="submit">{elevenBusy ? "…" : "Ver vozes"}</button>
               </div>
             </form>
-            {pcVoices.length ? <p className="vx-cap">As do computador já estão na lista</p> : <p className="vx-cap">No Windows: Definições, Hora e idioma, Voz, Adicionar vozes, Português de Portugal</p>}
+            <p className="vx-cap">Séria fala português de Portugal, sem instalar nada</p>
             <button
               type="button"
               className="vx-fetch"
