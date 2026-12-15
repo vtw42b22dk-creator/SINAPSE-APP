@@ -2,6 +2,18 @@ import { geminiDeclarations } from "./voiceCatalog";
 import { buildVoiceContext, executeVoiceCalls } from "./voiceExecute";
 
 var KEY_STORAGE = "sinapse-gemini-key";
+var VOICE_STORAGE = "sinapse-voice";
+
+export var VOICE_CHOICES = [
+  { id: "Sulafat", label: "Quente" },
+  { id: "Aoede", label: "Leve" },
+  { id: "Leda", label: "Jovem" },
+  { id: "Callirrhoe", label: "Solta" },
+  { id: "Achird", label: "Amiga" },
+  { id: "Despina", label: "Suave" },
+  { id: "Puck", label: "Viva" },
+  { id: "Charon", label: "Calma" },
+];
 
 export function geminiKey() {
   var fromEnv = (import.meta.env && import.meta.env.VITE_GEMINI_API_KEY) || "";
@@ -12,6 +24,20 @@ export function geminiKey() {
 
 export function hasGeminiKey() {
   return !!geminiKey();
+}
+
+export function voiceName() {
+  var saved = "";
+  try { saved = localStorage.getItem(VOICE_STORAGE) || ""; } catch { saved = ""; }
+  var known = VOICE_CHOICES.some(function(item) { return item.id === saved; });
+  return known ? saved : "Sulafat";
+}
+
+export function saveVoiceName(id) {
+  var known = VOICE_CHOICES.some(function(item) { return item.id === id; });
+  var next = known ? id : "Sulafat";
+  try { localStorage.setItem(VOICE_STORAGE, next); } catch { return next; }
+  return next;
 }
 
 export function saveGeminiKey(value) {
@@ -180,16 +206,17 @@ export async function speakPhrase(text) {
   var key = geminiKey();
   var phrase = String(text || "").trim().slice(0, 420);
   if (!key || !phrase) return null;
+  var voice = voiceName();
   var warm = await fetchAudio(
     key,
     "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent",
-    ttsBody(phrase, "Sulafat")
+    ttsBody(phrase, voice)
   );
   if (warm) return warm;
   var soft = await fetchAudio(
     key,
     "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent",
-    ttsBody(phrase, "Aoede")
+    ttsBody(phrase, voice)
   );
   if (soft) return soft;
   return fetchAudio(key, "https://generativelanguage.googleapis.com/v1beta/interactions", {
@@ -203,7 +230,7 @@ export async function speakPhrase(text) {
       }],
     }],
     response_format: { type: "audio" },
-    generation_config: { speech_config: [{ voice: "Sulafat" }] },
+    generation_config: { speech_config: [{ voice: voice }] },
   });
 }
 

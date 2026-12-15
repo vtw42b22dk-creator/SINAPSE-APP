@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { toolsByGroup } from "../lib/voiceCatalog";
 import { feedVoiceCode } from "../lib/voiceCode";
-import { hasGeminiKey, interpretVoice, saveGeminiKey, speakPhrase } from "../lib/voiceGemini";
+import { hasGeminiKey, interpretVoice, saveGeminiKey, saveVoiceName, speakPhrase, VOICE_CHOICES, voiceName } from "../lib/voiceGemini";
 
 var BRIDGE = "http://127.0.0.1:47321/voz?take=1";
 
@@ -37,6 +37,9 @@ var CSS = [
   ".vx-key{display:flex;gap:8px;width:100%;padding:10px;border-radius:18px;background:rgba(8,8,14,.72);border:1px solid rgba(255,255,255,.14)}",
   ".vx-key input{flex:1;min-width:0;border:none;background:transparent;color:#F4F2EF;font-family:'Manrope',sans-serif;font-size:13px;outline:none}",
   ".vx-key button{border:none;background:#F4F2EF;color:#121216;border-radius:999px;padding:8px 12px;cursor:pointer;font-family:'Manrope',sans-serif;font-size:12px}",
+  ".vx-voices{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}",
+  ".vx-voices button{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#F4F2EF;border-radius:999px;padding:7px 11px;cursor:pointer;font-family:'Manrope',sans-serif;font-size:12.5px}",
+  ".vx-voices button.is-on{background:#F4F2EF;color:#121216;border-color:#F4F2EF}",
 ].join("");
 
 function Speech() {
@@ -57,6 +60,8 @@ export default function VoiceCommand() {
   var askKey = keyS[0], setAskKey = keyS[1];
   var draftKeyS = useState("");
   var draftKey = draftKeyS[0], setDraftKey = draftKeyS[1];
+  var voiceS = useState(voiceName);
+  var pickedVoice = voiceS[0], setPickedVoice = voiceS[1];
   var recRef = useRef(null);
   var finalRef = useRef("");
   var liveRef = useRef("");
@@ -578,7 +583,29 @@ export default function VoiceCommand() {
         {help ? (
           <div className="vx-sheet" role="dialog" aria-label="Comandos de voz">
             <h2>Comandos de voz</h2>
-            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. A voz dela já vem da mesma chave, não se instala no Windows. Se o pedido não estiver claro, ela pergunta em voz alta. Enquanto fala, o microfone está fechado. Quando paras de responder, a frase segue sozinha. Dá para pedir subtarefas, notas, agenda, wishlist, dinheiro, foco, projetos, sinapses e a Vinted.</p>
+            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. A voz escolhe-se aqui: carrega numa e ouve. Fica guardada neste browser. Se o pedido não estiver claro, ela pergunta em voz alta. Enquanto fala, o microfone está fechado. Quando paras de responder, a frase segue sozinha.</p>
+            <div className="vx-voices" role="group" aria-label="Voz da IA">
+              {VOICE_CHOICES.map(function(choice) {
+                return (
+                  <button
+                    key={choice.id}
+                    type="button"
+                    className={pickedVoice === choice.id ? "is-on" : ""}
+                    onClick={function() {
+                      ensureAudio();
+                      var next = saveVoiceName(choice.id);
+                      setPickedVoice(next);
+                      if (!hasGeminiKey()) {
+                        setAskKey(true);
+                        pushToast("Primeiro guarda a chave, para eu poder falar.", true);
+                        return;
+                      }
+                      say("Olá. Esta é a voz " + choice.label.toLowerCase() + ".");
+                    }}
+                  >{choice.label}</button>
+                );
+              })}
+            </div>
             <p>No Windows, fora do site, <a href="SinapseVoz.bat" download>descarrega o SinapseVoz</a> e abre-o uma vez. Se o Chrome avisar, confirma. A partir daí o 0sina funciona em qualquer programa.</p>
             <p>São {groups.reduce(function(n, group) { return n + group.items.length; }, 0)} comandos.</p>
             {groups.map(function(group) {
