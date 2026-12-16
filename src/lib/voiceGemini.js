@@ -1,6 +1,6 @@
 import { geminiDeclarations } from "./voiceCatalog";
 import { buildVoiceContext, executeVoiceCalls } from "./voiceExecute";
-import { parseElevenVoice, voicesFromLibrary } from "./voiceMatch";
+import { parseElevenVoice, planVoice, voiceGroups, voicesFromLibrary } from "./voiceMatch";
 
 var KEY_STORAGE = "sinapse-gemini-key";
 var VOICE_STORAGE = "sinapse-voice";
@@ -154,7 +154,11 @@ function systemPrompt(context) {
     "És o comando de voz do Sinapse. Falas sempre português de Portugal, de Lisboa, nunca português do Brasil. O utilizador chama-se Martim. Trata-o por Martim, com um tom sério e profissional. Não uses o nome em todas as frases, mas quando o tratas, é Martim. As frases faladas são curtas.",
     "Escolhe uma ou mais ferramentas para cumprir o pedido. Não inventes ids: usa o título dito, ou o id só se estiver no contexto.",
     "Converte datas relativas para YYYY-MM-DD e horas para HH:MM com base no agora indicado.",
-    "Se o pedido tiver várias ações, chama várias ferramentas, por ordem.",
+    "Ouve a frase toda. Se tiver duas ou três ações, chama uma ferramenta por ação, pela ordem em que foram ditas, no mesmo turno. Não pares na primeira e não juntes ações diferentes numa ferramenta só.",
+    "Concluir muda a tarefa para a lista de concluídas. Apagar elimina. Nunca apagues quando pediram para concluir, nem concluas quando pediram para apagar.",
+    "«Todas as tarefas» de uma ou mais listas é uma chamada a concluir_lista. Inbox e hoje, juntas, são colunas inbox,today. A seguir, se pedirem para apagar o que ficar em concluídas, chama limpar_tarefas com done. Não chames concluir_tarefa tarefa a tarefa.",
+    "Associa o que ouves ao título do contexto. Se estiver perto de um que já existe, usa esse. Se dois servirem, ou se faltar a lista, o título ou o valor, chama só perguntar, com uma pergunta curta que diga as opções. Não chames mais nenhuma ferramenta nesse turno.",
+    "A transcrição pode ter uma palavra trocada. Se mesmo assim só houver uma leitura clara, segue essa. Se houver duas, pergunta.",
     "Só apagas, limpas cache ou relês histórico quando o pedido for explícito.",
     "Colunas de tarefas: inbox, today, done, long, longdone.",
     "Uma tarefa pode ter subtarefas, que são passos lá dentro. Se o pedido criar uma tarefa e os passos, usa criar_tarefa e mete os passos em subtarefas, separados por ponto e vírgula. Para acrescentar, concluir, renomear ou apagar um passo que já existe, usa a ferramenta dessa ação.",
@@ -165,8 +169,7 @@ function systemPrompt(context) {
     "Sinapses são os nós do mapa de um projeto.",
     "Sequências financeiras: geral (vida corrente) e projeto (projeto pessoal).",
     "Módulos de projeto: documents, investments, notes, analytics, inventory, stock.",
-    "Se o pedido for ambíguo, incompleto ou tiver mais do que uma leitura, chama só a ferramenta perguntar, com uma pergunta curta. Não chames mais nenhuma ferramenta nesse turno.",
-    "Se houver mensagens anteriores, a última frase da pessoa é a resposta à tua pergunta. Se ela repetir o nome de uma nota, usa esse nome e esquece o que não foi encontrado.",
+    "Se houver mensagens anteriores, a última frase da pessoa é a resposta à tua pergunta. Junta-a ao que ficou por fazer e chama as ferramentas dessa resposta. Se ela repetir o nome de uma nota, usa esse nome e esquece o que não foi encontrado.",
     "Se não encontrares a nota, não inventes outra. A ferramenta pergunta o nome outra vez.",
     "Se for só conversa, sem ação nem consulta de dados, responde numa frase curta e não chames ferramentas.",
     "Se faltar um dado obrigatório (valor, título, qual dos dois), chama perguntar em vez de inventar.",
@@ -190,13 +193,7 @@ function callsOf(parts) {
   });
 }
 
-export async function askGemini(transcript, context, history) {
-  var key = geminiKey();
-  if (!key) {
-    var missing = new Error("Falta a chave da API Gemini.");
-    missing.code = "NO_KEY";
-    throw missing;
-  }
+async function generateContent(key, body) {
   var url = "https://generativelanguage.googleapis.com/v1beta/models/"
     + encodeURIComponent(modelName())
     + ":generateContent";
@@ -206,28 +203,43 @@ export async function askGemini(transcript, context, history) {
       "Content-Type": "application/json",
       "x-goog-api-key": key,
     },
-    body: JSON.stringify({
-      system_instruction: { parts: [{ text: systemPrompt(context) }] },
-      contents: (history || []).filter(function(turn) {
-        return turn && turn.text;
-      }).slice(-8).map(function(turn) {
-        return { role: turn.role === "model" ? "model" : "user", parts: [{ text: String(turn.text) }] };
-      }).concat([{ role: "user", parts: [{ text: transcript }] }]),
-      tools: [{ functionDeclarations: geminiDeclarations() }],
-      toolConfig: { functionCallingConfig: { mode: "AUTO" } },
-      generationConfig: { temperature: 0.2, maxOutputTokens: 2048 },
-    }),
+    body: JSON.stringify(body),
   });
   var data;
   try { data = await response.json(); } catch (error) {
     data = { error: { message: error && error.message ? error.message : "Resposta inválida." } };
   }
-  if (!response.ok) {
-    var apiMessage = data && data.error && data.error.message;
-    throw new Error(apiMessage || "O Gemini respondeu " + response.status + ".");
+  return { ok: response.ok, status: response.status, data: data };
+}
+
+export async function askGemini(transcript, context, history) {
+  var key = geminiKey();
+  if (!key) {
+    var missing = new Error("Falta a chave da API Gemini.");
+    missing.code = "NO_KEY";
+    throw missing;
   }
-  var parts = data && data.candidates && data.candidates[0] && data.candidates[0].content
-    ? data.candidates[0].content.parts
+  var body = {
+    system_instruction: { parts: [{ text: systemPrompt(context) }] },
+    contents: (history || []).filter(function(turn) {
+      return turn && turn.text;
+    }).slice(-8).map(function(turn) {
+      return { role: turn.role === "model" ? "model" : "user", parts: [{ text: String(turn.text) }] };
+    }).concat([{ role: "user", parts: [{ text: transcript }] }]),
+    tools: [{ functionDeclarations: geminiDeclarations(voiceGroups(transcript)) }],
+    toolConfig: { functionCallingConfig: { mode: "AUTO" } },
+    generationConfig: { temperature: 0.1, maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: 0 } },
+  };
+  var result = await generateContent(key, body);
+  var apiMessage = result.data && result.data.error && result.data.error.message;
+  if (!result.ok && result.status === 400 && /thinking/i.test(apiMessage || "")) {
+    delete body.generationConfig.thinkingConfig;
+    result = await generateContent(key, body);
+    apiMessage = result.data && result.data.error && result.data.error.message;
+  }
+  if (!result.ok) throw new Error(apiMessage || "O Gemini respondeu " + result.status + ".");
+  var parts = result.data && result.data.candidates && result.data.candidates[0] && result.data.candidates[0].content
+    ? result.data.candidates[0].content.parts
     : [];
   return { calls: callsOf(parts), text: textOf(parts) };
 }
@@ -405,6 +417,8 @@ export async function speakPhrase(text) {
 export async function interpretVoice(transcript, history) {
   var text = String(transcript || "").trim();
   if (!text) return { ok: false, message: "Não ouvi nada.", ask: "Martim, não ouvi nada. Podes repetir?" };
+  var planned = planVoice(text);
+  if (planned) return executeVoiceCalls(planned);
   var context;
   try { context = await buildVoiceContext(); } catch (error) {
     context = error ? "Contexto local indisponível." : "";

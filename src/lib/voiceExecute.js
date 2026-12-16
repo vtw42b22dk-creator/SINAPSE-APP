@@ -20,6 +20,7 @@ import {
   addDays,
   bestMatch,
   clip,
+  columnsOf,
   daysBetween,
   escapeHtml,
   eur,
@@ -181,7 +182,7 @@ function pickOne(list, query, labelOf, kind) {
   if (match.ambiguous) {
     var names = match.options.map(function(item) { return labelOf(item); }).join(", ");
     if (kind === "nota" || kind === "caderno") return { error: noteChoiceQuestion(names) };
-    return { error: "Há vários " + kind + ": " + names + "." };
+    return { error: "Martim, qual " + kind + ": " + names + "?" };
   }
   return { item: match.item };
 }
@@ -298,6 +299,29 @@ async function apagarTarefa(args) {
     if (picked.error) return fail(picked.error);
     await tasksStore.deleteTaskById(tasks, picked.item.id);
     return done("Apaguei a tarefa «" + picked.item.title + "».", ["tasks"]);
+  });
+}
+
+async function concluirLista(args) {
+  var columns = columnsOf(args.colunas || args.coluna).filter(function(col) {
+    return col === "inbox" || col === "today" || col === "long";
+  });
+  if (!columns.length) return fail("Martim, é a inbox, o hoje, o horizonte, ou mais do que uma?");
+  return withTasks(async function(tasks) {
+    var wanted = {};
+    columns.forEach(function(col) { wanted[col] = true; });
+    var count = 0;
+    var next = tasks.map(function(task) {
+      if (!wanted[task.column]) return task;
+      count += 1;
+      var column = task.column === "long" ? "longdone" : "done";
+      return tasksStore.touchTask(task, { column: column });
+    });
+    if (!count) return done("Essas listas já não tinham tarefas abertas.", ["tasks"], { navigate: "/tasks" });
+    await tasksStore.saveTasksNow(next);
+    var names = columns.map(function(col) { return COLUMN_LABEL[col]; });
+    var noun = count === 1 ? "tarefa" : "tarefas";
+    return done("Concluí " + count + " " + noun + " de " + names.join(" e ") + ".", ["tasks"], { navigate: "/tasks" });
   });
 }
 
@@ -1878,6 +1902,7 @@ var HANDLERS = {
   editar_tarefa: editarTarefa,
   apagar_tarefa: apagarTarefa,
   limpar_tarefas: limparTarefas,
+  concluir_lista: concluirLista,
   adicionar_subtarefa: adicionarSubtarefa,
   concluir_subtarefa: concluirSubtarefa,
   renomear_subtarefa: renomearSubtarefa,
@@ -1976,8 +2001,22 @@ export async function buildVoiceContext() {
   lines.push("Esta semana, segunda a domingo: " + thisWeek.start + " a " + thisWeek.end + ".");
   lines.push("Semana passada: " + lastWeek.start + " a " + lastWeek.end + ".");
   lines.push("Próxima semana: " + nextWeek.start + " a " + nextWeek.end + ".");
+  var loaded = await Promise.all([
+    tasksStore.loadTasksLocal().catch(function() { return []; }),
+    calendarStore.loadEvents().catch(function() { return {}; }),
+    synapseStore.loadProjects().catch(function() { return []; }),
+    focusStore.loadProjects().catch(function() { return []; }),
+    wishlistStore.loadItemsLocal().catch(function() { return []; }),
+    journalStore.loadSpacesLocal().catch(function() { return []; }),
+  ]);
+  var allTasks = loaded[0] || [];
+  var counts = { inbox: 0, today: 0, long: 0, done: 0, longdone: 0 };
+  allTasks.forEach(function(task) {
+    if (counts[task.column] != null) counts[task.column] += 1;
+  });
+  lines.push("Tarefas por lista: inbox " + counts.inbox + ", hoje " + counts.today + ", horizonte " + counts.long + ", concluídas " + counts.done + ", horizonte concluído " + counts.longdone + ".");
   try {
-    var tasks = openTasks(await tasksStore.loadTasksLocal());
+    var tasks = openTasks(allTasks);
     lines.push("Tarefas abertas (" + tasks.length + "):");
     tasks.slice(0, 40).forEach(function(task) {
       var bits = [task.column, task.priority || "med", task.due || "sem prazo"];
@@ -1992,7 +2031,7 @@ export async function buildVoiceContext() {
   try {
     var today = now.iso;
     var tomorrow = addDays(today, 1);
-    var upcoming = flatEvents(await calendarStore.loadEvents()).filter(function(ev) {
+    var upcoming = flatEvents(loaded[1]).filter(function(ev) {
       return ev.day_key === today || ev.day_key === tomorrow;
     });
     lines.push("Eventos de hoje e amanhã (" + upcoming.length + "):");
@@ -2001,25 +2040,25 @@ export async function buildVoiceContext() {
     });
   } catch (e) {}
   try {
-    var projects = await synapseStore.loadProjects();
-    lines.push("Projetos: " + (projects || []).slice(0, 20).map(function(project) {
+    var projects = loaded[2] || [];
+    lines.push("Projetos: " + projects.slice(0, 20).map(function(project) {
       return project.name + " (" + project.id + ")";
     }).join("; "));
   } catch (e) {}
   try {
-    var focus = await focusStore.loadProjects();
+    var focus = loaded[3] || [];
     var active = focusStore.loadActiveProjectId();
-    lines.push("Projetos de foco: " + (focus || []).slice(0, 12).map(function(project) {
+    lines.push("Projetos de foco: " + focus.slice(0, 12).map(function(project) {
       return project.name + (project.id === active ? " [ativo]" : "");
     }).join("; "));
   } catch (e) {}
   try {
-    var wishes = (await wishlistStore.loadItemsLocal()).filter(function(item) { return !item.purchased; });
+    var wishes = (loaded[4] || []).filter(function(item) { return !item.purchased; });
     lines.push("Wishlist por comprar: " + wishes.slice(0, 15).map(function(item) { return item.title; }).join("; "));
   } catch (e) {}
   try {
-    var spaces = await journalStore.loadSpacesLocal();
-    lines.push("Cadernos de notas: " + (spaces || []).slice(0, 12).map(function(space) { return space.title; }).join("; "));
+    var spaces = loaded[5] || [];
+    lines.push("Cadernos de notas: " + spaces.slice(0, 12).map(function(space) { return space.title; }).join("; "));
   } catch (e) {}
   return lines.join("\n");
 }
@@ -2027,10 +2066,7 @@ export async function buildVoiceContext() {
 function clarify(result) {
   if (!result || result.ask || result.ok) return result;
   var message = result.message || "";
-  if (/^(falta|diz |não percebi|nao percebi|qual )/i.test(message)) {
-    return { ok: true, message: message, ask: message };
-  }
-  if (/podes repetir o nome\?|qual delas\?/i.test(message)) {
+  if (/\?/.test(message) || /^(falta|diz |não percebi|nao percebi|qual )/i.test(message)) {
     return { ok: true, message: message, ask: message };
   }
   return result;

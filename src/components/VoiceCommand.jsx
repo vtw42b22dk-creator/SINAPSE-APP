@@ -661,7 +661,7 @@ export default function VoiceCommand() {
         {help ? (
           <div className="vx-sheet" role="dialog" aria-label="Comandos de voz">
             <h2>Comandos de voz</h2>
-            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. Se disseres «continua a falar comigo», ele fica à escuta: falas, paras um instante, e o pedido segue, sem clicar. «Pára» acaba com isso. «Volta atrás» anula o último pedido. A voz Séria é de Portugal e é gratuita. Se o pedido não estiver claro, ela pergunta em voz alta. Enquanto fala, o microfone está fechado.</p>
+            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. Podes pedir duas ou três coisas na mesma frase. Se houver dúvida, ela pergunta antes de fazer. Se disseres «continua a falar comigo», ele fica à escuta: falas, paras um instante, e o pedido segue, sem clicar. «Pára» acaba com isso. «Volta atrás» anula o último pedido. A voz Séria é de Portugal e é gratuita. Enquanto fala, o microfone está fechado.</p>
             <div className="vx-voices" role="group" aria-label="Voz da IA">
               {VOICE_CHOICES.concat(elevenVoices).concat(extra).map(function(choice) {
                 return (

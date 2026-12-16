@@ -144,21 +144,35 @@ export function scoreMatch(query, label) {
   return Math.round(48 * hits / tokens.length);
 }
 
+var NOISE = {
+  a: 1, o: 1, as: 1, os: 1, de: 1, do: 1, da: 1, das: 1, dos: 1, um: 1, uma: 1,
+  para: 1, pra: 1, por: 1, favor: 1, me: 1, mim: 1, podes: 1, quero: 1,
+  tarefa: 1, tarefas: 1, evento: 1, eventos: 1, nota: 1, notas: 1, desejo: 1,
+};
+
+function focusQuery(query) {
+  var tokens = fold(query).split(" ").filter(function(token) { return token && !NOISE[token]; });
+  if (!tokens.length) return fold(query);
+  return tokens.join(" ");
+}
+
 export function bestMatch(list, query, labelOf) {
   var rows = list || [];
-  var needle = query == null ? "" : String(query).trim();
-  if (!needle) return { item: null, ambiguous: false, options: [] };
-  var byId = rows.find(function(item) { return item && String(item.id) === needle; });
+  var raw = query == null ? "" : String(query).trim();
+  if (!raw) return { item: null, ambiguous: false, options: [] };
+  var byId = rows.find(function(item) { return item && String(item.id) === raw; });
   if (byId) return { item: byId, ambiguous: false, options: [byId] };
+  var needle = focusQuery(raw);
   var ranked = [];
   rows.forEach(function(item) {
     var score = scoreMatch(needle, labelOf(item));
     if (score > 0) ranked.push({ item: item, score: score });
   });
   ranked.sort(function(a, b) { return b.score - a.score || fold(labelOf(a.item)).length - fold(labelOf(b.item)).length; });
-  if (!ranked.length || ranked[0].score < 40) return { item: null, ambiguous: false, options: [] };
+  if (!ranked.length || ranked[0].score < 52) return { item: null, ambiguous: false, options: [] };
   var options = ranked.slice(0, 3).map(function(row) { return row.item; });
-  var ambiguous = ranked.length > 1 && ranked[0].score < 100 && (ranked[0].score - ranked[1].score) < 8;
+  var gap = ranked.length > 1 ? ranked[0].score - ranked[1].score : 100;
+  var ambiguous = ranked[0].score < 100 && gap < 14;
   return { item: ranked[0].item, ambiguous: ambiguous, options: options };
 }
 
@@ -390,4 +404,111 @@ export function voiceKeepAsked(text) {
 export function voiceStopAsked(text) {
   var s = fold(text);
   return /^(para|chega|podes parar|ja chega|para de ouvir|deixa de ouvir|cala te|podes parar de ouvir)$/.test(s);
+}
+
+export function columnsOf(raw) {
+  var out = [];
+  String(raw || "").split(/[,;/]|\be\b/).forEach(function(part) {
+    var col = normColumn(part);
+    if (col && out.indexOf(col) < 0) out.push(col);
+  });
+  return out;
+}
+
+function listColumns(raw) {
+  var s = fold(raw);
+  var out = [];
+  function add(col) {
+    if (col && out.indexOf(col) < 0) out.push(col);
+  }
+  if (/\binbox\b|\bcaixa de entrada\b/.test(s)) add("inbox");
+  if (/\bhoje\b|\btoday\b/.test(s)) add("today");
+  if (/\bhorizonte conclu|\blongo conclu/.test(s)) add("longdone");
+  else if (/\bhorizonte\b|\blongo prazo\b/.test(s)) add("long");
+  if (/\bconcluidas\b|\bconcluido\b|\bfeitos\b|\bfeitas\b|\bfeito\b/.test(s)) add("done");
+  else if (/\b(?:em|para|no|na) concluir\b/.test(s)) add("done");
+  return out;
+}
+
+function openColumns(raw) {
+  return listColumns(raw).filter(function(col) {
+    return col === "inbox" || col === "today" || col === "long";
+  });
+}
+
+function splitSteps(text) {
+  return fold(text).split(/\s+\be depois\b|\s+\bdepois\b|\s+\be a seguir\b|\s+\ba seguir\b|\s+\be entao\b/).map(function(part) {
+    return part.trim();
+  }).filter(Boolean);
+}
+
+function startsComplete(text) {
+  return /^(?:podes |quero |vais |podias )?(?:conclui|concluir|concluas|marca como feit|dar como feit|passa(?:r)? (?:a|para) feit|fecha todas)/.test(text);
+}
+
+function startsWipe(text) {
+  return /^(?:podes |quero |vais |podias )?(?:apaga|apagar|limpa|limpar|esvazia|esvaziar|deita fora)/.test(text);
+}
+
+function bulkWords(text) {
+  return /\b(?:todas|todos|tudo)\b/.test(text);
+}
+
+function planStep(text) {
+  var cut = text.search(/\b(?:e\s+)?(?:apaga|apagar|limpa|limpar|esvazia|esvaziar)\b/);
+  if (startsComplete(text) && cut > 0) {
+    var head = planStep(text.slice(0, cut).trim());
+    var tail = planStep(text.slice(cut).replace(/^e\s+/, "").trim());
+    if (head && tail) return head.concat(tail);
+    return null;
+  }
+  if (startsComplete(text) && bulkWords(text)) {
+    var cols = openColumns(text);
+    if (!cols.length) return null;
+    return [{ name: "concluir_lista", args: { colunas: cols.join(",") } }];
+  }
+  if (startsWipe(text) && !startsComplete(text) && (bulkWords(text) || /^(?:podes |quero )?(?:limpa|limpar|esvazia|esvaziar|apaga|apagar) (?:a |as |o |os )?(?:inbox|concluidas|concluido|concluir|feitos|feitas|feito)$/.test(text))) {
+    var targets = listColumns(text);
+    var calls = [];
+    if (targets.indexOf("inbox") >= 0) calls.push({ name: "limpar_tarefas", args: { coluna: "inbox" } });
+    if (targets.indexOf("longdone") >= 0) calls.push({ name: "limpar_tarefas", args: { coluna: "longdone" } });
+    var mentionsDone = targets.indexOf("done") >= 0 || (targets.indexOf("longdone") < 0 && /\bconclu|\bfeito|\bfeita/.test(text));
+    if (mentionsDone) calls.push({ name: "limpar_tarefas", args: { coluna: "done" } });
+    return calls.length ? calls : null;
+  }
+  return null;
+}
+
+export function planVoice(text) {
+  var steps = splitSteps(text);
+  if (!steps.length) return null;
+  var calls = [];
+  var i;
+  for (i = 0; i < steps.length; i++) {
+    var part = planStep(steps[i]);
+    if (!part) return null;
+    calls = calls.concat(part);
+  }
+  return calls.length ? calls : null;
+}
+
+export function voiceGroups(text) {
+  var s = fold(text);
+  if (!s) return null;
+  var groups = [];
+  function add(name, hit) {
+    if (hit && groups.indexOf(name) < 0) groups.push(name);
+  }
+  add("Tarefas", /tarefa|inbox|subtarefa|horizonte|prioridade/.test(s) || (/\bconclui/.test(s) && !/evento|foco|estudo/.test(s)));
+  add("Calendário", /evento|agenda|calend|semana|reuniao|dia todo/.test(s));
+  add("Wishlist", /desejo|wishlist/.test(s));
+  add("Financeiro", /gasto|receita|\beuro|dinheiro|saldo/.test(s));
+  add("Notas", /\bnota|\bcaderno|\bresumo|\bdocumento/.test(s));
+  add("Foco", /\bfoco|\bestud|\bcronometr|\bpomodoro|\bideia/.test(s));
+  add("Projetos", /\bprojeto|\binvestiment|\binventario|\bmeta\b|\bloja\b/.test(s));
+  add("Sinapses", /sinapse/.test(s));
+  add("Vinted", /vinted/.test(s));
+  if (/estudo/.test(s) && /tarefa/.test(s)) add("Foco", true);
+  if (!groups.length) return null;
+  return groups;
 }

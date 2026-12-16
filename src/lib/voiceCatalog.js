@@ -74,10 +74,15 @@ export var VOICE_TOOLS = [
     { consulta: str("Título"), id: str("Id opcional") },
     ["consulta"]),
   tool("Tarefas", "limpar_tarefas",
-    "Apaga todas as tarefas de uma lista de uma vez. Serve para a aba Concluído (done), a Inbox, ou as concluídas de longo prazo (longdone). Não apaga as tarefas abertas de Hoje nem do horizonte.",
+    "Apaga todas as tarefas de uma lista de uma vez. Serve para a aba Concluído (done), a Inbox, ou as concluídas de longo prazo (longdone). Não apaga as tarefas abertas de Hoje nem do horizonte. Não uses isto para concluir.",
     "apaga tudo nas tarefas concluídas",
     { coluna: str("done, inbox ou longdone. Por omissão done, a aba Concluído") },
     []),
+  tool("Tarefas", "concluir_lista",
+    "Conclui de uma vez todas as tarefas abertas das listas pedidas. Inbox e hoje passam a done. Horizonte passa a longdone. Não apaga nada. Para «conclui a inbox e o hoje e depois apaga o que ficar em concluídas», chama esta ferramenta com inbox,today e a seguir limpar_tarefas com done.",
+    "conclui todas as tarefas da inbox e de hoje",
+    { colunas: str("inbox, today e/ou long, separadas por vírgula. Várias listas são uma só chamada.") },
+    ["colunas"]),
   tool("Tarefas", "adicionar_subtarefa",
     "Acrescenta um passo dentro de uma tarefa.",
     "na tarefa mudar de casa adiciona a subtarefa desligar a água",
@@ -614,8 +619,14 @@ export var VOICE_TOOLS = [
     ["pergunta"]),
 ];
 
-export function geminiDeclarations() {
-  return VOICE_TOOLS.map(function(item) {
+export function geminiDeclarations(groups) {
+  var tools = VOICE_TOOLS;
+  if (groups && groups.length) {
+    var allow = { "Diálogo": 1, "Navegação": 1, "Consultas": 1 };
+    groups.forEach(function(name) { allow[name] = 1; });
+    tools = VOICE_TOOLS.filter(function(item) { return allow[item.group]; });
+  }
+  return tools.map(function(item) {
     return {
       name: item.name,
       description: item.description,
