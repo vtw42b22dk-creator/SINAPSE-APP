@@ -1,6 +1,6 @@
 import { geminiDeclarations } from "./voiceCatalog";
 import { buildVoiceContext, executeVoiceCalls } from "./voiceExecute";
-import { parseElevenVoice, planVoice, voiceGroups, voicesFromLibrary } from "./voiceMatch";
+import { lisbonNow, parseElevenVoice, parseIdeaPieces, planVoice, voiceGroups, voicesFromLibrary } from "./voiceMatch";
 
 var KEY_STORAGE = "sinapse-gemini-key";
 var VOICE_STORAGE = "sinapse-voice";
@@ -157,6 +157,7 @@ function systemPrompt(context) {
     "Ouve a frase toda. Se tiver duas ou três ações, chama uma ferramenta por ação, pela ordem em que foram ditas, no mesmo turno. Não pares na primeira e não juntes ações diferentes numa ferramenta só.",
     "Concluir muda a tarefa para a lista de concluídas. Apagar elimina. Nunca apagues quando pediram para concluir, nem concluas quando pediram para apagar.",
     "«Todas as tarefas» de uma ou mais listas é uma chamada a concluir_lista. Inbox e hoje, juntas, são colunas inbox,today. A seguir, se pedirem para apagar o que ficar em concluídas, chama limpar_tarefas com done. Não chames concluir_tarefa tarefa a tarefa.",
+    "Se perguntarem o que têm para fazer hoje, no dia, ou esta semana, chama só o_que_tenho_hoje. periodo é hoje ou semana. A ferramenta abre o relatório no site e prepara a explicação falada.",
     "Associa o que ouves ao título do contexto. Se estiver perto de um que já existe, usa esse. Se dois servirem, ou se faltar a lista, o título ou o valor, chama só perguntar, com uma pergunta curta que diga as opções. Não chames mais nenhuma ferramenta nesse turno.",
     "A transcrição pode ter uma palavra trocada. Se mesmo assim só houver uma leitura clara, segue essa. Se houver duas, pergunta.",
     "Só apagas, limpas cache ou relês histórico quando o pedido for explícito.",
@@ -412,6 +413,65 @@ export async function speakPhrase(text) {
     if (audio) return audio;
   }
   return null;
+}
+
+var IDEA_TOOL = {
+  name: "propor_ideias",
+  description: "Sugere tarefas e notas sem gravar. A fala é uma pergunta curta, em português de Portugal.",
+  parameters: {
+    type: "object",
+    properties: {
+      fala: { type: "string", description: "Pergunta curta. Ex.: Queres que meta ligar ao banco nas tarefas e o aquário nas notas?" },
+      tarefas: { type: "string", description: "Tarefas separadas por ; . Cada uma: titulo | coluna | prazo. Coluna: inbox, today ou long. Prazo YYYY-MM-DD ou vazio." },
+      notas: { type: "string", description: "Notas separadas por ; . Cada uma: titulo | texto" },
+    },
+    required: ["fala"],
+  },
+};
+
+export async function interpretIdeas(transcript) {
+  var text = String(transcript || "").trim();
+  if (!text) return { fala: "Martim, não ouvi. Diz a ideia outra vez.", tarefas: [], notas: [] };
+  var key = geminiKey();
+  if (!key) {
+    var missing = new Error("Falta a chave da API Gemini.");
+    missing.code = "NO_KEY";
+    throw missing;
+  }
+  var body = {
+    system_instruction: { parts: [{ text: [
+      "O Martim está a organizar ideias em voz alta, em português de Portugal.",
+      "Não graves nada. Chama propor_ideias.",
+      "Tira da fala só o que dá para guardar: uma tarefa é algo para fazer; uma nota é algo para lembrar ou desenvolver.",
+      "A fala oferece o que vais meter e pergunta se é isso. Se houver dúvida entre tarefa e nota, pergunta.",
+      "Se não houver nada concreto, deixa tarefas e notas vazias e a fala sugere o próximo passo.",
+      "Datas relativas: amanhã e os dias da semana viram YYYY-MM-DD a partir de hoje, " + lisbonNow().iso + ".",
+    ].join("\n") }] },
+    contents: [{ role: "user", parts: [{ text: text }] }],
+    tools: [{ functionDeclarations: [IDEA_TOOL] }],
+    toolConfig: { functionCallingConfig: { mode: "ANY" } },
+    generationConfig: { temperature: 0.2, maxOutputTokens: 512, thinkingConfig: { thinkingBudget: 0 } },
+  };
+  var result = await generateContent(key, body);
+  var apiMessage = result.data && result.data.error && result.data.error.message;
+  if (!result.ok && result.status === 400 && /thinking/i.test(apiMessage || "")) {
+    delete body.generationConfig.thinkingConfig;
+    result = await generateContent(key, body);
+    apiMessage = result.data && result.data.error && result.data.error.message;
+  }
+  if (!result.ok) throw new Error(apiMessage || "O Gemini respondeu " + result.status + ".");
+  var parts = result.data && result.data.candidates && result.data.candidates[0] && result.data.candidates[0].content
+    ? result.data.candidates[0].content.parts
+    : [];
+  var calls = callsOf(parts);
+  var call = calls[0];
+  var args = call && call.args ? call.args : {};
+  if (typeof args === "string") {
+    try { args = JSON.parse(args); } catch { args = {}; }
+  }
+  var fala = String(args.fala || textOf(parts) || "").trim();
+  if (!fala) fala = "Martim, queres que eu guarde alguma coisa disto?";
+  return { fala: fala, tarefas: parseIdeaPieces(args.tarefas, "tarefa"), notas: parseIdeaPieces(args.notas, "nota") };
 }
 
 export async function interpretVoice(transcript, history) {

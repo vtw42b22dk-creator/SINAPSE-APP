@@ -11,6 +11,7 @@ import Finance from './pages/Finance'
 import Vinted from './pages/Vinted'
 import QuickAdd from './pages/QuickAdd'
 import Focus from './pages/Focus'
+import Brief from './pages/Brief'
 import AuthGate from './components/AuthGate'
 import SyncRoot from './components/SyncRoot'
 import VintedLink from './components/VintedLink'
@@ -48,6 +49,7 @@ export default function App() {
               <Route path="/vinted/:secao" element={<Vinted />} />
               <Route path="/quick" element={<QuickAdd />} />
               <Route path="/focus" element={<Focus />} />
+              <Route path="/relatorio" element={<Brief />} />
             </Routes>
             </AppShell>
             <VoiceCommand />

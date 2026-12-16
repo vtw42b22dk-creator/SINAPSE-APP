@@ -3,8 +3,9 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { toolsByGroup } from "../lib/voiceCatalog";
 import { feedVoiceCode } from "../lib/voiceCode";
-import { elevenKey, extraVoices, fetchElevenVoices, fetchPortugalVoices, hasGeminiKey, interpretVoice, isElevenVoice, isLocalVoice, localVoiceUri, savedElevenVoice, saveGeminiKey, saveVoiceName, speakPhrase, VOICE_CHOICES, voiceName } from "../lib/voiceGemini";
-import { voiceKeepAsked, voiceStopAsked, voiceUndoAsked } from "../lib/voiceMatch";
+import { elevenKey, extraVoices, fetchElevenVoices, fetchPortugalVoices, hasGeminiKey, interpretIdeas, interpretVoice, isElevenVoice, isLocalVoice, localVoiceUri, savedElevenVoice, saveGeminiKey, saveVoiceName, speakPhrase, VOICE_CHOICES, voiceName } from "../lib/voiceGemini";
+import { ideasAnswer, voiceIdeasAsked, voiceKeepAsked, voiceStopAsked, voiceUndoAsked } from "../lib/voiceMatch";
+import { commitIdeas } from "../lib/voiceExecute";
 import { captureVoiceState, rememberVoiceUndo, undoLastVoice } from "../lib/voiceUndo";
 
 var BRIDGE = "http://127.0.0.1:47321/voz?take=1";
@@ -16,6 +17,11 @@ var CSS = [
   ".vx-toasts{position:fixed;z-index:81;top:18px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;width:min(460px,calc(100vw - 28px))}",
   ".vx-toast{margin:0;padding:12px 14px;border-radius:18px;background:linear-gradient(168deg,rgba(255,255,255,.16),rgba(8,8,14,.55));border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 16px 40px rgba(0,0,0,.35);backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6);color:#F4F2EF;font-family:'Manrope',sans-serif;font-size:13.5px;line-height:1.45}",
   ".vx-toast.is-bad{border-color:rgba(200,145,145,.55)}",
+  ".vx-ideas{width:100%;padding:14px 16px;border-radius:22px;background:linear-gradient(168deg,rgba(255,255,255,.16),rgba(8,8,14,.62));border:1px solid rgba(255,255,255,.16);box-shadow:0 16px 40px rgba(0,0,0,.35);backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6);color:#F4F2EF;font-family:'Manrope',sans-serif}",
+  ".vx-ideas p{margin:0 0 8px;font-size:13.5px;line-height:1.45}",
+  ".vx-ideas-k{font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:#A89F92}",
+  ".vx-idea{color:#EDE8DF}",
+  ".vx-ideas-hint{color:#A89F92;font-size:12px}",
   ".vx-pill{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 8px 8px 14px;border-radius:999px;background:linear-gradient(168deg,rgba(255,255,255,.18),rgba(8,8,14,.62));border:1px solid rgba(255,255,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 18px 50px rgba(0,0,0,.38);backdrop-filter:blur(28px) saturate(1.7);-webkit-backdrop-filter:blur(28px) saturate(1.7);color:#F4F2EF}",
   ".vx-pill.is-on,.vx-pill.is-talk{border-color:rgba(127,186,150,.7)}",
   ".vx-pill.is-talk{border-radius:22px}",
@@ -97,6 +103,15 @@ export default function VoiceCommand() {
   var stayRef = useRef(false);
   var stayS = useState(false);
   var stayOn = stayS[0], setStayOn = stayS[1];
+  var ideasRef = useRef({ on: false, tarefas: [], notas: [] });
+  var ideasS = useState(false);
+  var ideasOn = ideasS[0], setIdeasOn = ideasS[1];
+  var ideaTextS = useState("");
+  var ideaText = ideaTextS[0], setIdeaText = ideaTextS[1];
+  var ideaTasksS = useState([]);
+  var ideaTasks = ideaTasksS[0], setIdeaTasks = ideaTasksS[1];
+  var ideaNotesS = useState([]);
+  var ideaNotes = ideaNotesS[0], setIdeaNotes = ideaNotesS[1];
   var silenceRef = useRef(0);
   var audioCtxRef = useRef(null);
   var sourceRef = useRef(null);
@@ -243,7 +258,7 @@ export default function VoiceCommand() {
       if (after) after();
       return;
     }
-    if (line.length > 180) line = line.slice(0, 176).trim() + ".";
+    if (line.length > 420) line = line.slice(0, 416).trim() + ".";
     var gen = talkGen.current + 1;
     talkGen.current = gen;
     stopAudio();
@@ -257,6 +272,70 @@ export default function VoiceCommand() {
   function setStay(on) {
     stayRef.current = !!on;
     setStayOn(!!on);
+  }
+
+  function clearIdeas() {
+    ideasRef.current = { on: false, tarefas: [], notas: [] };
+    setIdeasOn(false);
+    setIdeaText("");
+    setIdeaTasks([]);
+    setIdeaNotes([]);
+  }
+
+  function showIdeas(proposal) {
+    var tarefas = proposal && proposal.tarefas ? proposal.tarefas : [];
+    var notas = proposal && proposal.notas ? proposal.notas : [];
+    ideasRef.current.tarefas = tarefas;
+    ideasRef.current.notas = notas;
+    setIdeaTasks(tarefas);
+    setIdeaNotes(notas);
+    setIdeaText(proposal && proposal.fala ? proposal.fala : "");
+  }
+
+  function handleIdeas(said) {
+    var pending = (ideasRef.current.tarefas || []).length + (ideasRef.current.notas || []).length;
+    var answer = pending ? ideasAnswer(said) : "";
+    if (answer === "nao") {
+      showIdeas(null);
+      speakThenListen("Não mexo nisso. Diz outra ideia.");
+      return;
+    }
+    if (answer) {
+      var proposal = { tarefas: ideasRef.current.tarefas.slice(), notas: ideasRef.current.notas.slice() };
+      phaseRef.current = "think";
+      setPhase("think");
+      captureVoiceState().then(function(before) {
+        commitIdeas(proposal, answer).then(function(result) {
+          captureVoiceState().then(function(after) {
+            rememberVoiceUndo(before, after);
+            showIdeas(null);
+            var line = result && result.message ? result.message : "Não consegui guardar.";
+            if (result && result.ok) line += " Mais alguma ideia?";
+            speakThenListen(line);
+          }).catch(function() { speakThenListen("Não consegui guardar. Diz outra vez."); });
+        }).catch(function() { speakThenListen("Não consegui guardar. Diz outra vez."); });
+      }).catch(function() { speakThenListen("Não consegui guardar. Diz outra vez."); });
+      return;
+    }
+    if (!hasGeminiKey()) {
+      setAskKey(true);
+      return;
+    }
+    phaseRef.current = "think";
+    setPhase("think");
+    setText(said);
+    interpretIdeas(said).then(function(next) {
+      showIdeas(next);
+      speakThenListen(next.fala);
+    }).catch(function(error) {
+      phaseRef.current = "idle";
+      setPhase("idle");
+      if (error && error.code === "NO_KEY") {
+        setAskKey(true);
+        return;
+      }
+      speakThenListen("Não consegui organizar isso. Diz de outra forma.");
+    });
   }
 
   function speakThenListen(phrase) {
@@ -348,7 +427,21 @@ export default function VoiceCommand() {
     }
     if (voiceStopAsked(said)) {
       setStay(false);
+      clearIdeas();
       say("Paro por aqui.");
+      return;
+    }
+    if (voiceIdeasAsked(said)) {
+      ideasRef.current = { on: true, tarefas: [], notas: [] };
+      setIdeasOn(true);
+      showIdeas(null);
+      ideasRef.current.on = true;
+      dialogueRef.current = [];
+      speakThenListen("Estou a ouvir, Martim. Diz as ideias como te vierem.");
+      return;
+    }
+    if (ideasRef.current.on) {
+      handleIdeas(said);
       return;
     }
     if (voiceKeepAsked(said)) {
@@ -559,6 +652,7 @@ export default function VoiceCommand() {
         stopSpeaking();
         dialogueRef.current = [];
         setStay(false);
+        clearIdeas();
         stopRef.current(false);
         return;
       }
@@ -646,7 +740,7 @@ export default function VoiceCommand() {
     : phase === "talk"
       ? (text || "A perguntar…")
       : phase === "listen"
-        ? (text || (stayOn ? "A ouvir… diz o próximo" : replyModeRef.current ? "A ouvir… envio quando parares" : "A ouvir… podes pensar"))
+        ? (text || (ideasOn ? "A ouvir ideias…" : stayOn ? "A ouvir… diz o próximo" : replyModeRef.current ? "A ouvir… envio quando parares" : "A ouvir… podes pensar"))
         : "0sina";
 
   return createPortal(
@@ -658,10 +752,23 @@ export default function VoiceCommand() {
         })}
       </div>
       <div className="vx-anchor">
+        {ideasOn ? (
+          <div className="vx-ideas">
+            <p className="vx-ideas-k">Ideias</p>
+            <p>{ideaText || "Diz o que te vai na cabeça."}</p>
+            {ideaTasks.map(function(item, index) {
+              return <p key={"t" + index} className="vx-idea">Tarefa · {item.titulo}</p>;
+            })}
+            {ideaNotes.map(function(item, index) {
+              return <p key={"n" + index} className="vx-idea">Nota · {item.titulo}</p>;
+            })}
+            {(ideaTasks.length || ideaNotes.length) ? <p className="vx-ideas-hint">Diz sim, nas tarefas, nas notas, ou não.</p> : null}
+          </div>
+        ) : null}
         {help ? (
           <div className="vx-sheet" role="dialog" aria-label="Comandos de voz">
             <h2>Comandos de voz</h2>
-            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. Podes pedir duas ou três coisas na mesma frase. Se houver dúvida, ela pergunta antes de fazer. Se disseres «continua a falar comigo», ele fica à escuta: falas, paras um instante, e o pedido segue, sem clicar. «Pára» acaba com isso. «Volta atrás» anula o último pedido. A voz Séria é de Portugal e é gratuita. Enquanto fala, o microfone está fechado.</p>
+            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. Podes pedir duas ou três coisas na mesma frase. Se houver dúvida, ela pergunta antes de fazer. Pergunta o que tens hoje ou esta semana: abre-se um relatório e ela explica-o. Diz «quero organizar ideias» para falares à vontade: ela sugere tarefas e notas, e só grava quando disseres que sim. «Continua a falar comigo» deixa-o à escuta sem clicar. «Pára» acaba. «Volta atrás» anula o último pedido. A voz Séria é de Portugal e é gratuita. Enquanto fala, o microfone está fechado.</p>
             <div className="vx-voices" role="group" aria-label="Voz da IA">
               {VOICE_CHOICES.concat(elevenVoices).concat(extra).map(function(choice) {
                 return (

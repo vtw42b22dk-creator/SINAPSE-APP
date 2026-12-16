@@ -10,6 +10,7 @@ import * as focusTimer from "./focusTimer";
 import * as synapseStore from "./synapseStore";
 import * as projectModuleStore from "./projectModuleStore";
 import * as vintedStore from "./vintedStore";
+import { buildBrief } from "./voiceBrief";
 import { emitSync } from "./syncEvents";
 import { pauseCloudPull } from "./cloudSyncGuard";
 import { uid } from "./cloudStore";
@@ -31,6 +32,7 @@ import {
   normColor,
   sameColor,
   weekBounds,
+  parseIdeaPieces,
   normColumn,
   normPriority,
   normTime,
@@ -1853,28 +1855,52 @@ async function safeList(loader) {
   try { return await loader(); } catch (e) { return []; }
 }
 
-async function oQueTenhoHoje() {
+async function oQueTenhoHoje(args) {
+  var period = fold(args && args.periodo);
+  var scope = /semana/.test(period) ? "semana" : "hoje";
   var today = todayIso();
-  var tasks = openTasks(await safeList(function() { return tasksStore.loadTasksLocal(); }));
-  var due = tasks.filter(function(task) {
-    return task.column === "today" || task.due === today || (task.due && task.due < today);
-  });
+  var tasks = await safeList(function() { return tasksStore.loadTasksLocal(); });
   var events = [];
+  try { events = flatEvents(await calendarStore.loadEvents()); } catch (e) {}
+  var report = buildBrief(tasks, events, today, scope);
   try {
-    events = flatEvents(await calendarStore.loadEvents()).filter(function(ev) { return ev.day_key === today; });
+    sessionStorage.setItem("sinapse-voice-report", JSON.stringify(report));
+    window.dispatchEvent(new Event("sinapse-voice-report"));
   } catch (e) {}
-  var parts = [];
-  if (events.length) {
-    parts.push("Agenda: " + events.slice(0, 5).map(function(ev) { return eventPhrase(ev) + " " + ev.title; }).join(", "));
-  } else {
-    parts.push("Agenda de hoje vazia");
+  return done(report.spoken, [], { navigate: "/relatorio" });
+}
+
+export async function commitIdeas(proposal, which) {
+  var bag = proposal || {};
+  var tasks = which === "notas" ? [] : (bag.tarefas || []);
+  var notes = which === "tarefas" ? [] : (bag.notas || []);
+  if (!tasks.length && !notes.length) return fail("Não tinha nada para adicionar.");
+  var messages = [];
+  var i;
+  for (i = 0; i < tasks.length; i++) {
+    var task = tasks[i];
+    var made = await criarTarefa({ titulo: task.titulo, coluna: task.coluna, prazo: task.prazo });
+    if (!made || !made.ok) return made || fail("Não consegui criar a tarefa.");
+    messages.push(made.message);
   }
-  if (due.length) {
-    parts.push("Tarefas: " + due.slice(0, 6).map(function(task) { return task.title; }).join(", "));
-  } else {
-    parts.push("Sem tarefas para hoje");
+  for (i = 0; i < notes.length; i++) {
+    var note = notes[i];
+    var title = String(note.titulo || "").replace(/[;|]/g, " ").trim();
+    var body = String(note.texto || title).replace(/[;|]/g, " ").trim();
+    var madeNote = await criarNota({
+      blocos: "titulo: " + title + "; texto: " + body,
+      espaco: "Ideias",
+    });
+    if (!madeNote || !madeNote.ok) return madeNote || fail("Não consegui criar a nota.");
+    messages.push(madeNote.message);
   }
-  return done(parts.join(". ") + ".", []);
+  var tables = [];
+  if (tasks.length) tables.push("tasks");
+  if (notes.length) {
+    tables.push("journal_spaces");
+    tables.push("journal_blocks");
+  }
+  return done(messages.join(" "), tables);
 }
 
 async function procurar(args) {

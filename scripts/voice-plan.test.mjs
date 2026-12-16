@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bestMatch, planVoice, voiceGroups } from "../src/lib/voiceMatch.js";
+import { bestMatch, ideasAnswer, planVoice, voiceGroups, voiceIdeasAsked } from "../src/lib/voiceMatch.js";
 
 test("concluir a inbox e o hoje e depois apagar o concluído são duas ações", function() {
   assert.deepEqual(
@@ -42,6 +42,25 @@ test("duas tarefas parecidas perguntam em vez de escolher", function() {
   );
   assert.equal(exact.ambiguous, false);
   assert.equal(exact.item.title, "comprar leite");
+});
+
+test("o que tenho para fazer abre o relatório do período certo", function() {
+  assert.deepEqual(planVoice("o que é que eu tenho que fazer esta semana?"), [
+    { name: "o_que_tenho_hoje", args: { periodo: "semana" } },
+  ]);
+  assert.deepEqual(planVoice("análise daquilo que tenho para fazer no dia"), [
+    { name: "o_que_tenho_hoje", args: { periodo: "hoje" } },
+  ]);
+  assert.equal(planVoice("o que tenho na wishlist"), null);
+});
+
+test("organizar ideias pede confirmação antes de gravar", function() {
+  assert.equal(voiceIdeasAsked("quero organizar as ideias"), true);
+  assert.equal(ideasAnswer("sim"), "ambos");
+  assert.equal(ideasAnswer("não"), "nao");
+  assert.equal(ideasAnswer("nas tarefas"), "tarefas");
+  assert.equal(ideasAnswer("põe isto nas notas"), "notas");
+  assert.equal(ideasAnswer("amanhã tenho de ligar ao banco"), "");
 });
 
 test("um pedido de tarefas não leva as ferramentas do resto da app", function() {

@@ -1,0 +1,27 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { buildBrief } from "../src/lib/voiceBrief.js";
+
+test("a semana junta prazos, o dia de hoje e o que está atrasado", function() {
+  var report = buildBrief([
+    { id: "a", title: "relatório", column: "inbox", due: "2026-12-18" },
+    { id: "b", title: "renda", column: "inbox", due: "2026-12-01" },
+    { id: "c", title: "pão", column: "today", due: "" },
+    { id: "d", title: "leite", column: "inbox", due: "" },
+    { id: "e", title: "feita", column: "done", due: "2026-12-16" },
+  ], [
+    { day_key: "2026-12-16", title: "banco", time: "10:00", allDay: false },
+  ], "2026-12-16", "semana");
+  assert.equal(report.days.length, 7);
+  assert.equal(report.inbox, 1);
+  assert.equal(report.overdue[0].title, "renda");
+  var today = report.days.find(function(day) { return day.iso === "2026-12-16"; });
+  assert.equal(today.events[0].title, "banco");
+  assert.equal(today.tasks[0].title, "pão");
+  var friday = report.days.find(function(day) { return day.iso === "2026-12-18"; });
+  assert.equal(friday.tasks[0].title, "relatório");
+  assert.match(report.spoken, /banco/);
+  assert.match(report.spoken, /relatório/);
+  assert.match(report.spoken, /renda/);
+  assert.ok(report.spoken.length <= 400);
+});

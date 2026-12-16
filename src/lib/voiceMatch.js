@@ -479,7 +479,50 @@ function planStep(text) {
   return null;
 }
 
+export function voiceIdeasAsked(text) {
+  var s = fold(text);
+  if (!s) return false;
+  return /organizar (as )?ideias|organizar a cabeca|modo de ideias|modo ideias|as minhas ideias|falar (sobre |das )?ideias|pensar nas ideias|desabafar ideias/.test(s);
+}
+
+export function ideasAnswer(text) {
+  var s = fold(text);
+  if (!s) return "";
+  if (/^(nao|deixa|deixa estar|nenhum|nenhuma|nao quero|agora nao)$/.test(s)) return "nao";
+  var tasks = /tarefa/.test(s);
+  var notes = /nota/.test(s);
+  if (tasks && notes) return "ambos";
+  if (tasks) return "tarefas";
+  if (notes) return "notas";
+  if (/^(sim|podes|adiciona|pode ser|os dois|as duas|isso|faz isso|quero|podes adicionar|adiciona isso)$/.test(s)) return "ambos";
+  if (/^sim\b/.test(s) && s.split(" ").length <= 5) return "ambos";
+  return "";
+}
+
+export function parseIdeaPieces(raw, kind) {
+  return String(raw || "").split(/\s*(?:\n|;)\s*/).map(function(piece) {
+    var bits = piece.split("|").map(function(part) { return part.trim(); }).filter(Boolean);
+    if (!bits.length || !bits[0]) return null;
+    if (kind === "nota") return { titulo: bits[0], texto: bits[1] || bits[0] };
+    return { titulo: bits[0], coluna: bits[1] || "", prazo: bits[2] || "" };
+  }).filter(Boolean).slice(0, 6);
+}
+
+function planBrief(text) {
+  var s = fold(text);
+  if (!s) return null;
+  var asks = /o que(?: e que)?(?: eu)? tenho|o que vou|analise d|resumo d/.test(s);
+  if (!asks) return null;
+  if (/wishlist|desejo|gasto|foco|vinted|projeto/.test(s)) return null;
+  if (/\bnota\b/.test(s) && !/tarefa|fazer|semana|hoje|agenda/.test(s)) return null;
+  if (/\bsemana\b/.test(s)) return [{ name: "o_que_tenho_hoje", args: { periodo: "semana" } }];
+  if (/\bhoje\b|\bdia\b|fazer|agenda/.test(s)) return [{ name: "o_que_tenho_hoje", args: { periodo: "hoje" } }];
+  return null;
+}
+
 export function planVoice(text) {
+  var brief = planBrief(text);
+  if (brief) return brief;
   var steps = splitSteps(text);
   if (!steps.length) return null;
   var calls = [];

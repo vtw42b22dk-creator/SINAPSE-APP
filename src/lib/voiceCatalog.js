@@ -603,9 +603,9 @@ export var VOICE_TOOLS = [
     ["modulo", "visivel"]),
 
   tool("Consultas", "o_que_tenho_hoje",
-    "Resume tarefas de hoje, atrasadas e eventos de hoje. Não altera dados.",
-    "o que tenho para fazer hoje",
-    {},
+    "Abre no site o relatório do dia ou da semana, com tarefas, prazos e eventos, e prepara a explicação falada. Não altera dados.",
+    "o que tenho para fazer esta semana",
+    { periodo: str("hoje ou semana. Por omissão hoje") },
     []),
   tool("Consultas", "procurar",
     "Procura texto em tarefas, eventos, wishlist, notas e projetos.",
