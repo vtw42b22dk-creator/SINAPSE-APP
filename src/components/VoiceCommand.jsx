@@ -1330,11 +1330,11 @@ export default function VoiceCommand() {
     var key = "sinapse_voice_build";
     var seen;
     try { seen = localStorage.getItem(key) || ""; } catch { return; }
-    if (seen === "jarvis-escuta") return;
-    try { localStorage.setItem(key, "jarvis-escuta"); } catch { return; }
+    if (seen === "jarvis-organizar") return;
+    try { localStorage.setItem(key, "jarvis-organizar"); } catch { return; }
     var id = toastId.current++;
     setToasts(function(list) {
-      return [{ id: id, message: "Já está atualizado. No computador podes dizer «Jarvis». A velocidade da voz está no ?.", bad: false }].concat(list).slice(0, 3);
+      return [{ id: id, message: "Já está atualizado. Diz «Jarvis, vamos organizar o dia» e despeja tudo: ele junta, corrige e mostra um menu para confirmares.", bad: false }].concat(list).slice(0, 3);
     });
     setTimeout(function() {
       setToasts(function(list) { return list.filter(function(item) { return item.id !== id; }); });
