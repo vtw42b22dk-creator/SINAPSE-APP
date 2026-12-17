@@ -1,0 +1,65 @@
+name: Jarvis altera o site
+run-name: Jarvis ${{ inputs.id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      pedido:
+        description: O que mudar no site
+        required: true
+        type: string
+      id:
+        description: Identificador do pedido (o ramo fica jarvis/<id>)
+        required: true
+        type: string
+      desfazer:
+        description: Commit de uma alteração do Jarvis a desfazer
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: jarvis-edit
+  cancel-in-progress: false
+
+jobs:
+  alterar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm install --no-audit --no-fund
+
+      - name: Jarvis prepara, faz o build e testa
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PEDIDO: ${{ inputs.pedido }}
+          JARVIS_ID: ${{ inputs.id }}
+          DESFAZER: ${{ inputs.desfazer }}
+        run: node scripts/jarvis-edit.mjs
+
+      - name: Enviar para o ramo jarvis/<id> (ainda não publica)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JARVIS_ID: ${{ inputs.id }}
+          REPO: ${{ github.repository }}
+        run: |
+          if ! [[ "$JARVIS_ID" =~ ^[a-z0-9-]{4,40}$ ]]; then
+            echo "Identificador inválido."
+            exit 1
+          fi
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "HEAD:refs/heads/jarvis/${JARVIS_ID}"
