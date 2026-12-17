@@ -22,6 +22,7 @@ import { carryOver, eventEnd, spanMinutes } from "./calendarSpans";
 import { sequenceId, financeStats, monthLabel } from "./financeSequences";
 import { loadHidden, saveHidden } from "./navModules.jsx";
 import { parseAmount } from "./quickCapture";
+import { askSiteChange, askSiteUndo, siteJob, siteStatusLine } from "./siteEdit";
 import {
   addDays,
   bestMatch,
@@ -2324,6 +2325,12 @@ var HANDLERS = {
   ouvir_jarvis: ouvirJarvis,
   organizar_dia: organizarDia,
   aprender_palavra: aprenderPalavra,
+  alterar_site: function(args) { return askSiteChange(args.pedido); },
+  desfazer_alteracao_site: function() { return askSiteUndo(); },
+  estado_alteracao_site: function() {
+    var line = siteStatusLine();
+    return { ok: true, message: line };
+  },
 };
 
 function lineOf(id, title, extra) {
@@ -2471,6 +2478,7 @@ export async function buildVoiceContext() {
     }
     lines.push("Avisos antes dos eventos: " + (alertsOn() ? "ligados" : "desligados") + ".");
     lines.push("Velocidade da voz: " + speedLabel(voiceSpeed()) + ". À escuta de «Jarvis»: " + (wakeOn() ? "sim" : "não") + ".");
+    if (siteJob()) lines.push("Alteração ao site: " + siteStatusLine());
   } catch (e) {}
   return lines.join("\n");
 }

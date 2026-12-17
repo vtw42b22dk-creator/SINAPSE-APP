@@ -11,6 +11,9 @@ import { alertLine, alertsOn, eventAlerts, loadAlerted, markAlerted, reminderLin
 import { loadWords, saveVoiceSpeed, setWakeOn, SPEED_MAX, SPEED_MIN, SPEED_STEP, speedLabel, voiceSpeed, wakeOn, wakeSupported } from "../lib/voicePrefs";
 import { captureVoiceState, rememberVoiceUndo, undoLastVoice } from "../lib/voiceUndo";
 import { vaultReady } from "../lib/keyVault";
+import { askSiteChange, askSiteUndo, cancelSite, confirmSite, githubToken, onSiteJob, siteJob } from "../lib/siteEdit";
+import { siteAnswer } from "../lib/siteChanges";
+import SiteEditCard from "./SiteEditCard";
 import VoiceBars from "./VoiceBars";
 
 var BRIDGE = "http://127.0.0.1:47321/voz?take=1";
@@ -114,6 +117,10 @@ var CSS = [
   ".vx-addword{align-items:center;box-sizing:border-box;margin:0 0 12px}",
   ".vx-addword input{padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.07)}",
   ".vx-addword span{color:rgba(255,255,255,.4);font-size:12px}",
+  ".vx-siteask{box-sizing:border-box;margin:0 0 6px}",
+  ".vx-siteask input{padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.07)}",
+  ".vx-site-note{font-size:12px;color:rgba(255,255,255,.55)}",
+  ".vx-linkbtn{border:none;background:none;padding:0;color:#CFE8D8;font:inherit;text-decoration:underline;cursor:pointer}",
   ".vx-key input{flex:1;min-width:0;border:none;background:transparent;color:#F4F2EF;font-family:'Manrope',sans-serif;font-size:13px;outline:none}",
   ".vx-key button{border:none;background:#F4F2EF;color:#121216;border-radius:999px;padding:8px 12px;cursor:pointer;font-family:'Manrope',sans-serif;font-size:12px}",
   ".vx-voices{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}",
@@ -198,6 +205,9 @@ export default function VoiceCommand() {
   fixOpenRef.current = fix != null;
   var wordS = useState({ ouvido: "", certo: "" });
   var wordDraft = wordS[0], setWordDraft = wordS[1];
+  var siteDraftS = useState("");
+  var siteDraft = siteDraftS[0], setSiteDraft = siteDraftS[1];
+  var siteLineRef = useRef(null);
   var silenceRef = useRef(0);
   var audioCtxRef = useRef(null);
   var sourceRef = useRef(null);
@@ -716,6 +726,58 @@ export default function VoiceCommand() {
     undo.then(function() { runRequest(normalizeSpeech(fixed), Promise.resolve(null)); });
   }
 
+  /** «sim» ou «não» enquanto o cartão do site espera confirmação. */
+  function answerSite(said) {
+    var pending = siteJob();
+    if (!pending || (pending.stage !== "confirmar" && pending.stage !== "rever")) return false;
+    var answer = siteAnswer(said);
+    if (!answer) return false;
+    dialogueRef.current = [];
+    var step = answer === "yes" ? confirmSite : cancelSite;
+    step().then(function(line) {
+      var text = line || (answer === "yes" ? "Feito." : "Está bem.");
+      pushToast(text, false);
+      say(text, followStay);
+    }).catch(function(error) {
+      pushToast(error && error.message ? error.message : "Não consegui.", true);
+      followStay();
+    });
+    return true;
+  }
+
+  siteLineRef.current = function(next, line) {
+    if (!line) return;
+    var bad = !!next && next.stage === "falhou";
+    pushToast(line, bad);
+    if (phaseRef.current !== "idle") return;
+    if (next && next.stage === "rever") speakThenListen(line);
+    else say(line);
+  };
+
+  function siteCardLine(line, bad) {
+    pushToast(line, bad);
+    if (!bad) say(line);
+  }
+
+  function askSite(event) {
+    event.preventDefault();
+    var result = askSiteChange(siteDraft);
+    pushToast(result.message, !result.ok);
+    if (result.ok) {
+      setSiteDraft("");
+      setHelp(false);
+    }
+  }
+
+  function undoSite() {
+    askSiteUndo().then(function(result) {
+      pushToast(result.message, !result.ok);
+      if (result.ok) setHelp(false);
+    }).catch(function(error) {
+      pushToast(error && error.message ? error.message : "Não consegui ver o histórico do site.", true);
+    });
+  }
+
   function addWord(event) {
     event.preventDefault();
     var saved = learnPairs([{ ouvido: wordDraft.ouvido, certo: wordDraft.certo }]);
@@ -924,6 +986,7 @@ export default function VoiceCommand() {
       say("Paro por aqui.");
       return;
     }
+    if (answerSite(said)) return;
     if (planRef.current.on) {
       handlePlan(said, heard);
       return;
@@ -1450,16 +1513,22 @@ export default function VoiceCommand() {
     var key = "sinapse_voice_build";
     var seen;
     try { seen = localStorage.getItem(key) || ""; } catch { return; }
-    if (seen === "jarvis-organizar") return;
-    try { localStorage.setItem(key, "jarvis-organizar"); } catch { return; }
+    if (seen === "jarvis-site") return;
+    try { localStorage.setItem(key, "jarvis-site"); } catch { return; }
     var id = toastId.current++;
     setToasts(function(list) {
-      return [{ id: id, message: "Já está atualizado. Diz «Jarvis, vamos organizar o dia» e despeja tudo: ele junta, corrige e mostra um menu para confirmares.", bad: false }].concat(list).slice(0, 3);
+      return [{ id: id, message: "Já está atualizado. Se eu ouvir mal, carrega em «Corrigir» e eu aprendo. E podes dizer «Jarvis, muda o site…»: preparo, testo e só publico se confirmares.", bad: false }].concat(list).slice(0, 3);
     });
     setTimeout(function() {
       setToasts(function(list) { return list.filter(function(item) { return item.id !== id; }); });
-    }, 9000);
+    }, 12000);
   }, [setToasts]);
+
+  useEffect(function() {
+    return onSiteJob(function(next, line) {
+      if (siteLineRef.current) siteLineRef.current(next, line);
+    });
+  }, []);
 
   useEffect(function() {
     var first = setTimeout(function() { tickRef.current(); }, 4000);
@@ -1716,6 +1785,16 @@ export default function VoiceCommand() {
                 onChange={function(event) { setWordDraft({ ouvido: wordDraft.ouvido, certo: event.target.value }); }} />
               <button type="submit">Guardar</button>
             </form>
+            <p className="vx-cap">Alterar o site</p>
+            <form className="vx-key vx-siteask" onSubmit={askSite}>
+              <input value={siteDraft} placeholder="Ex.: põe o título do calendário maior" aria-label="O que mudar no site"
+                onChange={function(event) { setSiteDraft(event.target.value); }} />
+              <button type="submit">Pedir</button>
+            </form>
+            <p className="vx-site-note">
+              Também por voz: «Jarvis, muda o site…». Pergunto antes de preparar e outra vez antes de publicar. Chave do GitHub: {githubToken() ? "guardada" : "em falta (peço-ta quando for preciso)"}.{" "}
+              <button type="button" className="vx-linkbtn" onClick={undoSite}>Desfazer a última alteração do site</button>
+            </p>
             <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. Podes pedir duas ou três coisas na mesma frase. Se houver dúvida, ela pergunta antes de fazer. Pergunta o que tens hoje, numa sexta, ou esta semana: abre-se o relatório e ela explica-o. Lembra-se das últimas falas, e um pedido novo não repete o anterior. «Continua a falar comigo» deixa-o à escuta sem clicar. «Pára» acaba. «Volta atrás» anula o último pedido. «Bom dia» diz-te a hora, o que vem a seguir e as tarefas de hoje. «O que tenho a seguir» diz o próximo evento. «Lembra-me daqui a 20 minutos de…» ou «lembra-me às 18h de…» avisa-te em voz alta, com o site aberto. Dez minutos antes de cada evento também avisa; «desliga os avisos» cala isso. Também responde a perguntas e dá conselhos sobre o dia. No computador, ela ouve a gravação do que disseste e não só a transcrição. A voz Séria é de Portugal e é gratuita. Enquanto fala, o microfone está fechado.</p>
             <div className="vx-voices" role="group" aria-label="Voz da IA">
               {VOICE_CHOICES.concat(elevenVoices).concat(extra).map(function(choice) {
@@ -1836,6 +1915,7 @@ export default function VoiceCommand() {
             <button type="submit">Guardar</button>
           </form>
         ) : null}
+        <SiteEditCard onLine={siteCardLine} />
         {heardBar && fix == null && phase !== "listen" ? (
           <div className="vx-heard" role="status">
             <span className="vx-heard-k">Ouvi</span>

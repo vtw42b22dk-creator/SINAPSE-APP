@@ -490,6 +490,7 @@ export function pushVoiceMemory(memory, user, reply) {
 export function voiceUndoAsked(text) {
   var s = fold(text);
   if (!s) return false;
+  if (/\b(site|app|aplicacao|codigo)\b/.test(s)) return false;
   if (/^(desfaz|desfazer|desfaz isso|desfaz a ultima|desfaz o ultimo|anula|anula isso|cancela isso|cancela o ultimo|volta atras|voltar atras|nao era isso)$/.test(s)) return true;
   return /volta atras|voltar atras|nao era isso|desfaz isso|desfaz a ultima|desfaz o ultimo/.test(s);
 }
