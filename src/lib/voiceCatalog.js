@@ -620,6 +620,46 @@ export var VOICE_TOOLS = [
       dia: str("segunda, terca, quarta, quinta, sexta, sabado, domingo, amanha, ontem ou YYYY-MM-DD. Só quando periodo é dia"),
     },
     []),
+  tool("Dia a dia", "bom_dia",
+    "Cumprimenta e diz, em poucas frases, a hora, o que vem a seguir na agenda e as tarefas de hoje. À noite fala de amanhã. Para «bom dia», «olá» ou «como está o meu dia».",
+    "bom dia",
+    {},
+    []),
+  tool("Dia a dia", "a_seguir",
+    "Diz o que está a decorrer agora, o próximo evento e quanto falta, e por onde pegar nas tarefas se houver folga.",
+    "o que tenho a seguir",
+    {},
+    []),
+  tool("Dia a dia", "horas",
+    "Diz as horas, ou a data de hoje.",
+    "que horas são",
+    { data: bool("true para dizer o dia de hoje em vez das horas") },
+    []),
+  tool("Dia a dia", "lembrar",
+    "Marca um lembrete que o assistente diz em voz alta à hora certa, com o site aberto. «Daqui a» usa minutos. Uma hora certa usa hora e, se não for hoje, dia.",
+    "lembra-me daqui a 20 minutos de tirar a roupa da máquina",
+    {
+      texto: str("Do que é para lembrar, curto. Ex.: ligar ao banco"),
+      minutos: num("Daqui a quantos minutos. Uma hora são 60"),
+      hora: str("HH:MM, para uma hora certa"),
+      dia: str("YYYY-MM-DD ou amanha, sexta, etc. Só com hora"),
+    },
+    ["texto"]),
+  tool("Dia a dia", "listar_lembretes",
+    "Diz os lembretes marcados.",
+    "que lembretes tenho",
+    {},
+    []),
+  tool("Dia a dia", "cancelar_lembrete",
+    "Cancela um lembrete pelo texto, ou todos.",
+    "cancela o lembrete do banco",
+    { consulta: str("Texto do lembrete, ou todos") },
+    []),
+  tool("Dia a dia", "avisos_agenda",
+    "Liga ou desliga o aviso falado dez minutos antes de cada evento.",
+    "desliga os avisos",
+    { ligado: bool("true liga, false desliga") },
+    ["ligado"]),
   tool("Consultas", "procurar",
     "Procura texto em tarefas, eventos, wishlist, notas e projetos.",
     "procura aquário",
@@ -632,14 +672,8 @@ export var VOICE_TOOLS = [
     ["pergunta"]),
 ];
 
-export function geminiDeclarations(groups) {
-  var tools = VOICE_TOOLS;
-  if (groups && groups.length) {
-    var allow = { "Diálogo": 1, "Navegação": 1, "Consultas": 1 };
-    groups.forEach(function(name) { allow[name] = 1; });
-    tools = VOICE_TOOLS.filter(function(item) { return allow[item.group]; });
-  }
-  return tools.map(function(item) {
+export function geminiDeclarations() {
+  return VOICE_TOOLS.map(function(item) {
     return {
       name: item.name,
       description: item.description,

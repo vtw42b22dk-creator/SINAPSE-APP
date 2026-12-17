@@ -111,7 +111,7 @@ export function normTime(raw) {
   if (folded === "meio dia" || folded === "meio-dia") return "12:00";
   if (folded === "meia noite") return "00:00";
   var text = String(raw).trim().toLowerCase().replace(/h/g, ":").replace(/\./g, ":");
-  var match = text.match(/^(\d{1,2})(?::(\d{1,2}))?$/);
+  var match = text.match(/^(\d{1,2})(?::(\d{1,2})?)?$/);
   if (!match) return "";
   var hour = +match[1];
   var minute = match[2] != null ? +match[2] : 0;
@@ -594,14 +594,21 @@ function planOpen(text) {
   return null;
 }
 
+var ACTION_START = /^(?:podes |quero que |quero |vais |preciso que |consegues |por favor )?(?:conclui|concluir|cria|criar|apaga|apagar|mete|meter|poe|por|move|mover|muda|mudar|adiciona|adicionar|acrescenta|marca|marcar|passa|passar|reabre|reabrir|edita|editar|regista|registar|tira|tirar|renomeia|renomear|limpa|limpar|copia|copiar|lembra|escreve|escrever|anota|vende|vendi|comprei|gastei|recebi)\b/;
+
 function planBrief(text) {
   var s = fold(text);
   if (!s) return null;
   if (/^(?:e |entao )?(?:para a |pra a |para |pra |nesta |na |da |esta |a )?semana(?: toda)?$/.test(s)) {
     return [{ name: "o_que_tenho_hoje", args: { periodo: "semana" } }];
   }
+  if (/^(?:abre|mostra|abrir|mostrar) (?:me )?(?:o )?relatorio$/.test(s)) {
+    return [{ name: "o_que_tenho_hoje", args: { periodo: "hoje" } }];
+  }
+  if (ACTION_START.test(s)) return null;
   var asks = /o que(?: e que)?(?: eu)? tenho|(?:^|\s)que e que(?: eu)? tenho|o que vou|analise d|resumo d|relatorio/.test(s);
   if (!asks) return null;
+  if (/a seguir|agora\b|proxim/.test(s)) return null;
   if (/wishlist|desejo|gasto|foco|vinted|projeto/.test(s)) return null;
   if (/\bnota\b/.test(s) && !/tarefa|fazer|semana|hoje|agenda|segunda|terca|quarta|quinta|sexta|sabado|domingo|amanha/.test(s)) return null;
   var names = ["segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo", "amanha", "ontem"];
@@ -645,7 +652,7 @@ function planNote(text) {
     }
     return [{ name: "apagar_nota", args: { consulta: name } }];
   }
-  if (title && topics.length) {
+  if (title && topics.length && !/\btarefa|\bevento|\blembrete/.test(s)) {
     return [{ name: "criar_nota", args: { blocos: "titulo: " + title + "; resumo: " + topics.join(", ") } }];
   }
   if (!/\bnota\b/.test(s)) return null;
@@ -659,12 +666,24 @@ function planNote(text) {
   return [{ name: "criar_nota", args: { blocos: blocks.join("; ") } }];
 }
 
+function modelHeard(raw) {
+  return String(raw || "")
+    .replace(/^(?:o|a|os|as|que|um|uma)\s+/i, "")
+    .replace(/\b(?:modelo de sapatilhas|modelo|de sapatilhas|sapatilhas|sapatilha|t[eé]nis)\b/gi, " ")
+    .replace(/[?.!,]+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function planShop(text) {
   var raw = String(text || "").replace(/\s+/g, " ").trim();
   var s = fold(raw);
-  if (/(?:ja chegou|chegou)/.test(s)) {
-    var heard = raw.replace(/^.*?(?:j[aá] chegou|chegou)\s*/i, "").replace(/^(?:o|a|que|um|uma)\s+/i, "");
-    heard = heard.replace(/\b(?:modelo de sapatilhas|modelo|de sapatilhas|sapatilhas|sapatilha)\b/gi, " ").replace(/\s+/g, " ").trim();
+  var lead = /^(?:(?:podes |quero que )?(?:mete|meter|marca|marcar|poe|regista|registar) (?:que|como) )?(?:ja )?cheg(?:ou|aram)\b/.test(s);
+  var tail = /^(?:o |a |os |as )?\S.* (?:ja )?cheg(?:ou|aram)$/.test(s);
+  if ((lead || tail) && !/\b(?:alguma|algum|alguem|quando|quais|qual|o que|encomenda)\b/.test(s)) {
+    var heard = lead
+      ? modelHeard(raw.replace(/^.*?(?:j[aá] )?cheg(?:ou|aram)\s*/i, ""))
+      : modelHeard(raw.replace(/\s+(?:j[aá]\s+)?cheg(?:ou|aram)[?.!]*$/i, ""));
     if (!heard) return [{ name: "perguntar", args: { pergunta: "Martim, qual é o modelo que chegou?" } }];
     return [{ name: "marcar_chegada", args: { projeto: "resale", consulta: heard } }];
   }
@@ -676,9 +695,73 @@ function planShop(text) {
 
 var WEEK_WORD = "segunda|terca|quarta|quinta|sexta|sabado|domingo|amanha|ontem";
 
+var NUM_WORDS = {
+  um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9,
+  dez: 10, onze: 11, doze: 12, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, meia: 0.5,
+};
+
+function countWord(word) {
+  var text = String(word || "").trim();
+  var n = Number(text.replace(",", "."));
+  if (isFinite(n) && n > 0) return n;
+  return NUM_WORDS[fold(text)] || 0;
+}
+
+function reminderMinutes(count, half, unit) {
+  var n = countWord(count);
+  if (!n) return 0;
+  var hours = /^hora/i.test(unit);
+  var minutes = hours ? n * 60 : n;
+  if (half && hours) minutes += 30;
+  return Math.round(minutes);
+}
+
+function cleanReminder(text) {
+  return String(text || "").replace(/^(?:de|para|que|a)\s+/i, "").replace(/[.!?]+$/g, "").trim();
+}
+
+function planReminder(raw) {
+  var text = String(raw || "").replace(/\s+/g, " ").trim();
+  var after = text.match(/^(?:podes\s+)?lembra[\s-]*me\s+(?:daqui\s+a|dentro\s+de|em)\s+(\S+)(\s+e\s+meia)?\s+(minutos?|horas?)(\s+e\s+meia)?\s*(.*)$/i);
+  var before = text.match(/^(?:podes\s+)?lembra[\s-]*me\s+(.+?)\s+(?:daqui\s+a|dentro\s+de)\s+(\S+)(\s+e\s+meia)?\s+(minutos?|horas?)(\s+e\s+meia)?[.!?]*$/i);
+  var minutes = 0;
+  var what = "";
+  if (after) {
+    minutes = reminderMinutes(after[1], after[2] || after[4], after[3]);
+    what = cleanReminder(after[5]);
+  } else if (before) {
+    minutes = reminderMinutes(before[2], before[3] || before[5], before[4]);
+    what = cleanReminder(before[1]);
+  }
+  if (!minutes) return null;
+  if (!what) return [{ name: "perguntar", args: { pergunta: "Martim, lembro-te de quê?" } }];
+  return [{ name: "lembrar", args: { texto: what, minutos: minutes } }];
+}
+
+function planChat(text) {
+  var s = fold(text);
+  if (!s) return null;
+  if (/^(?:ola|bom dia|boa tarde|boa noite|hey|ei)(?: (?:jarvis|sinapse|sina|assistente|martim))?(?: tudo bem)?$/.test(s)) {
+    return [{ name: "bom_dia", args: {} }];
+  }
+  if (/^como (?:e que )?(?:esta|vai|e) o (?:meu )?dia(?: de hoje)?$/.test(s)) return [{ name: "bom_dia", args: {} }];
+  var short = s.split(" ").length <= 7;
+  if (short && /que horas (?:e que )?sao|^diz me as horas$|^horas$/.test(s)) return [{ name: "horas", args: {} }];
+  if (short && /que dia e (?:que e )?hoje|em que dia estamos|que data e hoje|a quantos estamos/.test(s)) {
+    return [{ name: "horas", args: { data: true } }];
+  }
+  if (/(?:o que|que e que)(?: e que)?(?: eu)? (?:tenho|ha|vem) a seguir|qual (?:e )?(?:a )?(?:minha )?proxima (?:coisa|tarefa|reuniao|marcacao)|qual (?:e )?o (?:meu )?proximo evento|o que (?:e que )?(?:eu )?tenho agora|o que (?:e que )?vem agora/.test(s)) {
+    return [{ name: "a_seguir", args: {} }];
+  }
+  if (/^(?:que|quais) (?:sao os )?lembretes|^(?:os )?meus lembretes|^(?:lista|diz me) (?:os )?(?:meus )?lembretes|^que lembretes tenho/.test(s)) {
+    return [{ name: "listar_lembretes", args: {} }];
+  }
+  if (/^(?:desliga|desativa|tira|cala) (?:os |me os )?avisos/.test(s)) return [{ name: "avisos_agenda", args: { ligado: false } }];
+  if (/^(?:liga|ativa|volta a ligar) (?:os |me os )?avisos/.test(s)) return [{ name: "avisos_agenda", args: { ligado: true } }];
+  return planReminder(text);
+}
+
 export function steerVoice(text, calls) {
-  var local = planVoice(text);
-  if (local) return local;
   var s = fold(text);
   if (/\bsemana\b/.test(s) && !new RegExp("\\b(?:" + WEEK_WORD + ")\\b").test(s)) {
     var pointed = false;
@@ -697,6 +780,8 @@ export function steerVoice(text, calls) {
 
 export function planVoice(text) {
   var said = normalizeSpeech(text);
+  var chat = planChat(said);
+  if (chat) return chat;
   var open = planOpen(said);
   if (open) return open;
   var brief = planBrief(said);
@@ -715,25 +800,4 @@ export function planVoice(text) {
     calls = calls.concat(part);
   }
   return calls.length ? calls : null;
-}
-
-export function voiceGroups(text) {
-  var s = fold(text);
-  if (!s) return null;
-  var groups = [];
-  function add(name, hit) {
-    if (hit && groups.indexOf(name) < 0) groups.push(name);
-  }
-  add("Tarefas", /tarefa|inbox|subtarefa|horizonte|prioridade/.test(s) || (/\bconclui/.test(s) && !/evento|foco|estudo/.test(s)));
-  add("Calendário", /evento|agenda|calend|semana|reuniao|dia todo/.test(s));
-  add("Wishlist", /desejo|wishlist/.test(s));
-  add("Financeiro", /gasto|receita|\beuro|dinheiro|saldo/.test(s) && !/resale|resell|sapatilh|loja/.test(s));
-  add("Notas", /\bnota|\bcaderno|\bresumo|\bdocumento/.test(s));
-  add("Foco", /\bfoco|\bestud|\bcronometr|\bpomodoro|\bideia/.test(s));
-  add("Projetos", /\bprojeto|\binvestiment|\binventario|\bmeta\b|\bloja\b|\bresale|\bresell|\bsapatilh|\bchegou\b/.test(s) || (/lucr/.test(s) && /resale|resell|sapatilh|loja|projeto/.test(s)));
-  add("Sinapses", /sinapse/.test(s));
-  add("Vinted", /vinted|vinta/.test(s));
-  if (/estudo/.test(s) && /tarefa/.test(s)) add("Foco", true);
-  if (!groups.length) return null;
-  return groups;
 }

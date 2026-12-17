@@ -3,12 +3,30 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { toolsByGroup } from "../lib/voiceCatalog";
 import { feedVoiceCode } from "../lib/voiceCode";
-import { elevenKey, extraVoices, fetchElevenVoices, fetchPortugalVoices, hasGeminiKey, interpretIdeas, interpretVoice, isElevenVoice, isLocalVoice, localVoiceUri, savedElevenVoice, saveGeminiKey, saveVoiceName, speakPhrase, VOICE_CHOICES, voiceName } from "../lib/voiceGemini";
+import { audioFromBlob, elevenKey, extraVoices, fetchElevenVoices, fetchPortugalVoices, hasGeminiKey, interpretIdeas, interpretVoice, isElevenVoice, isLocalVoice, localVoiceUri, savedElevenVoice, saveGeminiKey, saveVoiceName, speakPhrase, VOICE_CHOICES, voiceName } from "../lib/voiceGemini";
 import { ideasAnswer, normalizeSpeech, pushVoiceMemory, voiceIdeasAsked, voiceKeepAsked, voiceStopAsked, voiceUndoAsked } from "../lib/voiceMatch";
-import { commitIdeas } from "../lib/voiceExecute";
+import { commitIdeas, loadFlatEvents } from "../lib/voiceExecute";
+import { alertLine, alertsOn, eventAlerts, loadAlerted, markAlerted, reminderLine, takeDueReminders } from "../lib/voiceDay";
 import { captureVoiceState, rememberVoiceUndo, undoLastVoice } from "../lib/voiceUndo";
 
 var BRIDGE = "http://127.0.0.1:47321/voz?take=1";
+var SPEED = 1.1;
+
+/** No telemóvel o reconhecimento de voz e a gravação disputam o microfone. */
+function canCapture() {
+  if (typeof navigator === "undefined" || typeof MediaRecorder === "undefined") return false;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
+  return !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+}
+
+function captureMime() {
+  var options = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
+  var i;
+  for (i = 0; i < options.length; i++) {
+    try { if (MediaRecorder.isTypeSupported(options[i])) return options[i]; } catch { /* sem suporte */ }
+  }
+  return "";
+}
 
 var CSS = [
   ".vx-anchor{position:fixed;z-index:80;left:50%;bottom:28px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;width:min(440px,calc(100vw - 28px));pointer-events:none}",
@@ -116,6 +134,10 @@ export default function VoiceCommand() {
   var silenceRef = useRef(0);
   var audioCtxRef = useRef(null);
   var sourceRef = useRef(null);
+  var elementRef = useRef(null);
+  var captureRef = useRef(null);
+  var tickRef = useRef(function() {});
+  var eventsRef = useRef({ at: 0, list: [] });
   phaseRef.current = phase;
 
   function ensureAudio() {
@@ -132,6 +154,14 @@ export default function VoiceCommand() {
     if (source) {
       source.onended = null;
       try { source.stop(); } catch { /* já parado */ }
+    }
+    var element = elementRef.current;
+    elementRef.current = null;
+    if (element) {
+      element.onended = null;
+      element.onerror = null;
+      try { element.pause(); } catch { /* já parado */ }
+      try { if (element.src) URL.revokeObjectURL(element.src); } catch { /* já libertado */ }
     }
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch { /* sem voz */ }
   }
@@ -167,14 +197,73 @@ export default function VoiceCommand() {
     return new Uint8Array(buffer);
   }
 
+  /** Toca mais depressa sem mudar o tom da voz. */
+  function playElement(payload, type, gen) {
+    if (typeof Audio === "undefined" || typeof URL === "undefined" || !URL.createObjectURL) {
+      return Promise.reject(new Error("sem leitor"));
+    }
+    var url = URL.createObjectURL(new Blob([payload], { type: type }));
+    var element = new Audio();
+    element.preservesPitch = true;
+    element.mozPreservesPitch = true;
+    element.webkitPreservesPitch = true;
+    element.defaultPlaybackRate = SPEED;
+    element.playbackRate = SPEED;
+    element.src = url;
+    elementRef.current = element;
+    return new Promise(function(resolve, reject) {
+      var started = false;
+      function release() {
+        URL.revokeObjectURL(url);
+        if (elementRef.current === element) elementRef.current = null;
+      }
+      element.onended = function() { release(); resolve(); };
+      element.onerror = function() {
+        release();
+        if (started) resolve();
+        else reject(new Error("leitor falhou"));
+      };
+      if (talkGen.current !== gen) {
+        release();
+        resolve();
+        return;
+      }
+      var playing;
+      try { playing = element.play(); } catch (error) {
+        release();
+        reject(error);
+        return;
+      }
+      if (playing && playing.then) {
+        playing.then(function() {
+          started = true;
+          element.playbackRate = SPEED;
+        }).catch(function(error) {
+          release();
+          reject(error);
+        });
+      } else {
+        started = true;
+      }
+    });
+  }
+
   function playAudio(audio, gen) {
-    var ctx = ensureAudio();
-    if (!ctx || !audio || !audio.bytes) return Promise.reject(new Error("sem áudio"));
+    if (!audio || !audio.bytes) return Promise.reject(new Error("sem áudio"));
     var bytes = audio.bytes;
     var mime = String(audio.mime || "").toLowerCase();
     var isWav = mime.indexOf("wav") >= 0 || (bytes[0] === 82 && bytes[1] === 73 && bytes[2] === 70 && bytes[3] === 70);
     var isMp3 = mime.indexOf("mpeg") >= 0 || mime.indexOf("mp3") >= 0 || (bytes[0] === 73 && bytes[1] === 68 && bytes[2] === 51);
     var payload = isWav || isMp3 ? bytes : pcmToWav(bytes, 24000);
+    return playElement(payload, isMp3 ? "audio/mpeg" : "audio/wav", gen).catch(function() {
+      if (talkGen.current !== gen) return;
+      return playBuffer(payload, gen);
+    });
+  }
+
+  function playBuffer(payload, gen) {
+    var ctx = ensureAudio();
+    if (!ctx) return Promise.reject(new Error("sem áudio"));
     var copy = payload.buffer.slice(payload.byteOffset, payload.byteOffset + payload.byteLength);
     var ready = ctx.state === "suspended" ? ctx.resume() : Promise.resolve();
     return ready.then(function() {
@@ -183,7 +272,7 @@ export default function VoiceCommand() {
       if (talkGen.current !== gen) return;
       var source = ctx.createBufferSource();
       source.buffer = buffer;
-      source.playbackRate.value = 0.92;
+      source.playbackRate.value = 1;
       source.connect(ctx.destination);
       sourceRef.current = source;
       return new Promise(function(resolve) {
@@ -293,7 +382,7 @@ export default function VoiceCommand() {
     setIdeaText(proposal && proposal.fala ? proposal.fala : "");
   }
 
-  function handleIdeas(said) {
+  function handleIdeas(said, heard) {
     var pending = (ideasRef.current.tarefas || []).length + (ideasRef.current.notas || []).length;
     var answer = pending ? ideasAnswer(said) : "";
     if (answer === "nao") {
@@ -325,7 +414,9 @@ export default function VoiceCommand() {
     phaseRef.current = "think";
     setPhase("think");
     setText(said);
-    interpretIdeas(said).then(function(next) {
+    Promise.resolve(heard).then(function(audio) {
+      return interpretIdeas(said, audio);
+    }).then(function(next) {
       showIdeas(next);
       speakThenListen(next.fala);
     }).catch(function(error) {
@@ -415,6 +506,80 @@ export default function VoiceCommand() {
     try { rec.abort(); } catch { try { rec.stop(); } catch { /* já fechado */ } }
   }
 
+  /** Grava o pedido em paralelo, para o Gemini ouvir o que foi dito e não só a transcrição. */
+  function startCapture() {
+    dropCapture();
+    if (!canCapture() || !hasGeminiKey()) return;
+    var token = { chunks: [], rec: null, stream: null, mime: "" };
+    captureRef.current = token;
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function(stream) {
+      if (captureRef.current !== token) {
+        stream.getTracks().forEach(function(track) { track.stop(); });
+        return;
+      }
+      var mime = captureMime();
+      var rec;
+      try {
+        rec = mime ? new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 32000 }) : new MediaRecorder(stream);
+      } catch {
+        stream.getTracks().forEach(function(track) { track.stop(); });
+        if (captureRef.current === token) captureRef.current = null;
+        return;
+      }
+      token.stream = stream;
+      token.rec = rec;
+      token.mime = rec.mimeType || mime || "audio/webm";
+      rec.ondataavailable = function(event) {
+        if (event.data && event.data.size) token.chunks.push(event.data);
+      };
+      try { rec.start(250); } catch {
+        stream.getTracks().forEach(function(track) { track.stop(); });
+        if (captureRef.current === token) captureRef.current = null;
+      }
+    }).catch(function() {
+      if (captureRef.current === token) captureRef.current = null;
+    });
+  }
+
+  function closeCapture(token, keep) {
+    return new Promise(function(resolve) {
+      var settled = false;
+      function settle() {
+        if (settled) return;
+        settled = true;
+        if (token.stream) token.stream.getTracks().forEach(function(track) { track.stop(); });
+        resolve(keep && token.chunks.length ? new Blob(token.chunks, { type: token.mime || "audio/webm" }) : null);
+      }
+      var rec = token.rec;
+      if (!rec || rec.state === "inactive") {
+        settle();
+        return;
+      }
+      var timer = setTimeout(settle, 900);
+      rec.onstop = function() {
+        clearTimeout(timer);
+        settle();
+      };
+      try { rec.stop(); } catch {
+        clearTimeout(timer);
+        settle();
+      }
+    });
+  }
+
+  function takeCapture() {
+    var token = captureRef.current;
+    captureRef.current = null;
+    if (!token) return Promise.resolve(null);
+    return closeCapture(token, true).then(audioFromBlob).catch(function() { return null; });
+  }
+
+  function dropCapture() {
+    var token = captureRef.current;
+    captureRef.current = null;
+    if (token) closeCapture(token, false);
+  }
+
   function finish(send) {
     if (phaseRef.current === "idle" && !recRef.current) return;
     replyModeRef.current = false;
@@ -427,12 +592,14 @@ export default function VoiceCommand() {
     liveRef.current = "";
     setText("");
     setPhase("idle");
+    if (!send || !said) dropCapture();
     if (!send) return;
     if (!said) {
       pushToast("Não ouvi nada.", true);
       followStay();
       return;
     }
+    var heard = takeCapture();
     if (voiceStopAsked(said)) {
       setStay(false);
       clearIdeas();
@@ -449,7 +616,7 @@ export default function VoiceCommand() {
       return;
     }
     if (ideasRef.current.on) {
-      handleIdeas(said);
+      handleIdeas(said, heard);
       return;
     }
     if (voiceKeepAsked(said)) {
@@ -477,10 +644,11 @@ export default function VoiceCommand() {
     phaseRef.current = "think";
     setPhase("think");
     setText(said);
-    captureVoiceState().then(function(before) {
+    Promise.all([captureVoiceState(), heard]).then(function(ready) {
+      var before = ready[0];
       var pendingQuestion = dialogueRef.current.length > 0;
       var history = pendingQuestion ? dialogueRef.current.slice() : memoryRef.current.slice();
-      interpretVoice(said, history, pendingQuestion).then(function(result) {
+      interpretVoice(said, history, pendingQuestion, ready[1]).then(function(result) {
         captureVoiceState().then(function(after) {
           rememberVoiceUndo(before, after);
           applyVoice(said, result);
@@ -609,7 +777,9 @@ export default function VoiceCommand() {
       phaseRef.current = "idle";
       setPhase("idle");
       pushToast("Não consegui ligar o microfone.", true);
+      return;
     }
+    startCapture();
   }
 
   function startReply() {
@@ -634,7 +804,9 @@ export default function VoiceCommand() {
       phaseRef.current = "idle";
       setPhase("idle");
       pushToast("Não consegui ligar o microfone.", true);
+      return;
     }
+    startCapture();
   }
 
   function toggle() {
@@ -683,6 +855,58 @@ export default function VoiceCommand() {
       window.removeEventListener("keydown", onKeyDown, true);
       stopSpeaking();
       cleanupRec();
+      dropCapture();
+    };
+  }, []);
+
+  function speaking() {
+    return !!(sourceRef.current || elementRef.current);
+  }
+
+  function dayEvents() {
+    var cached = eventsRef.current;
+    if (Date.now() - cached.at < 120000) return Promise.resolve(cached.list);
+    return loadFlatEvents().then(function(list) {
+      eventsRef.current = { at: Date.now(), list: list || [] };
+      return eventsRef.current.list;
+    });
+  }
+
+  /** Lembretes e avisos da agenda, só quando não está a ouvir, a pensar nem a falar. */
+  function tick() {
+    if (phaseRef.current !== "idle" || speaking()) return;
+    var nowMs = Date.now();
+    var due = takeDueReminders(nowMs);
+    if (due.length) {
+      var line = reminderLine(due, nowMs);
+      pushToast(line, false);
+      say(line);
+      return;
+    }
+    if (!alertsOn()) return;
+    dayEvents().then(function(list) {
+      if (phaseRef.current !== "idle" || speaking()) return;
+      var now = Date.now();
+      var alerts = eventAlerts(list, now, loadAlerted());
+      if (!alerts.length) return;
+      markAlerted(alerts, now);
+      var heads = alertLine(alerts);
+      pushToast(heads, false);
+      say(heads);
+    }).catch(function() {});
+  }
+
+  tickRef.current = tick;
+
+  useEffect(function() {
+    var first = setTimeout(function() { tickRef.current(); }, 4000);
+    var timer = setInterval(function() { tickRef.current(); }, 15000);
+    function onCalendar() { eventsRef.current = { at: 0, list: [] }; }
+    window.addEventListener("focus", onCalendar);
+    return function() {
+      clearTimeout(first);
+      clearInterval(timer);
+      window.removeEventListener("focus", onCalendar);
     };
   }, []);
 
@@ -780,7 +1004,7 @@ export default function VoiceCommand() {
         {help ? (
           <div className="vx-sheet" role="dialog" aria-label="Comandos de voz">
             <h2>Comandos de voz</h2>
-            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. Podes pedir duas ou três coisas na mesma frase. Se houver dúvida, ela pergunta antes de fazer. Pergunta o que tens hoje, numa sexta, ou esta semana: abre-se o relatório e ela explica-o. Lembra-se das últimas falas, e um pedido novo não repete o anterior. Diz «quero organizar ideias» para falares à vontade: ela sugere tarefas e notas, e só grava quando disseres que sim. «Continua a falar comigo» deixa-o à escuta sem clicar. «Pára» acaba. «Volta atrás» anula o último pedido. A voz Séria é de Portugal e é gratuita. Enquanto fala, o microfone está fechado.</p>
+            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. Podes pedir duas ou três coisas na mesma frase. Se houver dúvida, ela pergunta antes de fazer. Pergunta o que tens hoje, numa sexta, ou esta semana: abre-se o relatório e ela explica-o. Lembra-se das últimas falas, e um pedido novo não repete o anterior. Diz «quero organizar ideias» para falares à vontade: ela sugere tarefas e notas, e só grava quando disseres que sim. «Continua a falar comigo» deixa-o à escuta sem clicar. «Pára» acaba. «Volta atrás» anula o último pedido. «Bom dia» diz-te a hora, o que vem a seguir e as tarefas de hoje. «O que tenho a seguir» diz o próximo evento. «Lembra-me daqui a 20 minutos de…» ou «lembra-me às 18h de…» avisa-te em voz alta, com o site aberto. Dez minutos antes de cada evento também avisa; «desliga os avisos» cala isso. Também responde a perguntas e dá conselhos sobre o dia. No computador, ela ouve a gravação do que disseste e não só a transcrição. A voz Séria é de Portugal e é gratuita. Enquanto fala, o microfone está fechado.</p>
             <div className="vx-voices" role="group" aria-label="Voz da IA">
               {VOICE_CHOICES.concat(elevenVoices).concat(extra).map(function(choice) {
                 return (

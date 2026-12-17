@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bestMatch, fuzzyNameMatch, ideasAnswer, normalizeSpeech, planVoice, pushVoiceMemory, voiceContinues, voiceGroups, voiceIdeasAsked } from "../src/lib/voiceMatch.js";
+import { bestMatch, fuzzyNameMatch, ideasAnswer, normalizeSpeech, normTime, planVoice, pushVoiceMemory, steerVoice, voiceContinues, voiceIdeasAsked } from "../src/lib/voiceMatch.js";
 
 test("concluir a inbox e o hoje e depois apagar o concluído são duas ações", function() {
   assert.deepEqual(
@@ -94,9 +94,58 @@ test("chegada de um modelo e lucro do resale não vão para o financeiro", funct
   );
   assert.equal(found.ambiguous, false);
   assert.equal(found.item.nome, "Nike Dunk Low Panda");
-  var groups = voiceGroups("quanto lucro fez o resale");
-  assert.ok(groups.indexOf("Projetos") >= 0);
-  assert.equal(groups.indexOf("Financeiro"), -1);
+  assert.deepEqual(planVoice("o air jordan 4 já chegou"), [
+    { name: "marcar_chegada", args: { projeto: "resale", consulta: "air jordan 4" } },
+  ]);
+  assert.equal(planVoice("já chegou alguma encomenda"), null);
+});
+
+test("um pedido de ação não é apanhado pelo relatório", function() {
+  assert.equal(planVoice("conclui a tarefa do relatório de hoje"), null);
+  assert.equal(planVoice("cria uma tarefa para fazer o relatório de sexta"), null);
+  assert.equal(planVoice("mete na agenda o que tenho de fazer amanhã às 10h"), null);
+  assert.deepEqual(planVoice("abre o relatório"), [
+    { name: "o_que_tenho_hoje", args: { periodo: "hoje" } },
+  ]);
+});
+
+test("o dia a dia responde logo, sem esperar pelo Gemini", function() {
+  assert.deepEqual(planVoice("bom dia"), [{ name: "bom_dia", args: {} }]);
+  assert.deepEqual(planVoice("Boa noite, Jarvis"), [{ name: "bom_dia", args: {} }]);
+  assert.deepEqual(planVoice("como está o meu dia"), [{ name: "bom_dia", args: {} }]);
+  assert.deepEqual(planVoice("que horas são?"), [{ name: "horas", args: {} }]);
+  assert.deepEqual(planVoice("que dia é hoje"), [{ name: "horas", args: { data: true } }]);
+  assert.deepEqual(planVoice("o que é que eu tenho a seguir"), [{ name: "a_seguir", args: {} }]);
+  assert.deepEqual(planVoice("qual é a próxima reunião"), [{ name: "a_seguir", args: {} }]);
+  assert.deepEqual(planVoice("desliga os avisos"), [{ name: "avisos_agenda", args: { ligado: false } }]);
+  assert.deepEqual(planVoice("que lembretes tenho"), [{ name: "listar_lembretes", args: {} }]);
+});
+
+test("lembra-me daqui a pouco marca um lembrete com os minutos certos", function() {
+  assert.deepEqual(planVoice("lembra-me daqui a 20 minutos de tirar a roupa da máquina"), [
+    { name: "lembrar", args: { texto: "tirar a roupa da máquina", minutos: 20 } },
+  ]);
+  assert.deepEqual(planVoice("lembra-me de ligar à mãe daqui a meia hora"), [
+    { name: "lembrar", args: { texto: "ligar à mãe", minutos: 30 } },
+  ]);
+  assert.deepEqual(planVoice("lembra-me daqui a uma hora e meia de ir buscar o carro"), [
+    { name: "lembrar", args: { texto: "ir buscar o carro", minutos: 90 } },
+  ]);
+  assert.deepEqual(planVoice("lembra-me daqui a 10 minutos"), [
+    { name: "perguntar", args: { pergunta: "Martim, lembro-te de quê?" } },
+  ]);
+  assert.equal(planVoice("lembra-me às 18h de ligar ao banco"), null);
+  assert.equal(normTime("18h"), "18:00");
+  assert.equal(normTime("18h30"), "18:30");
+});
+
+test("a correção da semana não troca a escolha do Gemini por um atalho", function() {
+  var calls = [{ name: "o_que_tenho_hoje", args: { periodo: "dia", dia: "hoje" } }];
+  assert.deepEqual(steerVoice("e esta semana o que tenho", calls), [
+    { name: "o_que_tenho_hoje", args: { periodo: "semana" } },
+  ]);
+  var answer = [{ name: "apagar_nota", args: { consulta: "treino" } }];
+  assert.deepEqual(steerVoice("a do treino", answer), answer);
 });
 
 test("vinta é a Vinted e o projeto de sapatilhas abre pelo nome", function() {
@@ -132,12 +181,4 @@ test("organizar ideias pede confirmação antes de gravar", function() {
   assert.equal(ideasAnswer("nas tarefas"), "tarefas");
   assert.equal(ideasAnswer("põe isto nas notas"), "notas");
   assert.equal(ideasAnswer("amanhã tenho de ligar ao banco"), "");
-});
-
-test("um pedido de tarefas não leva as ferramentas do resto da app", function() {
-  assert.deepEqual(voiceGroups("conclui a tarefa do relatório"), ["Tarefas"]);
-  var both = voiceGroups("cria uma tarefa leite e um evento amanhã");
-  assert.ok(both.indexOf("Tarefas") >= 0);
-  assert.ok(both.indexOf("Calendário") >= 0);
-  assert.equal(voiceGroups("olá"), null);
 });

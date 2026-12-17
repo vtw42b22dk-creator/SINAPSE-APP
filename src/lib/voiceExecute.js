@@ -11,6 +11,7 @@ import * as synapseStore from "./synapseStore";
 import * as projectModuleStore from "./projectModuleStore";
 import * as vintedStore from "./vintedStore";
 import { buildBrief } from "./voiceBrief";
+import { addReminder, alertsOn, ALERT_MINUTES, dayGlance, loadReminders, nextUp, reminderAt, reminderWhen, saveReminders, setAlertsOn, spokenClock } from "./voiceDay";
 import { emitSync } from "./syncEvents";
 import { pauseCloudPull } from "./cloudSyncGuard";
 import { uid } from "./cloudStore";
@@ -1990,6 +1991,84 @@ async function oQueTenhoHoje(args) {
   return done(toast, [], { navigate: "/relatorio", speech: report.spoken });
 }
 
+export async function loadFlatEvents() {
+  return flatEvents(await calendarStore.loadEvents());
+}
+
+async function dayData() {
+  var tasks = await safeList(function() { return tasksStore.loadTasksLocal(); });
+  var events = [];
+  try { events = await loadFlatEvents(); } catch (e) {}
+  return { tasks: tasks, events: events, now: lisbonNow() };
+}
+
+async function bomDia() {
+  var data = await dayData();
+  var line = dayGlance(data.tasks, data.events, data.now.iso, data.now.time);
+  return done(line.split(". ")[0] + ".", [], { speech: line });
+}
+
+async function aSeguir() {
+  var data = await dayData();
+  var line = nextUp(data.tasks, data.events, data.now.iso, data.now.time);
+  return done(line, [], { speech: line });
+}
+
+function horas(args) {
+  var now = lisbonNow();
+  var date = new Intl.DateTimeFormat("pt-PT", { timeZone: "Europe/Lisbon", weekday: "long", day: "numeric", month: "long" }).format(new Date());
+  if (args && args.data) return done("Hoje é " + date + ".", [], { speech: "Hoje é " + date + "." });
+  return done("São " + now.time + ".", [], { speech: "São " + spokenClock(now.time) + ", " + date + "." });
+}
+
+function lembrar(args) {
+  var text = String(args.texto || "").trim();
+  if (!text) return perguntar({ pergunta: "Martim, lembro-te de quê?" });
+  var nowMs = Date.now();
+  var at = reminderAt(args, nowMs);
+  if (!isFinite(at)) return perguntar({ pergunta: "Martim, a que horas te lembro?" });
+  if (at <= nowMs) return fail("Essa hora já passou.");
+  var item = addReminder(text, at, nowMs);
+  var line = "Combinado. " + cap(reminderWhen(item.at, nowMs)) + " lembro-te de " + item.text + ".";
+  return done(line, [], { speech: line });
+}
+
+function cap(text) {
+  var value = String(text || "");
+  return value ? value.charAt(0).toUpperCase() + value.slice(1) : "";
+}
+
+function listarLembretes() {
+  var list = loadReminders();
+  if (!list.length) return done("Não tens lembretes marcados.", []);
+  var nowMs = Date.now();
+  var lines = list.slice(0, 6).map(function(item) { return reminderWhen(item.at, nowMs) + ", " + item.text; });
+  var more = list.length > 6 ? " E mais " + (list.length - 6) + "." : "";
+  var head = list.length === 1 ? "Tens um lembrete: " : "Tens " + list.length + " lembretes: ";
+  return done(head + lines.join("; ") + "." + more, []);
+}
+
+function cancelarLembrete(args) {
+  var list = loadReminders();
+  if (!list.length) return done("Não tens lembretes marcados.", []);
+  var query = String(args.consulta || "").trim();
+  if (!query || /^(todos|tudo|todos os lembretes|os lembretes)$/.test(fold(query))) {
+    if (!query && list.length > 1) return perguntar({ pergunta: "Martim, qual dos lembretes cancelo?" });
+    saveReminders(query ? [] : list.slice(1));
+    return done(query ? "Cancelei os lembretes todos." : "Cancelei o lembrete «" + list[0].text + "».", []);
+  }
+  var picked = pickOne(list, query, function(item) { return item.text; }, "lembrete");
+  if (picked.error) return fail(picked.error);
+  saveReminders(list.filter(function(item) { return item.id !== picked.item.id; }));
+  return done("Cancelei o lembrete «" + picked.item.text + "».", []);
+}
+
+function avisosAgenda(args) {
+  var on = args.ligado !== false && !/^(false|nao|desliga)/.test(fold(args.ligado));
+  setAlertsOn(on);
+  return done(on ? "Ligado. Aviso-te " + ALERT_MINUTES + " minutos antes de cada evento." : "Desliguei os avisos da agenda.", []);
+}
+
 export async function commitIdeas(proposal, which) {
   var bag = proposal || {};
   var tasks = which === "notas" ? [] : (bag.tarefas || []);
@@ -2130,6 +2209,13 @@ var HANDLERS = {
   mostrar_modulo: mostrarModulo,
   o_que_tenho_hoje: oQueTenhoHoje,
   procurar: procurar,
+  bom_dia: bomDia,
+  a_seguir: aSeguir,
+  horas: horas,
+  lembrar: lembrar,
+  listar_lembretes: listarLembretes,
+  cancelar_lembrete: cancelarLembrete,
+  avisos_agenda: avisosAgenda,
 };
 
 function lineOf(id, title, extra) {
@@ -2156,6 +2242,8 @@ export async function buildVoiceContext() {
     focusStore.loadProjects().catch(function() { return []; }),
     wishlistStore.loadItemsLocal().catch(function() { return []; }),
     journalStore.loadSpacesLocal().catch(function() { return []; }),
+    journalStore.loadBlocksLocal().catch(function() { return []; }),
+    resaleStock().catch(function() { return null; }),
   ]);
   var allTasks = loaded[0] || [];
   var counts = { inbox: 0, today: 0, long: 0, done: 0, longdone: 0 };
@@ -2177,13 +2265,15 @@ export async function buildVoiceContext() {
     if (tasks.length > 40) lines.push("… mais " + (tasks.length - 40) + " tarefas abertas.");
   } catch (e) {}
   try {
-    var today = now.iso;
-    var tomorrow = addDays(today, 1);
+    var tomorrow = addDays(now.iso, 1);
+    var lastDay = tomorrow > thisWeek.end ? tomorrow : thisWeek.end;
     var upcoming = flatEvents(loaded[1]).filter(function(ev) {
-      return ev.day_key === today || ev.day_key === tomorrow;
+      return ev.day_key >= now.iso && ev.day_key <= lastDay;
+    }).sort(function(a, b) {
+      return a.day_key < b.day_key ? -1 : a.day_key > b.day_key ? 1 : String(a.time || "").localeCompare(String(b.time || ""));
     });
-    lines.push("Eventos de hoje e amanhã (" + upcoming.length + "):");
-    upcoming.slice(0, 20).forEach(function(ev) {
+    lines.push("Eventos de hoje até " + lastDay + " (" + upcoming.length + "):");
+    upcoming.slice(0, 40).forEach(function(ev) {
       lines.push(lineOf(ev.id, ev.title, ev.day_key + " " + eventPhrase(ev)));
     });
   } catch (e) {}
@@ -2208,7 +2298,37 @@ export async function buildVoiceContext() {
     var spaces = loaded[5] || [];
     lines.push("Cadernos de notas: " + spaces.slice(0, 12).map(function(space) { return space.title; }).join("; "));
   } catch (e) {}
+  try {
+    var titles = (loaded[6] || []).filter(function(block) { return block && block.type === "title"; }).map(function(block) {
+      return clip(stripHtml(block.content), 60);
+    }).filter(Boolean);
+    if (titles.length) lines.push("Títulos de notas: " + titles.slice(-30).join("; "));
+  } catch (e) {}
+  try {
+    var shop = loaded[7];
+    if (shop && shop.names.length) lines.push("Modelos na loja do " + shop.project + " (por vender): " + shop.names.join("; "));
+  } catch (e) {}
+  try {
+    var reminders = loadReminders();
+    var nowMs = Date.now();
+    if (reminders.length) {
+      lines.push("Lembretes marcados: " + reminders.slice(0, 10).map(function(item) {
+        return reminderWhen(item.at, nowMs) + ", " + item.text;
+      }).join("; "));
+    }
+    lines.push("Avisos antes dos eventos: " + (alertsOn() ? "ligados" : "desligados") + ".");
+  } catch (e) {}
   return lines.join("\n");
+}
+
+async function resaleStock() {
+  var picked = await resaleProject();
+  if (picked.error) return null;
+  var data = await projectModuleStore.loadStock(picked.item.id);
+  var names = ((data && data.items) || []).filter(function(item) {
+    return item && item.nome && item.status !== "Vendido";
+  }).map(function(item) { return clip(item.nome, 50) + (item.chegou ? " (chegou)" : ""); });
+  return { project: picked.item.name, names: names.slice(0, 40) };
 }
 
 function clarify(result) {
