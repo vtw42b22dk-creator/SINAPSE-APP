@@ -1,6 +1,7 @@
 /* eslint-disable no-empty */
 import { fetchRemoteState, readLocal, replaceRows, writeLocal } from "./cloudStore";
 import { mergeWords, saveWordEntries, wordEntries } from "./voicePrefs";
+import { applyVaultRow, isVaultRow } from "./keyVault";
 
 var KEY = "user-prefs-v1";
 var TABLE = "user_prefs";
@@ -208,10 +209,12 @@ export async function pullPrefs() {
   if (memory && (memory.updated || 0) > (localRow.updated || 0)) localRow = memory;
 
   var remoteRow = emptyPrefs();
-  var state = await fetchRemoteState(TABLE, normalizePrefs);
+  var state = await fetchRemoteState(TABLE);
   if (state.authoritative) {
     var found = (state.rows || []).find(function(row) { return row && row.id === ROW_ID; });
     if (found) remoteRow = normalizePrefs(found);
+    var vault = (state.rows || []).find(isVaultRow);
+    if (vault) applyVaultRow(vault).catch(function() {});
   } else {
     memory = localRow;
     return localRow;

@@ -1,6 +1,8 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabase";
+import { unlockVault } from "./keyVault";
+import { clearSessionEnd, noteManualSignOut } from "./sessionWatch";
 
 var AuthContext = createContext(null);
 var EMAIL_KEY = "sinapse-email";
@@ -84,7 +86,9 @@ export function AuthProvider(props) {
     var res = await supabase.auth.signInWithPassword({ email: email, password: password });
     if (!res.error && res.data && res.data.session) {
       lembrarEmail(email);
+      clearSessionEnd();
       setSession(res.data.session);
+      unlockVault(password).catch(function() {});
     }
     return res;
   }
@@ -93,12 +97,16 @@ export function AuthProvider(props) {
     if (!supabase) throw new Error("Supabase não está configurado.");
     var res = await supabase.auth.signUp({ email: email, password: password });
     if (!res.error) lembrarEmail(email);
-    if (!res.error && res.data && res.data.session) setSession(res.data.session);
+    if (!res.error && res.data && res.data.session) {
+      setSession(res.data.session);
+      unlockVault(password).catch(function() {});
+    }
     return res;
   }
 
   async function signOut() {
     if (!supabase) return;
+    noteManualSignOut();
     await supabase.auth.signOut({ scope: "local" });
     setSession(null);
   }

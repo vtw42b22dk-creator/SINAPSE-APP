@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { emailLembrado, lembrarEmail, useAuth } from "../lib/AuthContext";
 import { COLORS, MODULE_COLORS, moduleGlow, MODULE_GLOW_CSS } from "../lib/theme";
 import { PageLoader } from "./PageLoader";
+import { SESSION_END_EVENT, sessionEnd, sessionEndText } from "../lib/sessionWatch";
 
 export default function AuthGate(props) {
   var auth = useAuth();
@@ -20,6 +21,16 @@ export default function AuthGate(props) {
   var agoraS = useState(Date.now());
   var agora = agoraS[0], setAgora = agoraS[1];
   var falta = Math.max(0, Math.ceil((esperaAte - agora) / 1000));
+  var vistoS = useState(0);
+  var setVisto = vistoS[1];
+  var fim = sessionEnd();
+  var porque = sessionEndText(fim);
+
+  useEffect(function() {
+    function mudou() { setVisto(function(n) { return n + 1; }); }
+    window.addEventListener(SESSION_END_EVENT, mudou);
+    return function() { window.removeEventListener(SESSION_END_EVENT, mudou); };
+  }, [setVisto]);
 
   useEffect(function() {
     if (esperaAte <= Date.now()) return;
@@ -96,6 +107,11 @@ export default function AuthGate(props) {
         <p className="ag-lead">
           Sincroniza calendário, tarefas, sinapses e notas entre dispositivos.
         </p>
+        {porque ? (
+          <p className="ag-why">
+            <strong>Saíste da conta {quando(fim.at)}.</strong> {porque}
+          </p>
+        ) : null}
         <label className="ag-field">
           <span>Email</span>
           <input value={email} onChange={function(e) { setEmail(e.target.value); }} type="email" required autoComplete="email" />
@@ -125,6 +141,13 @@ export default function AuthGate(props) {
 }
 
 var ESPERA_KEY = "sinapse-login-espera";
+
+function quando(at) {
+  var d = new Date(at);
+  var hora = d.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
+  var hoje = new Date().toDateString() === d.toDateString();
+  return hoje ? "hoje às " + hora : "a " + d.toLocaleDateString("pt-PT", { day: "numeric", month: "short" }) + " às " + hora;
+}
 
 function lerEspera() {
   try { return Number(localStorage.getItem(ESPERA_KEY) || 0); } catch (e) { return 0; }
@@ -180,6 +203,8 @@ var AUTH_CSS = [
   ".ag-title{font-family:'Syne',sans-serif;font-size:clamp(36px,6vw,52px);margin:0 0 12px;",
   "font-weight:700;letter-spacing:-0.05em;line-height:.95;color:#fff}",
   ".ag-lead{font-size:15px;color:rgba(255,255,255,.65);line-height:1.65;margin:0 0 40px;max-width:34ch}",
+  ".ag-why{margin:-24px 0 28px;padding:12px 14px;border-radius:16px;background:rgba(255,190,90,.1);color:rgba(255,255,255,.78);font-size:13px;line-height:1.55}",
+  ".ag-why strong{color:#fff;font-weight:600}",
   ".ag-field{display:block;margin:0 0 22px}",
   ".ag-field span{display:block;font-family:'Manrope',sans-serif;font-size:10px;letter-spacing:1.8px;",
   "text-transform:uppercase;color:rgba(255,255,255,.45);margin-bottom:8px}",

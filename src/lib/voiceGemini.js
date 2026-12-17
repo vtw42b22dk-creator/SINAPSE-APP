@@ -2,6 +2,7 @@ import { geminiDeclarations } from "./voiceCatalog";
 import { buildVoiceContext, executeVoiceCalls } from "./voiceExecute";
 import { lisbonNow, normalizeSpeech, parseElevenVoice, planVoice, steerVoice, voiceContinues, voicesFromLibrary } from "./voiceMatch";
 import { countLine, normalizePlanItems, PLAN_ITEMS_SCHEMA } from "./voicePlan";
+import { noteKeyChange } from "./keyVault";
 
 var KEY_STORAGE = "sinapse-gemini-key";
 var VOICE_STORAGE = "sinapse-voice";
@@ -53,6 +54,7 @@ export function saveElevenKey(value) {
     if (next) localStorage.setItem(ELEVEN_KEY, next);
     else localStorage.removeItem(ELEVEN_KEY);
   } catch { return ""; }
+  noteKeyChange("eleven");
   return next;
 }
 
@@ -142,6 +144,7 @@ export function saveGeminiKey(value) {
   } catch {
     return "";
   }
+  noteKeyChange("gemini");
   return next;
 }
 

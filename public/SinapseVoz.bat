@@ -184,12 +184,28 @@ namespace SinapseVoz {
       AttachThreadInput(foreThread, ours, false);
     }
 
+    static string ChromePath() {
+      string[] roots = new string[] {
+        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
+      };
+      foreach (string root in roots) {
+        if (String.IsNullOrEmpty(root)) continue;
+        string path = System.IO.Path.Combine(root, "Google\\Chrome\\Application\\chrome.exe");
+        if (System.IO.File.Exists(path)) return path;
+      }
+      return null;
+    }
+
     static void ArmToggle() {
       found = IntPtr.Zero;
       EnumWindows(enumProc, IntPtr.Zero);
       if (found == IntPtr.Zero) {
+        string url = "https://vtw42b22dk-creator.github.io/SINAPSE-APP/?voz=1#/";
         try {
-          ProcessStartInfo info = new ProcessStartInfo("https://vtw42b22dk-creator.github.io/SINAPSE-APP/?voz=1#/");
+          string chrome = ChromePath();
+          ProcessStartInfo info = chrome != null ? new ProcessStartInfo(chrome, url) : new ProcessStartInfo(url);
           info.UseShellExecute = true;
           Process.Start(info);
         } catch { }
