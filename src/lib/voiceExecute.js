@@ -12,6 +12,7 @@ import * as projectModuleStore from "./projectModuleStore";
 import * as vintedStore from "./vintedStore";
 import { buildBrief } from "./voiceBrief";
 import { addReminder, alertsOn, ALERT_MINUTES, dayGlance, loadReminders, nextUp, reminderAt, reminderWhen, saveReminders, setAlertsOn, spokenClock } from "./voiceDay";
+import { nextSpeed, saveVoiceSpeed, setWakeOn, SPEED_MAX, SPEED_MIN, speedLabel, voiceSpeed, wakeOn, wakeSupported } from "./voicePrefs";
 import { emitSync } from "./syncEvents";
 import { pauseCloudPull } from "./cloudSyncGuard";
 import { uid } from "./cloudStore";
@@ -2069,6 +2070,26 @@ function avisosAgenda(args) {
   return done(on ? "Ligado. Aviso-te " + ALERT_MINUTES + " minutos antes de cada evento." : "Desliguei os avisos da agenda.", []);
 }
 
+function velocidadeVoz(args) {
+  var asked = fold(args.mudanca);
+  var change = /normal|habitual/.test(asked) ? "normal" : /menos|devagar|lento|abranda/.test(asked) ? "menos" : "mais";
+  var current = voiceSpeed();
+  var next = saveVoiceSpeed(nextSpeed(current, change));
+  if (next === current) {
+    var edge = change === "normal" ? "Já estou na velocidade normal." : next >= SPEED_MAX ? "Já estou no mais rápido que consigo." : next <= SPEED_MIN ? "Já estou no mais devagar que consigo." : "Já estou a essa velocidade.";
+    return done(edge, [], { speech: edge });
+  }
+  return done("Velocidade da voz: " + speedLabel(next) + ".", [], { speech: "Passo a falar assim, Martim." });
+}
+
+function ouvirJarvis(args) {
+  var on = args.ligado !== false && !/^(false|nao|desliga)/.test(fold(args.ligado));
+  if (on && !wakeSupported()) return fail("Só consigo ficar à escuta de «Jarvis» no computador, com o Chrome.");
+  setWakeOn(on);
+  if (on) return done("Fico à escuta. Diz «Jarvis» e o pedido.", [], { speech: "Fico à escuta, Martim. Basta dizer Jarvis." });
+  return done("Deixei de ouvir «Jarvis». Usa o 0sina.", [], { speech: "Deixei de ouvir. Quando precisares, escreve 0sina." });
+}
+
 export async function commitIdeas(proposal, which) {
   var bag = proposal || {};
   var tasks = which === "notas" ? [] : (bag.tarefas || []);
@@ -2216,6 +2237,8 @@ var HANDLERS = {
   listar_lembretes: listarLembretes,
   cancelar_lembrete: cancelarLembrete,
   avisos_agenda: avisosAgenda,
+  velocidade_voz: velocidadeVoz,
+  ouvir_jarvis: ouvirJarvis,
 };
 
 function lineOf(id, title, extra) {
@@ -2317,6 +2340,7 @@ export async function buildVoiceContext() {
       }).join("; "));
     }
     lines.push("Avisos antes dos eventos: " + (alertsOn() ? "ligados" : "desligados") + ".");
+    lines.push("Velocidade da voz: " + speedLabel(voiceSpeed()) + ". À escuta de «Jarvis»: " + (wakeOn() ? "sim" : "não") + ".");
   } catch (e) {}
   return lines.join("\n");
 }

@@ -470,9 +470,36 @@ export function voiceUndoAsked(text) {
   return /volta atras|voltar atras|nao era isso|desfaz isso|desfaz a ultima|desfaz o ultimo/.test(s);
 }
 
+var WAKE_WORD = "jarvis|jarviz|jarves|jarvas|jarbis|jarbas|javis|jervis|djarvis|giarvis|charvis";
+var WAKE_RE = new RegExp("\\b(?:" + WAKE_WORD + ")\\b");
+
+/** Minúsculas sem acentos, com o mesmo comprimento, para cortar o texto original na mesma posição. */
+function foldSameLength(raw) {
+  var out = "";
+  var i;
+  for (i = 0; i < raw.length; i++) out += raw.charAt(i).toLowerCase().normalize("NFD").charAt(0) || " ";
+  return out;
+}
+
+/**
+ * Separa «Jarvis» do pedido que vem a seguir. Só conta até à terceira palavra da frase,
+ * para não acordar com conversa que fala do Jarvis.
+ */
+export function wakeSplit(text) {
+  var raw = String(text || "");
+  var hit = new RegExp("(^|[^a-z0-9])(" + WAKE_WORD + ")(?![a-z0-9])").exec(foldSameLength(raw));
+  if (!hit) return null;
+  var at = hit.index + hit[1].length;
+  var before = fold(raw.slice(0, at));
+  if (before && before.split(" ").length > 3) return null;
+  var request = raw.slice(at + hit[2].length).replace(/^[\s,.!?;:\u2013\u2014-]+/, "").trim();
+  if (!request && /^(?:bom dia|boa tarde|boa noite)$/.test(before)) request = before.charAt(0).toUpperCase() + before.slice(1);
+  return { before: before, request: request };
+}
+
 export function voiceKeepAsked(text) {
   var s = fold(text);
-  if (!s) return false;
+  if (!s || WAKE_RE.test(s)) return false;
   if (/^(continua|fica|continua a falar|fica comigo)$/.test(s)) return true;
   return /continua a falar|continua a ouvir|fica a falar|fica a ouvir|fica a escuta|fala comigo|vamos continuar|podes continuar|nao pares|sem clicar/.test(s);
 }
@@ -758,7 +785,28 @@ function planChat(text) {
   }
   if (/^(?:desliga|desativa|tira|cala) (?:os |me os )?avisos/.test(s)) return [{ name: "avisos_agenda", args: { ligado: false } }];
   if (/^(?:liga|ativa|volta a ligar) (?:os |me os )?avisos/.test(s)) return [{ name: "avisos_agenda", args: { ligado: true } }];
+  var pace = speedChange(s);
+  if (pace) return [{ name: "velocidade_voz", args: { mudanca: pace } }];
+  var wake = wakeChange(s);
+  if (wake != null) return [{ name: "ouvir_jarvis", args: { ligado: wake } }];
   return planReminder(text);
+}
+
+function speedChange(s) {
+  if (s.split(" ").length > 8) return "";
+  if (/velocidade (?:normal|habitual|de sempre)|^fala normal(?:mente)?$/.test(s)) return "normal";
+  var fast = /\b(?:depressa|rapido|acelera)\b|(?:aumenta|sobe) a velocidade/.test(s);
+  var slow = /\b(?:devagar|devagarinho|lento|abranda)\b|(?:diminui|baixa|reduz) a velocidade/.test(s);
+  if (fast === slow) return "";
+  if (!/\bfala|\bvoz\b|velocidade|^(?:mais )?(?:depressa|rapido|devagar|lento)$|^(?:acelera|abranda)$/.test(s)) return "";
+  return fast ? "mais" : "menos";
+}
+
+function wakeChange(s) {
+  if (s.split(" ").length > 7 || !WAKE_RE.test(s)) return null;
+  if (/\b(?:desliga|desativa|tira|para de|deixa de|nao)\b/.test(s)) return false;
+  if (/\b(?:liga|ativa|poe|mete|fica|volta)\b/.test(s)) return true;
+  return null;
 }
 
 export function steerVoice(text, calls) {

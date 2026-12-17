@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bestMatch, fuzzyNameMatch, ideasAnswer, normalizeSpeech, normTime, planVoice, pushVoiceMemory, steerVoice, voiceContinues, voiceIdeasAsked } from "../src/lib/voiceMatch.js";
+import { bestMatch, fuzzyNameMatch, ideasAnswer, normalizeSpeech, normTime, planVoice, pushVoiceMemory, steerVoice, voiceContinues, voiceIdeasAsked, voiceKeepAsked, wakeSplit } from "../src/lib/voiceMatch.js";
 
 test("concluir a inbox e o hoje e depois apagar o concluído são duas ações", function() {
   assert.deepEqual(
@@ -137,6 +137,35 @@ test("lembra-me daqui a pouco marca um lembrete com os minutos certos", function
   assert.equal(planVoice("lembra-me às 18h de ligar ao banco"), null);
   assert.equal(normTime("18h"), "18:00");
   assert.equal(normTime("18h30"), "18:30");
+});
+
+test("«Jarvis» separa-se do pedido e conversa sobre o Jarvis não acorda", function() {
+  assert.deepEqual(wakeSplit("Jarvis, que horas são?"), { before: "", request: "que horas são?" });
+  assert.deepEqual(wakeSplit("ok Járvis abre o calendário"), { before: "ok", request: "abre o calendário" });
+  assert.deepEqual(wakeSplit("jarbas"), { before: "", request: "" });
+  assert.deepEqual(wakeSplit("olá Jarvis"), { before: "ola", request: "" });
+  assert.deepEqual(wakeSplit("Bom dia Jarvis"), { before: "bom dia", request: "Bom dia" });
+  assert.equal(wakeSplit("eu vi o filme do Jarvis ontem"), null);
+  assert.equal(wakeSplit("já vês que horas são"), null);
+  assert.equal(wakeSplit("o jarvisinho"), null);
+  assert.equal(voiceKeepAsked("fica à escuta"), true);
+  assert.equal(voiceKeepAsked("fica à escuta do Jarvis"), false);
+});
+
+test("a velocidade da voz e a escuta de «Jarvis» mudam-se a falar", function() {
+  assert.deepEqual(planVoice("fala mais depressa"), [{ name: "velocidade_voz", args: { mudanca: "mais" } }]);
+  assert.deepEqual(planVoice("podes falar um bocado mais rápido"), [{ name: "velocidade_voz", args: { mudanca: "mais" } }]);
+  assert.deepEqual(planVoice("mais devagar"), [{ name: "velocidade_voz", args: { mudanca: "menos" } }]);
+  assert.deepEqual(planVoice("baixa a velocidade da voz"), [{ name: "velocidade_voz", args: { mudanca: "menos" } }]);
+  assert.deepEqual(planVoice("volta à velocidade normal"), [{ name: "velocidade_voz", args: { mudanca: "normal" } }]);
+  assert.deepEqual(planVoice("desliga o Jarvis"), [{ name: "ouvir_jarvis", args: { ligado: false } }]);
+  assert.deepEqual(planVoice("para de ouvir o jarvis"), [{ name: "ouvir_jarvis", args: { ligado: false } }]);
+  assert.deepEqual(planVoice("liga o Jarvis"), [{ name: "ouvir_jarvis", args: { ligado: true } }]);
+  assert.deepEqual(planVoice("desliga os avisos"), [{ name: "avisos_agenda", args: { ligado: false } }]);
+  ["cria uma tarefa para correr mais rápido", "tenho de ser rápido amanhã", "fala-me rapidamente do dia"].forEach(function(said) {
+    var names = (planVoice(said) || []).map(function(call) { return call.name; });
+    assert.equal(names.indexOf("velocidade_voz"), -1, said);
+  });
 });
 
 test("a correção da semana não troca a escolha do Gemini por um atalho", function() {
