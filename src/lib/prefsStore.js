@@ -1,5 +1,6 @@
 /* eslint-disable no-empty */
 import { fetchRemoteState, readLocal, replaceRows, writeLocal } from "./cloudStore";
+import { mergeWords, saveWordEntries, wordEntries } from "./voicePrefs";
 
 var KEY = "user-prefs-v1";
 var TABLE = "user_prefs";
@@ -20,6 +21,7 @@ function emptyPrefs() {
     projectPins: [],
     focusShelf: { order: [], archived: [] },
     notesLock: "",
+    voiceWords: [],
     updated: 0,
   };
 }
@@ -65,6 +67,7 @@ export function normalizePrefs(row) {
     projectPins: asList(top.projectPins),
     focusShelf: asShelf(top.focusShelf),
     notesLock: notesLockText(top.notesLock),
+    voiceWords: mergeWords(top.voiceWords),
     updated: updated || 0,
   };
 }
@@ -94,6 +97,7 @@ function toDb(prefs) {
       projectPins: asList(p.projectPins),
       focusShelf: asShelf(p.focusShelf),
       notesLock: notesLockText(p.notesLock),
+      voiceWords: mergeWords(p.voiceWords),
       updated: p.updated || Date.now(),
     },
     updated: p.updated || Date.now(),
@@ -106,7 +110,14 @@ function score(prefs) {
     + asList(prefs && prefs.hubHidden).length
     + asList(prefs && prefs.projectPins).length
     + shelf.order.length
-    + shelf.archived.length;
+    + shelf.archived.length
+    + mergeWords(prefs && prefs.voiceWords).length;
+}
+
+function wordsKey(list) {
+  return mergeWords(list).map(function(item) {
+    return [item.ouvido.toLowerCase(), item.certo || "", item.gone ? 1 : 0, item.at].join("|");
+  }).sort().join("\n");
 }
 
 function sameBody(a, b) {
@@ -122,6 +133,7 @@ function seedFromDevice() {
       hubHidden: readJson(HIDDEN_KEY, []),
       projectPins: readJson(PIN_KEY, []),
       focusShelf: shelf || { order: [], archived: [] },
+      voiceWords: wordEntries(),
     },
     updated: 0,
   });
@@ -137,6 +149,7 @@ function applyPrefs(prefs) {
       localStorage.setItem(SHELF_KEY, JSON.stringify(p.focusShelf));
     }
   } catch (e) {}
+  try { saveWordEntries(mergeWords(wordEntries(), p.voiceWords)); } catch {}
   try { window.dispatchEvent(new Event("sinapse-nav-change")); } catch (e) {}
   try { window.dispatchEvent(new Event("sinapse-prefs")); } catch (e) {}
   return p;
@@ -173,6 +186,7 @@ export function patchPrefs(partial) {
       projectPins: partial && partial.projectPins != null ? partial.projectPins : base.projectPins,
       focusShelf: partial && partial.focusShelf != null ? partial.focusShelf : base.focusShelf,
       notesLock: partial && partial.notesLock != null ? notesLockText(partial.notesLock) : notesLockText(base.notesLock),
+      voiceWords: partial && partial.voiceWords != null ? mergeWords(base.voiceWords, partial.voiceWords) : base.voiceWords,
       updated: Date.now(),
     },
     updated: Date.now(),
@@ -204,12 +218,15 @@ export async function pullPrefs() {
   }
 
   var picked = pickPrefs(localRow, remoteRow);
+  var words = mergeWords(localRow.voiceWords, wordEntries(), remoteRow.voiceWords);
+  picked = Object.assign({}, picked, { voiceWords: words });
+  var wordsDrift = wordsKey(words) !== wordsKey(remoteRow.voiceWords);
   var remoteEmpty = score(remoteRow) === 0 && score(picked) > 0;
   var lockDrift = notesLockText(picked.notesLock) !== notesLockText(remoteRow.notesLock) && !!notesLockText(picked.notesLock);
-  if (lockDrift && (picked.updated || 0) <= (remoteRow.updated || 0)) {
+  if ((lockDrift || wordsDrift) && (picked.updated || 0) <= (remoteRow.updated || 0)) {
     picked = Object.assign({}, picked, { updated: Date.now() });
   }
-  if ((!sameBody(picked, remoteRow) && ((picked.updated || 0) > (remoteRow.updated || 0) || remoteEmpty)) || lockDrift) {
+  if ((!sameBody(picked, remoteRow) && ((picked.updated || 0) > (remoteRow.updated || 0) || remoteEmpty)) || lockDrift || wordsDrift) {
     if (!picked.updated || (picked.updated || 0) <= (remoteRow.updated || 0)) {
       picked = Object.assign({}, picked, { updated: Date.now() });
     }

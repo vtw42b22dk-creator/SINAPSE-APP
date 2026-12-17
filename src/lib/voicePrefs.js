@@ -78,33 +78,94 @@ function plainWord(value) {
   return String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
 }
 
-/** Palavras que o Martim ensinou: o que o reconhecimento ouve e o que ele quis dizer. */
-export function loadWords() {
+function cleanWord(value) {
+  return String(value || "").replace(/\s+/g, " ").trim().slice(0, 60);
+}
+
+function wordEntry(item) {
+  if (!item || typeof item !== "object") return null;
+  var ouvido = cleanWord(item.ouvido);
+  if (!ouvido) return null;
+  var at = Number(item.at) > 0 ? Math.round(Number(item.at)) : 0;
+  if (item.gone) return { ouvido: ouvido, gone: true, at: at };
+  var certo = cleanWord(item.certo);
+  return certo ? { ouvido: ouvido, certo: certo, at: at } : null;
+}
+
+/**
+ * Junta listas de vários aparelhos: por palavra ouvida ganha a mudança mais recente,
+ * e uma palavra esquecida fica marcada para não voltar com a cópia de outro aparelho.
+ */
+export function mergeWords() {
+  var byKey = {};
+  var order = 0;
+  Array.prototype.forEach.call(arguments, function(list) {
+    (Array.isArray(list) ? list : []).forEach(function(raw) {
+      var entry = wordEntry(raw);
+      if (!entry) return;
+      order += 1;
+      var key = plainWord(entry.ouvido);
+      var held = byKey[key];
+      if (!held || entry.at >= held.entry.at) byKey[key] = { entry: entry, order: order };
+    });
+  });
+  var all = Object.keys(byKey).map(function(key) { return byKey[key]; });
+  all.sort(function(a, b) { return a.entry.at - b.entry.at || a.order - b.order; });
+  var live = all.filter(function(item) { return !item.entry.gone; }).slice(-WORDS_MAX);
+  var gone = all.filter(function(item) { return item.entry.gone; }).slice(-WORDS_MAX);
+  return live.concat(gone).sort(function(a, b) { return a.entry.at - b.entry.at || a.order - b.order; }).map(function(item) { return item.entry; });
+}
+
+/** Tudo o que está guardado, com as datas e as palavras esquecidas, para sincronizar. */
+export function wordEntries() {
   var raw = read(WORDS_KEY);
   if (!raw) return [];
   try {
-    var list = JSON.parse(raw);
-    return Array.isArray(list) ? list.filter(function(item) { return item && item.ouvido && item.certo; }) : [];
+    return mergeWords(JSON.parse(raw));
   } catch {
     return [];
   }
 }
 
-export function learnWord(heard, right) {
-  var ouvido = String(heard || "").replace(/\s+/g, " ").trim().slice(0, 60);
-  var certo = String(right || "").replace(/\s+/g, " ").trim().slice(0, 60);
-  if (!ouvido || !certo || plainWord(ouvido) === plainWord(certo)) return null;
-  var rest = loadWords().filter(function(item) { return plainWord(item.ouvido) !== plainWord(ouvido); });
-  var entry = { ouvido: ouvido, certo: certo };
-  write(WORDS_KEY, JSON.stringify(rest.concat([entry]).slice(-WORDS_MAX)));
-  return entry;
+export function saveWordEntries(list) {
+  var merged = mergeWords(list);
+  if (JSON.stringify(merged) === JSON.stringify(wordEntries())) return false;
+  write(WORDS_KEY, JSON.stringify(merged));
+  return true;
 }
 
-export function forgetWord(heard) {
-  var list = loadWords();
-  var rest = list.filter(function(item) { return plainWord(item.ouvido) !== plainWord(heard) && plainWord(item.certo) !== plainWord(heard); });
-  write(WORDS_KEY, JSON.stringify(rest));
-  return list.length - rest.length;
+function stamp(list) {
+  var last = list.reduce(function(max, item) { return Math.max(max, item.at || 0); }, 0);
+  return Math.max(Date.now(), last + 1);
+}
+
+/** Palavras que o Martim ensinou: o que o reconhecimento ouve e o que ele quis dizer. */
+export function loadWords() {
+  return wordEntries().filter(function(item) { return !item.gone; }).map(function(item) {
+    return { ouvido: item.ouvido, certo: item.certo };
+  });
+}
+
+export function learnWord(heard, right) {
+  var ouvido = cleanWord(heard);
+  var certo = cleanWord(right);
+  if (!ouvido || !certo || plainWord(ouvido) === plainWord(certo)) return null;
+  var list = wordEntries();
+  write(WORDS_KEY, JSON.stringify(mergeWords(list, [{ ouvido: ouvido, certo: certo, at: stamp(list) }])));
+  return { ouvido: ouvido, certo: certo };
+}
+
+/** Por voz aceita a palavra ouvida ou a certa; no ecrã, `onlyHeard` apaga só aquela linha. */
+export function forgetWord(heard, onlyHeard) {
+  var list = wordEntries();
+  var target = plainWord(heard);
+  var hits = list.filter(function(item) {
+    return !item.gone && (plainWord(item.ouvido) === target || (!onlyHeard && plainWord(item.certo) === target));
+  });
+  if (!hits.length) return 0;
+  var at = stamp(list);
+  write(WORDS_KEY, JSON.stringify(mergeWords(list, hits.map(function(item) { return { ouvido: item.ouvido, gone: true, at: at }; }))));
+  return hits.length;
 }
 
 var ACCENTS = { a: "[aáàâã]", e: "[eéê]", i: "[ií]", o: "[oóôõ]", u: "[uúü]", c: "[cç]" };

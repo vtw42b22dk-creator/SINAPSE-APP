@@ -63,3 +63,35 @@ test("guarda no máximo 40 palavras, as mais recentes", function() {
   assert.equal(words[words.length - 1].ouvido, "ouvido44");
   assert.equal(prefs.applyWords("ouvido3"), "ouvido3");
 });
+
+test("juntar o computador e o telemóvel fica com a mudança mais recente de cada palavra", function() {
+  var pc = [{ ouvido: "massagem", certo: "mensagem", at: 10 }, { ouvido: "Cloto", certo: "Clotilde", at: 20 }];
+  var phone = [{ ouvido: "vinta", certo: "Vinted", at: 15 }, { ouvido: "cloto", certo: "Cloé", at: 30 }];
+  var merged = prefs.mergeWords(pc, phone);
+  assert.deepEqual(merged.map(function(item) { return item.ouvido + "→" + item.certo; }), ["massagem→mensagem", "vinta→Vinted", "cloto→Cloé"]);
+  assert.deepEqual(prefs.mergeWords(phone, pc), merged);
+});
+
+test("uma palavra esquecida não volta com a cópia antiga de outro aparelho", function() {
+  var old = [{ ouvido: "massagem", certo: "mensagem", at: 10 }];
+  var forgot = [{ ouvido: "massagem", gone: true, at: 40 }];
+  var merged = prefs.mergeWords(old, forgot);
+  assert.deepEqual(merged, [{ ouvido: "massagem", gone: true, at: 40 }]);
+  prefs.saveWordEntries(merged);
+  assert.deepEqual(prefs.loadWords(), []);
+  assert.equal(prefs.applyWords("massagem"), "massagem");
+  prefs.learnWord("massagem", "mensagem");
+  assert.deepEqual(prefs.loadWords(), [{ ouvido: "massagem", certo: "mensagem" }]);
+  assert.ok(prefs.wordEntries()[0].at > 40);
+  assert.deepEqual(prefs.mergeWords("lixo", [null, { ouvido: "" }, { ouvido: "x" }]), []);
+});
+
+test("esquecer no ecrã apaga só aquela linha", function() {
+  prefs.saveWordEntries([]);
+  prefs.learnWord("Cloto", "Clotilde");
+  prefs.learnWord("Clotilde", "Cloé");
+  assert.equal(prefs.forgetWord("Clotilde", true), 1);
+  assert.deepEqual(prefs.loadWords(), [{ ouvido: "Cloto", certo: "Clotilde" }]);
+  assert.equal(prefs.forgetWord("Clotilde"), 1);
+  assert.deepEqual(prefs.loadWords(), []);
+});

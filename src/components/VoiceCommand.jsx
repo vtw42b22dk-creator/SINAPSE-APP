@@ -5,10 +5,10 @@ import { toolsByGroup } from "../lib/voiceCatalog";
 import { feedVoiceCode } from "../lib/voiceCode";
 import { audioFromBlob, elevenKey, extraVoices, fetchElevenVoices, fetchPortugalVoices, hasGeminiKey, interpretPlan, interpretVoice, isElevenVoice, isLocalVoice, localVoiceUri, savedElevenVoice, saveGeminiKey, saveVoiceName, speakPhrase, VOICE_CHOICES, voiceName } from "../lib/voiceGemini";
 import { lisbonNow, normalizeSpeech, pushVoiceMemory, voiceKeepAsked, voicePlanAsked, voiceStopAsked, voiceUndoAsked, wakeSplit } from "../lib/voiceMatch";
-import { commitPlan, loadFlatEvents } from "../lib/voiceExecute";
+import { commitPlan, forgetLearnedWord, loadFlatEvents } from "../lib/voiceExecute";
 import { countLine, PLAN_LABEL, planAnswer, planMeta } from "../lib/voicePlan";
 import { alertLine, alertsOn, eventAlerts, loadAlerted, markAlerted, reminderLine, takeDueReminders } from "../lib/voiceDay";
-import { saveVoiceSpeed, setWakeOn, SPEED_MAX, SPEED_MIN, SPEED_STEP, speedLabel, voiceSpeed, wakeOn, wakeSupported } from "../lib/voicePrefs";
+import { loadWords, saveVoiceSpeed, setWakeOn, SPEED_MAX, SPEED_MIN, SPEED_STEP, speedLabel, voiceSpeed, wakeOn, wakeSupported } from "../lib/voicePrefs";
 import { captureVoiceState, rememberVoiceUndo, undoLastVoice } from "../lib/voiceUndo";
 import VoiceBars from "./VoiceBars";
 
@@ -71,6 +71,10 @@ var CSS = [
   ".vx-plan-no{border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:10px 14px;background:transparent;color:#F4F2EF;font-family:'Manrope',sans-serif;font-size:13px;cursor:pointer}",
   ".vx-plan-hint{margin:8px 2px 0;font-size:11.5px;color:#A89F92;line-height:1.4}",
   ".vx-wave{flex:1;min-width:0;height:28px;display:block}",
+  ".vx-words{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}",
+  ".vx-word{display:inline-flex;align-items:center;gap:6px;padding:5px 6px 5px 10px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);font-size:12.5px}",
+  ".vx-word button{appearance:none;border:none;background:rgba(255,255,255,.1);color:#F4F2EF;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:12px;line-height:20px;padding:0}",
+  ".vx-word button:hover{background:rgba(200,145,145,.45)}",
   ".vx-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}",
   ".vx-pill{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 8px 8px 14px;border-radius:999px;background:linear-gradient(168deg,rgba(255,255,255,.18),rgba(8,8,14,.62));border:1px solid rgba(255,255,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 18px 50px rgba(0,0,0,.38);backdrop-filter:blur(28px) saturate(1.7);-webkit-backdrop-filter:blur(28px) saturate(1.7);color:#F4F2EF}",
   ".vx-pill.is-on,.vx-pill.is-talk{border-color:rgba(127,186,150,.7)}",
@@ -168,6 +172,8 @@ export default function VoiceCommand() {
   var plan = planS[0], setPlan = planS[1];
   var meterRef = useRef({ analyser: null, source: null, data: null, bumpAt: 0, bump: 0 });
   var levelRef = useRef(function() { return 0; });
+  var learnedS = useState(loadWords);
+  var learned = learnedS[0], setLearned = learnedS[1];
   var silenceRef = useRef(0);
   var audioCtxRef = useRef(null);
   var sourceRef = useRef(null);
@@ -1375,6 +1381,12 @@ export default function VoiceCommand() {
   }, []);
 
   useEffect(function() {
+    function refresh() { setLearned(loadWords()); }
+    window.addEventListener("sinapse-prefs", refresh);
+    return function() { window.removeEventListener("sinapse-prefs", refresh); };
+  },[setLearned]);
+
+  useEffect(function() {
     function takeLaunch() {
       var params;
       try { params = new URLSearchParams(window.location.search); } catch { return; }
@@ -1563,7 +1575,25 @@ export default function VoiceCommand() {
             </div>
             <p>Com «Jarvis» ligado, diz «Jarvis» e o pedido, por exemplo «Jarvis, o que tenho a seguir?», sem escrever nada. Envia quando paras de falar. Só ouve no computador, com o site aberto e à vista. Enquanto está ligado, o Chrome mostra o microfone ativo e o que ouve passa pelo reconhecimento de voz do Google. «Desliga o Jarvis» desliga. «Fala mais depressa», «mais devagar» ou «velocidade normal» mudam a velocidade.</p>
             <p>Para organizar o dia, diz «Jarvis, vamos organizar o dia» e despeja tudo como te vier: mensagens a mandar, lembretes, coisas a fazer, um sonho ou uma ideia da noite. Ele junta tudo, corrige o que ouviu mal e mostra um menu: diz «sim» para criar, «só as tarefas», «tira a segunda», ou acrescenta e corrige à vontade. Carrega numa linha para a desmarcar. Se disseres várias coisas soltas de seguida, ele abre o menu sozinho. «Volta atrás» desfaz tudo o que o menu criou.</p>
-            <p>Ele sabe em que ecrã estás, se tens um foco a decorrer e o que vem a seguir, e usa isso para perceber melhor. Se ouvir mal uma palavra, diz «não é massagem, é mensagem» e ele aprende: daí em diante troca sempre.</p>
+            <p>Ele sabe em que ecrã estás, se tens um foco a decorrer e o que vem a seguir, e usa isso para perceber melhor. Se ouvir mal uma palavra, diz «não é massagem, é mensagem» e ele aprende: daí em diante troca sempre, no computador e no telemóvel, porque fica guardado na tua conta.</p>
+            {learned.length ? (
+              <>
+                <p className="vx-cap">Palavras aprendidas</p>
+                <div className="vx-words">
+                  {learned.map(function(item) {
+                    return (
+                      <span key={item.ouvido} className="vx-word">
+                        {item.ouvido} → {item.certo}
+                        <button type="button" aria-label={"Esquecer " + item.ouvido} onClick={function() {
+                          forgetLearnedWord(item.ouvido);
+                          setLearned(loadWords());
+                        }}>×</button>
+                      </span>
+                    );
+                  })}
+                </div>
+              </>
+            ) : null}
             <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. Podes pedir duas ou três coisas na mesma frase. Se houver dúvida, ela pergunta antes de fazer. Pergunta o que tens hoje, numa sexta, ou esta semana: abre-se o relatório e ela explica-o. Lembra-se das últimas falas, e um pedido novo não repete o anterior. «Continua a falar comigo» deixa-o à escuta sem clicar. «Pára» acaba. «Volta atrás» anula o último pedido. «Bom dia» diz-te a hora, o que vem a seguir e as tarefas de hoje. «O que tenho a seguir» diz o próximo evento. «Lembra-me daqui a 20 minutos de…» ou «lembra-me às 18h de…» avisa-te em voz alta, com o site aberto. Dez minutos antes de cada evento também avisa; «desliga os avisos» cala isso. Também responde a perguntas e dá conselhos sobre o dia. No computador, ela ouve a gravação do que disseste e não só a transcrição. A voz Séria é de Portugal e é gratuita. Enquanto fala, o microfone está fechado.</p>
             <div className="vx-voices" role="group" aria-label="Voz da IA">
               {VOICE_CHOICES.concat(elevenVoices).concat(extra).map(function(choice) {
@@ -1694,7 +1724,7 @@ export default function VoiceCommand() {
           ) : (
             <span className={"vx-live" + (phase === "talk" || phase === "think" ? "" : " is-dim")} aria-live="polite">{hint}</span>
           )}
-          <button type="button" className="vx-btn" aria-label="Lista de comandos" onClick={function() { setHelp(function(open) { return !open; }); }}>?</button>
+          <button type="button" className="vx-btn" aria-label="Lista de comandos" onClick={function() { setLearned(loadWords()); setHelp(function(open) { return !open; }); }}>?</button>
           <button type="button" className="vx-mic" aria-label={phase === "listen" ? "Parar e enviar" : "Falar"} onClick={onMic}>●</button>
         </div>
       </div>

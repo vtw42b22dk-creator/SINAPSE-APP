@@ -12,8 +12,9 @@ import * as projectModuleStore from "./projectModuleStore";
 import * as vintedStore from "./vintedStore";
 import { buildBrief } from "./voiceBrief";
 import { addReminder, alertsOn, ALERT_MINUTES, dayGlance, loadReminders, nextUp, reminderAt, reminderWhen, saveReminders, setAlertsOn, spokenClock } from "./voiceDay";
-import { forgetWord, learnWord, loadWords, nextSpeed, saveVoiceSpeed, setWakeOn, SPEED_MAX, SPEED_MIN, speedLabel, voiceSpeed, wakeOn, wakeSupported } from "./voicePrefs";
+import { forgetWord, learnWord, loadWords, nextSpeed, wordEntries, saveVoiceSpeed, setWakeOn, SPEED_MAX, SPEED_MIN, speedLabel, voiceSpeed, wakeOn, wakeSupported } from "./voicePrefs";
 import { countLine, normalizePlanItems } from "./voicePlan";
+import { patchPrefs } from "./prefsStore";
 import { emitSync } from "./syncEvents";
 import { pauseCloudPull } from "./cloudSyncGuard";
 import { uid } from "./cloudStore";
@@ -2102,11 +2103,24 @@ function aprenderPalavra(args) {
   var heard = String(args.ouvido || "").trim();
   if (args.esquecer) {
     var gone = forgetWord(heard);
+    if (gone) shareWords();
     return done(gone ? "Esqueci «" + heard + "»." : "Não tinha «" + heard + "» guardado.", []);
   }
   var entry = learnWord(heard, args.certo);
   if (!entry) return fail("Diz o que eu ouvi e o que querias dizer.");
+  shareWords();
   return done("Fica guardado: quando ouvir «" + entry.ouvido + "», percebo «" + entry.certo + "».", []);
+}
+
+/** Vai para a conta, para valer no computador e no telemóvel. */
+function shareWords() {
+  try { patchPrefs({ voiceWords: wordEntries() }); } catch { /* fica só neste aparelho até à próxima sincronização */ }
+}
+
+export function forgetLearnedWord(heard) {
+  var gone = forgetWord(heard, true);
+  if (gone) shareWords();
+  return gone;
 }
 
 function countKinds(items) {
