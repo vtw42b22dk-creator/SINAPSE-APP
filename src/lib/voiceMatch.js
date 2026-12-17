@@ -159,6 +159,58 @@ function focusQuery(query) {
   return tokens.join(" ");
 }
 
+function editDistance(a, b) {
+  if (a === b) return 0;
+  if (!a || !b) return Math.max((a || "").length, (b || "").length);
+  if (Math.abs(a.length - b.length) > 3) return 9;
+  var prev = [];
+  var i;
+  var j;
+  for (j = 0; j <= b.length; j++) prev[j] = j;
+  for (i = 1; i <= a.length; i++) {
+    var cur = [i];
+    for (j = 1; j <= b.length; j++) {
+      var cost = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1;
+      cur[j] = Math.min(cur[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost);
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+function tokenNear(token, word) {
+  if (!token || !word) return false;
+  if (word.indexOf(token) >= 0 || (token.indexOf(word) >= 0 && word.length >= 3)) return true;
+  if (token.length >= 4 && word.length >= 4 && token.slice(0, 4) === word.slice(0, 4)) return true;
+  return editDistance(token, word) <= (token.length >= 6 ? 2 : 1);
+}
+
+/** Nomes ditos à pressa, como um modelo de sapatilhas, contra o nome guardado. */
+export function fuzzyNameMatch(list, query, labelOf) {
+  var needle = focusQuery(query);
+  var tokens = needle.split(" ").filter(function(token) {
+    return token.length >= 3 && !NOISE[token] && token !== "modelo" && token !== "sapatilha" && token !== "sapatilhas";
+  });
+  if (!tokens.length) return { item: null, ambiguous: false, options: [] };
+  var ranked = [];
+  (list || []).forEach(function(item) {
+    var label = fold(labelOf(item));
+    var words = label.split(" ").filter(Boolean);
+    var hits = 0;
+    tokens.forEach(function(token) {
+      if (words.some(function(word) { return tokenNear(token, word); })) hits += 1;
+    });
+    if (!hits) return;
+    var score = Math.max(scoreMatch(needle, label), Math.round(100 * hits / tokens.length));
+    ranked.push({ item: item, score: score });
+  });
+  ranked.sort(function(a, b) { return b.score - a.score; });
+  if (!ranked.length || ranked[0].score < 50) return { item: null, ambiguous: false, options: [] };
+  var gap = ranked.length > 1 ? ranked[0].score - ranked[1].score : 100;
+  var ambiguous = ranked[0].score < 100 && gap < 20;
+  return { item: ranked[0].item, ambiguous: ambiguous, options: ranked.slice(0, 2).map(function(row) { return row.item; }) };
+}
+
 export function bestMatch(list, query, labelOf) {
   var rows = list || [];
   var raw = query == null ? "" : String(query).trim();
@@ -397,6 +449,7 @@ export function normalizeSpeech(text) {
 export function voiceContinues(text) {
   var s = fold(text);
   if (!s) return false;
+  if (/\bsemana\b|tenho que fazer|tenho de fazer|o que tenho/.test(s)) return false;
   if (s.split(" ").length > 6) return false;
   if (/^(segunda|terca|quarta|quinta|sexta|sabado|domingo|amanha|hoje|ontem)$/.test(s)) return true;
   return /^(e |isso|essa|esse|o mesmo|a mesma|tambem|outra|a outra|o outro)\b/.test(s);
@@ -544,7 +597,10 @@ function planOpen(text) {
 function planBrief(text) {
   var s = fold(text);
   if (!s) return null;
-  var asks = /o que(?: e que)?(?: eu)? tenho|o que vou|analise d|resumo d|relatorio/.test(s);
+  if (/^(?:e |entao )?(?:para a |pra a |para |pra |nesta |na |da |esta |a )?semana(?: toda)?$/.test(s)) {
+    return [{ name: "o_que_tenho_hoje", args: { periodo: "semana" } }];
+  }
+  var asks = /o que(?: e que)?(?: eu)? tenho|(?:^|\s)que e que(?: eu)? tenho|o que vou|analise d|resumo d|relatorio/.test(s);
   if (!asks) return null;
   if (/wishlist|desejo|gasto|foco|vinted|projeto/.test(s)) return null;
   if (/\bnota\b/.test(s) && !/tarefa|fazer|semana|hoje|agenda|segunda|terca|quarta|quinta|sexta|sabado|domingo|amanha/.test(s)) return null;
@@ -560,12 +616,92 @@ function planBrief(text) {
   return null;
 }
 
+function noteTitle(raw) {
+  var mark = raw.match(/t[ií]tulo\s*(?:é|e|:)?\s*/i);
+  if (!mark) return "";
+  var rest = raw.slice(mark.index + mark[0].length);
+  var stop = rest.search(/\b(?:onde|resumo|t[oó]picos?|com os|e quero|e mete|e p[oõ]e|quero meter)\b/i);
+  var title = stop >= 0 ? rest.slice(0, stop) : rest;
+  return title.replace(/^(?:o |a )/i, "").replace(/\s+(?:e|,)\s*$/, "").replace(/[.,;]+$/g, "").trim();
+}
+
+function noteTopics(raw) {
+  var mark = raw.match(/\bt[oó]picos?\b\s+(.+)$/i);
+  if (!mark) return [];
+  return mark[1].split(/\s*,\s*|\s+e\s+/i).map(function(part) {
+    return part.replace(/^(?:o |a )?t[oó]pico\s+/i, "").replace(/[.]/g, "").trim();
+  }).filter(Boolean).slice(0, 12);
+}
+
+function planNote(text) {
+  var raw = String(text || "").replace(/\s+/g, " ").trim();
+  var s = fold(raw);
+  if (!/\bnota\b/.test(s)) return null;
+  if (/(?:apag|elimina|remove)/.test(s)) {
+    var name = raw.replace(/^.*?\bnota\b\s*/i, "").replace(/^(?:do|da|de|chamada|chamado|com o título|com o titulo|com título|com titulo)\s+/i, "").trim();
+    if (!fold(name) || /^(essa|esta|isso|aquela|aquele)$/.test(fold(name))) {
+      return [{ name: "perguntar", args: { pergunta: "Martim, qual é o título da nota?" } }];
+    }
+    return [{ name: "apagar_nota", args: { consulta: name } }];
+  }
+  if (!/(?:cria|criar|adiciona|adicionar|escreve|escrever|mete|meter|quero)/.test(s)) return null;
+  var title = noteTitle(raw);
+  var topics = noteTopics(raw);
+  if (!title && !topics.length) return null;
+  var blocks = [];
+  if (title) blocks.push("titulo: " + title);
+  if (topics.length) blocks.push("resumo: " + topics.join(", "));
+  else if (/\bresumo\b/.test(s)) blocks.push("resumo");
+  if (!blocks.length) return null;
+  return [{ name: "criar_nota", args: { blocos: blocks.join("; ") } }];
+}
+
+function planShop(text) {
+  var raw = String(text || "").replace(/\s+/g, " ").trim();
+  var s = fold(raw);
+  if (/(?:ja chegou|chegou)/.test(s)) {
+    var heard = raw.replace(/^.*?(?:j[aá] chegou|chegou)\s*/i, "").replace(/^(?:o|a|que|um|uma)\s+/i, "");
+    heard = heard.replace(/\b(?:modelo de sapatilhas|modelo|de sapatilhas|sapatilhas|sapatilha)\b/gi, " ").replace(/\s+/g, " ").trim();
+    if (!heard) return [{ name: "perguntar", args: { pergunta: "Martim, qual é o modelo que chegou?" } }];
+    return [{ name: "marcar_chegada", args: { projeto: "resale", consulta: heard } }];
+  }
+  if (/lucr/.test(s) && /resale|resell|ressel|sapatilh|sneaker|tenis|loja/.test(s)) {
+    return [{ name: "resumo_loja", args: { projeto: "resale" } }];
+  }
+  return null;
+}
+
+var WEEK_WORD = "segunda|terca|quarta|quinta|sexta|sabado|domingo|amanha|ontem";
+
+export function steerVoice(text, calls) {
+  var local = planVoice(text);
+  if (local) return local;
+  var s = fold(text);
+  if (/\bsemana\b/.test(s) && !new RegExp("\\b(?:" + WEEK_WORD + ")\\b").test(s)) {
+    var pointed = false;
+    var next = (calls || []).map(function(call) {
+      if (!call || call.name !== "o_que_tenho_hoje") return call;
+      pointed = true;
+      return { name: "o_que_tenho_hoje", args: { periodo: "semana" } };
+    });
+    if (!pointed && /tenho|fazer|relatorio|agenda/.test(s)) {
+      return [{ name: "o_que_tenho_hoje", args: { periodo: "semana" } }];
+    }
+    return next;
+  }
+  return calls;
+}
+
 export function planVoice(text) {
   var said = normalizeSpeech(text);
   var open = planOpen(said);
   if (open) return open;
   var brief = planBrief(said);
   if (brief) return brief;
+  var note = planNote(said);
+  if (note) return note;
+  var shop = planShop(said);
+  if (shop) return shop;
   var steps = splitSteps(said);
   if (!steps.length) return null;
   var calls = [];
@@ -588,10 +724,10 @@ export function voiceGroups(text) {
   add("Tarefas", /tarefa|inbox|subtarefa|horizonte|prioridade/.test(s) || (/\bconclui/.test(s) && !/evento|foco|estudo/.test(s)));
   add("Calendário", /evento|agenda|calend|semana|reuniao|dia todo/.test(s));
   add("Wishlist", /desejo|wishlist/.test(s));
-  add("Financeiro", /gasto|receita|\beuro|dinheiro|saldo/.test(s));
+  add("Financeiro", /gasto|receita|\beuro|dinheiro|saldo/.test(s) && !/resale|resell|sapatilh|loja/.test(s));
   add("Notas", /\bnota|\bcaderno|\bresumo|\bdocumento/.test(s));
   add("Foco", /\bfoco|\bestud|\bcronometr|\bpomodoro|\bideia/.test(s));
-  add("Projetos", /\bprojeto|\binvestiment|\binventario|\bmeta\b|\bloja\b/.test(s));
+  add("Projetos", /\bprojeto|\binvestiment|\binventario|\bmeta\b|\bloja\b|\bresale|\bresell|\bsapatilh|\bchegou\b/.test(s) || (/lucr/.test(s) && /resale|resell|sapatilh|loja|projeto/.test(s)));
   add("Sinapses", /sinapse/.test(s));
   add("Vinted", /vinted|vinta/.test(s));
   if (/estudo/.test(s) && /tarefa/.test(s)) add("Foco", true);

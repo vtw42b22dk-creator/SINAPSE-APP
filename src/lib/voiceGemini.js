@@ -1,6 +1,6 @@
 import { geminiDeclarations } from "./voiceCatalog";
 import { buildVoiceContext, executeVoiceCalls } from "./voiceExecute";
-import { lisbonNow, normalizeSpeech, parseElevenVoice, parseIdeaPieces, planVoice, voiceContinues, voiceGroups, voicesFromLibrary } from "./voiceMatch";
+import { lisbonNow, normalizeSpeech, parseElevenVoice, parseIdeaPieces, planVoice, steerVoice, voiceContinues, voiceGroups, voicesFromLibrary } from "./voiceMatch";
 
 var KEY_STORAGE = "sinapse-gemini-key";
 var VOICE_STORAGE = "sinapse-voice";
@@ -157,7 +157,11 @@ function systemPrompt(context, pending) {
     "Ouve a frase toda. Se tiver duas ou três ações, chama uma ferramenta por ação, pela ordem em que foram ditas, no mesmo turno. Não pares na primeira e não juntes ações diferentes numa ferramenta só.",
     "Concluir muda a tarefa para a lista de concluídas. Apagar elimina. Nunca apagues quando pediram para concluir, nem concluas quando pediram para apagar.",
     "«Todas as tarefas» de uma ou mais listas é uma chamada a concluir_lista. Inbox e hoje, juntas, são colunas inbox,today. A seguir, se pedirem para apagar o que ficar em concluídas, chama limpar_tarefas com done. Não chames concluir_tarefa tarefa a tarefa.",
-    "Se perguntarem o que têm para fazer num dia ou na semana, chama só o_que_tenho_hoje. periodo é hoje, semana ou dia. Se for um dia, preenche dia: segunda, terca, quarta, quinta, sexta, sabado, domingo, amanha ou ontem. A ferramenta abre o relatório.",
+    "Se perguntarem o que têm para fazer num dia ou na semana, chama só o_que_tenho_hoje. «Para a semana», «esta semana» e «a semana» são periodo semana, sem dia. Um dia da semana é periodo dia e preenche dia: segunda, terca, quarta, quinta, sexta, sabado, domingo, amanha ou ontem.",
+    "Uma nota com título e tópicos é criar_nota. blocos no formato 'titulo: o título; resumo: tópico um, tópico dois'. Não cries uma tarefa.",
+    "Apagar uma nota sem título é perguntar «qual é o título da nota?». Não listes as notas todas. Com título, apagar_nota e consulta é só o título.",
+    "«Já chegou» um modelo, sobretudo de sapatilhas ou resale, é marcar_chegada. consulta é o nome do modelo, sem a palavra modelo nem sapatilhas. projeto é resale se não disserem outro.",
+    "Lucro, ganho ou quanto rendeu o resale, a loja ou as sapatilhas é resumo_loja. Não é resumo_financeiro nem o financeiro pessoal.",
     "Associa o que ouves ao título do contexto. Se estiver perto de um que já existe, usa esse. Se dois servirem, ou se faltar a lista, o título ou o valor, chama só perguntar, com uma pergunta curta que diga as opções. Não chames mais nenhuma ferramenta nesse turno.",
     "A transcrição pode ter uma palavra trocada. Vinta é a Vinted. Se mesmo assim só houver uma leitura clara, segue essa. Se houver duas, pergunta.",
     "Abrir um projeto, incluindo resale ou sapatilhas, é abrir_projeto com o nome dito. Não cries uma tarefa com esse nome.",
@@ -316,7 +320,7 @@ function ttsBody(phrase, voice, style, languageCode) {
 }
 
 function ttsAttempts(phrase, voice) {
-  var style = "Male, European Portuguese from Lisbon, Portugal, serious and professional, speaking at a brisk pace. Not Brazilian Portuguese.";
+  var style = "Male, deep low voice, European Portuguese from Lisbon, Portugal, calm, steady and unhurried. Not Brazilian Portuguese.";
   var quality = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent";
   var fast = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent";
   return [
@@ -490,7 +494,7 @@ export async function interpretVoice(transcript, history, pending) {
     context = error ? "Contexto local indisponível." : "";
   }
   var answer = await askGemini(text, context, history, !!pending);
-  if (answer.calls && answer.calls.length) return executeVoiceCalls(answer.calls);
+  if (answer.calls && answer.calls.length) return executeVoiceCalls(steerVoice(text, answer.calls));
   if (answer.text) {
     var question = /\?\s*$/.test(answer.text) || /^(não percebi|nao percebi|qual|queres|podes|falta|diz)\b/i.test(answer.text);
     return { ok: true, message: answer.text, navigate: "", ask: question ? answer.text : "" };

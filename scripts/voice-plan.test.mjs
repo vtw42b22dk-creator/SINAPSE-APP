@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bestMatch, ideasAnswer, normalizeSpeech, planVoice, pushVoiceMemory, voiceGroups, voiceIdeasAsked } from "../src/lib/voiceMatch.js";
+import { bestMatch, fuzzyNameMatch, ideasAnswer, normalizeSpeech, planVoice, pushVoiceMemory, voiceContinues, voiceGroups, voiceIdeasAsked } from "../src/lib/voiceMatch.js";
 
 test("concluir a inbox e o hoje e depois apagar o concluído são duas ações", function() {
   assert.deepEqual(
@@ -55,6 +55,45 @@ test("o que tenho para fazer abre o relatório do período certo", function() {
     { name: "o_que_tenho_hoje", args: { periodo: "dia", dia: "amanha" } },
   ]);
   assert.equal(planVoice("o que tenho na wishlist"), null);
+  assert.deepEqual(planVoice("o que é que eu tenho que fazer para a semana"), [
+    { name: "o_que_tenho_hoje", args: { periodo: "semana" } },
+  ]);
+  assert.deepEqual(planVoice("para a semana"), [
+    { name: "o_que_tenho_hoje", args: { periodo: "semana" } },
+  ]);
+  assert.equal(voiceContinues("e para a semana"), false);
+  assert.equal(voiceContinues("e sexta"), true);
+});
+
+test("uma nota com título e tópicos, e apagar sem listar tudo", function() {
+  assert.deepEqual(planVoice("cria uma nota onde o título é Treino e quero meter tópico aquecimento, tópico corrida"), [
+    { name: "criar_nota", args: { blocos: "titulo: Treino; resumo: aquecimento, corrida" } },
+  ]);
+  assert.deepEqual(planVoice("apaga a nota"), [
+    { name: "perguntar", args: { pergunta: "Martim, qual é o título da nota?" } },
+  ]);
+  assert.deepEqual(planVoice("apaga a nota do treino"), [
+    { name: "apagar_nota", args: { consulta: "treino" } },
+  ]);
+});
+
+test("chegada de um modelo e lucro do resale não vão para o financeiro", function() {
+  assert.deepEqual(planVoice("mete que já chegou o air jordan 4 modelo de sapatilhas"), [
+    { name: "marcar_chegada", args: { projeto: "resale", consulta: "air jordan 4" } },
+  ]);
+  assert.deepEqual(planVoice("quanto lucro fez o resale"), [
+    { name: "resumo_loja", args: { projeto: "resale" } },
+  ]);
+  var found = fuzzyNameMatch(
+    [{ nome: "Nike Dunk Low Panda" }, { nome: "Adidas Samba" }],
+    "dunk lou panda",
+    function(item) { return item.nome; }
+  );
+  assert.equal(found.ambiguous, false);
+  assert.equal(found.item.nome, "Nike Dunk Low Panda");
+  var groups = voiceGroups("quanto lucro fez o resale");
+  assert.ok(groups.indexOf("Projetos") >= 0);
+  assert.equal(groups.indexOf("Financeiro"), -1);
 });
 
 test("vinta é a Vinted e o projeto de sapatilhas abre pelo nome", function() {

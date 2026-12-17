@@ -183,7 +183,7 @@ export default function VoiceCommand() {
       if (talkGen.current !== gen) return;
       var source = ctx.createBufferSource();
       source.buffer = buffer;
-      source.playbackRate.value = isMp3 ? 1 : 1.18;
+      source.playbackRate.value = 1;
       source.connect(ctx.destination);
       sourceRef.current = source;
       return new Promise(function(resolve) {

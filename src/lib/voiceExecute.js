@@ -26,6 +26,7 @@ import {
   escapeHtml,
   eur,
   fold,
+  fuzzyNameMatch,
   lisbonNow,
   noteChoiceQuestion,
   noteMissQuestion,
@@ -1043,21 +1044,58 @@ async function renomearEspacoNotas(args) {
   return done("O caderno passou a chamar-se «" + name + "».", ["journal_spaces"]);
 }
 
+function chooseNote(pool, query) {
+  var match = bestMatch(pool, query, function(block) { return stripHtml(block.content); });
+  if (!match.item) return { error: "Martim, não encontrei essa nota. Diz o título." };
+  var score = scoreMatch(query, stripHtml(match.item.content));
+  if (match.ambiguous && score < 80) return { error: "Martim, qual é o título da nota?" };
+  if (match.ambiguous) {
+    var names = match.options.slice(0, 2).map(function(block) { return clip(stripHtml(block.content), 32); });
+    return { error: "Martim, é " + names.join(" ou ") + "?" };
+  }
+  return { item: match.item };
+}
+
 async function apagarNota(args) {
+  var query = String(args.consulta || "").trim();
+  if (!fold(query) || /^(a nota|essa nota|esta nota|a|essa|esta)$/.test(fold(query))) {
+    return perguntar({ pergunta: "Martim, qual é o título da nota?" });
+  }
   var blocks = await journalStore.loadBlocksLocal();
   var spaces = await journalStore.loadSpacesLocal();
   var pool = blocks || [];
   if (args.espaco) {
-    var space = bestMatch(spaces, args.espaco, function(item) { return item.title; });
-    if (space.item) pool = pool.filter(function(block) { return block.space_id === space.item.id; });
+    var named = bestMatch(spaces, args.espaco, function(item) { return item.title; });
+    if (named.item) pool = pool.filter(function(block) { return block.space_id === named.item.id; });
+  } else {
+    var space = bestMatch(spaces, query, function(item) { return item.title; });
+    if (space.item && !space.ambiguous && scoreMatch(query, space.item.title) >= 70) {
+      var inside = pool.filter(function(block) { return block.space_id === space.item.id; });
+      var titled = inside.filter(function(block) { return block.type === "title"; });
+      pool = titled.length ? titled : inside;
+    } else {
+      var titles = pool.filter(function(block) { return block.type === "title"; });
+      if (titles.length) pool = titles;
+    }
   }
-  var picked = pickOne(pool, args.consulta, function(block) { return stripHtml(block.content); }, "nota");
+  var picked = chooseNote(pool, query);
+  if (picked.error && pool !== blocks && /não encontrei/.test(picked.error)) picked = chooseNote(blocks || [], query);
   if (picked.error) return fail(picked.error);
-  var next = (blocks || []).filter(function(block) { return block.id !== picked.item.id; });
+  var doomed = {};
+  doomed[picked.item.id] = true;
+  var order = Number(picked.item.order_index) || 0;
+  (blocks || []).forEach(function(block) {
+    if (block.space_id !== picked.item.space_id || block.id === picked.item.id) return;
+    if (block.type !== "summary" && block.type !== "text") return;
+    if (Math.abs((Number(block.order_index) || 0) - order) <= 4) doomed[block.id] = true;
+  });
+  var next = (blocks || []).filter(function(block) { return !doomed[block.id]; });
   journalStore.holdBlocks(next);
-  await journalStore.deleteRemoteBlock(picked.item.id);
+  var ids = Object.keys(doomed);
+  var i;
+  for (i = 0; i < ids.length; i++) await journalStore.deleteRemoteBlock(ids[i]);
   await journalStore.saveBlocks(next);
-  return done("Apaguei a nota.", ["journal_blocks"]);
+  return done("Apaguei a nota «" + clip(stripHtml(picked.item.content), 40) + "».", ["journal_blocks"]);
 }
 
 async function editarNota(args) {
@@ -1348,6 +1386,25 @@ async function projectByName(name) {
   return picked;
 }
 
+async function resaleProject() {
+  var list = await synapseStore.loadProjects() || [];
+  var ranked = list.map(function(project) {
+    return { project: project, score: resaleRank(project) };
+  }).filter(function(row) { return row.score > 0; });
+  ranked.sort(function(a, b) { return b.score - a.score; });
+  if (!ranked.length) return { error: "Não encontrei o projeto de resale." };
+  if (ranked.length > 1 && ranked[0].score === ranked[1].score) {
+    return { error: "Martim, é o " + ranked[0].project.name + " ou o " + ranked[1].project.name + "?" };
+  }
+  return { item: ranked[0].project };
+}
+
+async function shopProject(name) {
+  var query = fold(name);
+  if (!query || /resale|resell|ressel|sapatilh|sneaker|tenis/.test(query)) return resaleProject();
+  return projectByName(name);
+}
+
 async function registarInvestimento(args) {
   var project = await projectByName(args.projeto);
   if (project.error) return fail(project.error);
@@ -1513,6 +1570,36 @@ async function apontarLoja(args) {
     }].concat(data.apontamentos || []);
     return { message: "Apontamento «" + title + "» na loja de «" + project.item.name + "»." };
   });
+}
+
+async function marcarChegada(args) {
+  var project = await shopProject(args.projeto || "resale");
+  if (project.error) return fail(project.error);
+  var query = String(args.consulta || "").trim();
+  if (!query) return fail("Martim, qual é o modelo que chegou?");
+  return withStock(project.item.id, async function(data) {
+    var items = data.items || [];
+    var match = fuzzyNameMatch(items, query, function(item) { return item.nome || ""; });
+    if (!match.item) return { error: "Não encontrei esse modelo na loja. Diz o nome outra vez." };
+    if (match.ambiguous) {
+      var names = match.options.map(function(item) { return item.nome; });
+      return { error: "Martim, é " + names.join(" ou ") + "?" };
+    }
+    data.items = items.map(function(item) {
+      if (Number(item.id) !== Number(match.item.id)) return item;
+      return Object.assign({}, item, { chegou: true, chegou_em: Date.now() });
+    });
+    return { message: "Marquei «" + match.item.nome + "» como chegado." };
+  });
+}
+
+async function resumoLoja(args) {
+  var project = await shopProject(args.projeto || "resale");
+  if (project.error) return fail(project.error);
+  var data = await projectModuleStore.loadStock(project.item.id);
+  var stats = projectModuleStore.stockStats(data || {});
+  var line = "No " + project.item.name + ", o lucro é " + eur(stats.lucroTotal) + ". Vendeste " + stats.vendidos + " e faturaste " + eur(stats.totalFaturado) + ".";
+  return done(line, [], { navigate: "/projects/" + project.item.id + "/stock", speech: line });
 }
 
 async function renomearGrupoWishlist(args) {
@@ -1886,9 +1973,11 @@ async function safeList(loader) {
 async function oQueTenhoHoje(args) {
   var source = args || {};
   var period = fold(source.periodo);
+  var dayName = fold(source.dia);
   var today = todayIso();
-  var focus = source.dia ? (resolveDay(source.dia, today) || today) : today;
-  var scope = source.dia ? "dia" : (/semana/.test(period) ? "semana" : "dia");
+  var week = /semana/.test(period) || /semana/.test(dayName);
+  var focus = !week && source.dia ? (resolveDay(source.dia, today) || today) : today;
+  var scope = week ? "semana" : "dia";
   var tasks = await safeList(function() { return tasksStore.loadTasksLocal(); });
   var events = [];
   try { events = flatEvents(await calendarStore.loadEvents()); } catch (e) {}
@@ -2019,6 +2108,8 @@ var HANDLERS = {
   adicionar_inventario: adicionarInventario,
   anotar_projeto: anotarProjeto,
   adicionar_artigo_loja: adicionarArtigo,
+  marcar_chegada: marcarChegada,
+  resumo_loja: resumoLoja,
   vender_artigo_loja: venderArtigo,
   apontar_loja: apontarLoja,
   apagar_investimento: apagarInvestimento,
@@ -2161,11 +2252,14 @@ export async function executeVoiceCalls(calls) {
     if (result && result.navigate) navigate = result.navigate;
     if (!result || !result.ok) break;
   }
-  return {
+  var speech = results.map(function(result) { return result && result.speech; }).filter(Boolean).join(" ");
+  var packed = {
     ok: results.length > 0 && results.every(function(result) { return result.ok; }),
     message: results.map(function(result) { return result.message; }).filter(Boolean).join(" "),
     navigate: navigate,
   };
+  if (speech) packed.speech = speech;
+  return packed;
 }
 
 export var VOICE_HANDLER_NAMES = Object.keys(HANDLERS);
