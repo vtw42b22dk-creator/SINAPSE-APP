@@ -2136,6 +2136,12 @@ function shareWords() {
   try { patchPrefs({ voiceWords: wordEntries() }); } catch { /* fica só neste aparelho até à próxima sincronização */ }
 }
 
+export function learnLearnedWord(heard, right) {
+  var entry = learnWord(heard, right);
+  if (entry) shareWords();
+  return entry;
+}
+
 export function forgetLearnedWord(heard) {
   var gone = forgetWord(heard, true);
   if (gone) shareWords();

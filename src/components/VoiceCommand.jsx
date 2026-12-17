@@ -4,12 +4,13 @@ import { useNavigate } from "react-router-dom";
 import { toolsByGroup } from "../lib/voiceCatalog";
 import { feedVoiceCode } from "../lib/voiceCode";
 import { audioFromBlob, elevenKey, extraVoices, fetchElevenVoices, fetchPortugalVoices, hasGeminiKey, interpretPlan, interpretVoice, isElevenVoice, isLocalVoice, localVoiceUri, savedElevenVoice, saveGeminiKey, saveVoiceName, speakPhrase, VOICE_CHOICES, voiceName } from "../lib/voiceGemini";
-import { lisbonNow, normalizeSpeech, pushVoiceMemory, splitSpeech, voiceKeepAsked, voicePlanAsked, voiceStopAsked, voiceUndoAsked, wakeSplit } from "../lib/voiceMatch";
-import { commitPlan, forgetLearnedWord, loadFlatEvents } from "../lib/voiceExecute";
+import { lisbonNow, normalizeSpeech, planWordFix, pushVoiceMemory, splitSpeech, voiceKeepAsked, voicePlanAsked, voiceStopAsked, voiceUndoAsked, wakeSplit, wordFixes } from "../lib/voiceMatch";
+import { commitPlan, forgetLearnedWord, learnLearnedWord, loadFlatEvents } from "../lib/voiceExecute";
 import { countLine, PLAN_LABEL, planAnswer, planMeta } from "../lib/voicePlan";
 import { alertLine, alertsOn, eventAlerts, loadAlerted, markAlerted, reminderLine, takeDueReminders } from "../lib/voiceDay";
 import { loadWords, saveVoiceSpeed, setWakeOn, SPEED_MAX, SPEED_MIN, SPEED_STEP, speedLabel, voiceSpeed, wakeOn, wakeSupported } from "../lib/voicePrefs";
 import { captureVoiceState, rememberVoiceUndo, undoLastVoice } from "../lib/voiceUndo";
+import { vaultReady } from "../lib/keyVault";
 import VoiceBars from "./VoiceBars";
 
 var BRIDGE = "http://127.0.0.1:47321/voz?take=1";
@@ -99,6 +100,20 @@ var CSS = [
   ".vx-group h3{margin:0 0 6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(244,242,239,.45)}",
   ".vx-ex{margin:0 0 4px;font-size:13px;line-height:1.4}",
   ".vx-key{display:flex;gap:8px;width:100%;padding:10px;border-radius:18px;background:rgba(8,8,14,.72);border:1px solid rgba(255,255,255,.14)}",
+  ".vx-heard{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;padding:8px 8px 8px 14px;border-radius:18px;background:rgba(8,8,14,.72);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:#F4F2EF;font-family:'Manrope',sans-serif;font-size:12.5px}",
+  ".vx-heard-k{flex-shrink:0;font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:rgba(255,255,255,.45)}",
+  ".vx-heard-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:rgba(255,255,255,.82)}",
+  ".vx-heard-go{flex-shrink:0;border:none;background:rgba(127,186,150,.22);color:#CFE8D8;border-radius:999px;padding:6px 11px;cursor:pointer;font-family:inherit;font-size:12px}",
+  ".vx-heard-go:hover{background:rgba(127,186,150,.36)}",
+  ".vx-heard-x{flex-shrink:0;border:none;background:transparent;color:rgba(255,255,255,.5);width:24px;height:24px;border-radius:50%;cursor:pointer;font-size:15px;line-height:24px;padding:0}",
+  ".vx-fix{flex-direction:column;align-items:stretch;box-sizing:border-box}",
+  ".vx-fix-k{margin:0 2px;font-size:11.5px;color:rgba(255,255,255,.55);font-family:'Manrope',sans-serif}",
+  ".vx-fix input{padding:9px 10px;border-radius:12px;background:rgba(255,255,255,.08)}",
+  ".vx-fix-acts{display:flex;flex-wrap:wrap;gap:6px}",
+  ".vx-key button.vx-fix-soft{background:rgba(255,255,255,.1);color:#F4F2EF}",
+  ".vx-addword{align-items:center;box-sizing:border-box;margin:0 0 12px}",
+  ".vx-addword input{padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.07)}",
+  ".vx-addword span{color:rgba(255,255,255,.4);font-size:12px}",
   ".vx-key input{flex:1;min-width:0;border:none;background:transparent;color:#F4F2EF;font-family:'Manrope',sans-serif;font-size:13px;outline:none}",
   ".vx-key button{border:none;background:#F4F2EF;color:#121216;border-radius:999px;padding:8px 12px;cursor:pointer;font-family:'Manrope',sans-serif;font-size:12px}",
   ".vx-voices{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}",
@@ -174,6 +189,15 @@ export default function VoiceCommand() {
   var levelRef = useRef(function() { return 0; });
   var learnedS = useState(loadWords);
   var learned = learnedS[0], setLearned = learnedS[1];
+  var heardS = useState(null);
+  var heardBar = heardS[0], setHeardBar = heardS[1];
+  var fixS = useState(null);
+  var fix = fixS[0], setFix = fixS[1];
+  var heardTimer = useRef(0);
+  var fixOpenRef = useRef(false);
+  fixOpenRef.current = fix != null;
+  var wordS = useState({ ouvido: "", certo: "" });
+  var wordDraft = wordS[0], setWordDraft = wordS[1];
   var silenceRef = useRef(0);
   var audioCtxRef = useRef(null);
   var sourceRef = useRef(null);
@@ -648,6 +672,61 @@ export default function VoiceCommand() {
     else followStay();
   }
 
+  /** Mostra o que foi ouvido, para o Martim poder corrigir uma palavra e o Jarvis a guardar. */
+  function showHeard(said, result, undoable) {
+    clearTimeout(heardTimer.current);
+    if (!said || planWordFix(said) || (result && (result.plan || result.ask))) {
+      setHeardBar(null);
+      return;
+    }
+    setHeardBar({ said: said, undoable: !!undoable, ok: !!(result && result.ok) });
+    heardTimer.current = setTimeout(function() {
+      if (!fixOpenRef.current) setHeardBar(null);
+    }, 25000);
+  }
+
+  function closeHeard() {
+    clearTimeout(heardTimer.current);
+    setFix(null);
+    setHeardBar(null);
+  }
+
+  function learnPairs(pairs) {
+    var saved = pairs.map(function(pair) { return learnLearnedWord(pair.ouvido, pair.certo); }).filter(Boolean);
+    setLearned(loadWords());
+    return saved;
+  }
+
+  function saveFix(redo) {
+    var item = heardBar;
+    var fixed = String(fix || "").replace(/\s+/g, " ").trim();
+    if (!item || !fixed) return;
+    var saved = learnPairs(wordFixes(item.said, fixed));
+    closeHeard();
+    var line = saved.length
+      ? "Fica guardado: " + saved.map(function(entry) { return "«" + entry.ouvido + "» → «" + entry.certo + "»"; }).join(", ") + "."
+      : "Não vi nenhuma palavra trocada.";
+    if (!redo) {
+      pushToast(line, !saved.length);
+      return;
+    }
+    pushToast(line + " Vou refazer o pedido.", false);
+    stopSpeaking();
+    var undo = item.undoable && item.ok ? undoLastVoice().catch(function() { return null; }) : Promise.resolve(null);
+    undo.then(function() { runRequest(normalizeSpeech(fixed), Promise.resolve(null)); });
+  }
+
+  function addWord(event) {
+    event.preventDefault();
+    var saved = learnPairs([{ ouvido: wordDraft.ouvido, certo: wordDraft.certo }]);
+    if (!saved.length) {
+      pushToast("Escreve o que ele ouve e o que querias dizer.", true);
+      return;
+    }
+    setWordDraft({ ouvido: "", certo: "" });
+    pushToast("Fica guardado: «" + saved[0].ouvido + "» → «" + saved[0].certo + "».", false);
+  }
+
   function pushToast(message, bad) {
     var id = toastId.current++;
     setToasts(function(list) {
@@ -877,18 +956,27 @@ export default function VoiceCommand() {
       setPhase("idle");
       return;
     }
+    runRequest(said, heard);
+  }
+
+  function runRequest(said, heard) {
     phaseRef.current = "think";
     setPhase("think");
     setText(said);
+    setFix(null);
     Promise.all([captureVoiceState(), heard]).then(function(ready) {
       var before = ready[0];
       var pendingQuestion = dialogueRef.current.length > 0;
       var history = pendingQuestion ? dialogueRef.current.slice() : memoryRef.current.slice();
       interpretVoice(said, history, pendingQuestion, ready[1]).then(function(result) {
         captureVoiceState().then(function(after) {
-          rememberVoiceUndo(before, after);
+          var undoable = rememberVoiceUndo(before, after);
+          showHeard(said, result, undoable);
           applyVoice(said, result);
-        }).catch(function() { applyVoice(said, result); });
+        }).catch(function() {
+          showHeard(said, result, false);
+          applyVoice(said, result);
+        });
       }).catch(function(error) {
         phaseRef.current = "idle";
         setPhase("idle");
@@ -1456,7 +1544,7 @@ export default function VoiceCommand() {
     setDraftKey("");
     var pending = text.trim();
     if (!pending) {
-      pushToast("Chave guardada neste browser.", false);
+      pushToast(vaultReady() ? "Chave guardada na tua conta, cifrada. Nos outros aparelhos já não a pedes." : "Chave guardada neste browser. Sai e volta a entrar uma vez para ela ficar na tua conta.", false);
       return;
     }
     phaseRef.current = "think";
@@ -1601,11 +1689,11 @@ export default function VoiceCommand() {
             </div>
             <p>Com «Jarvis» ligado, diz «Jarvis» e o pedido, por exemplo «Jarvis, o que tenho a seguir?», sem escrever nada. Envia quando paras de falar. Só ouve no computador, com o site aberto e à vista. Enquanto está ligado, o Chrome mostra o microfone ativo e o que ouve passa pelo reconhecimento de voz do Google. «Desliga o Jarvis» desliga. «Fala mais depressa», «mais devagar» ou «velocidade normal» mudam a velocidade.</p>
             <p>Para organizar o dia, diz «Jarvis, vamos organizar o dia» e despeja tudo como te vier: mensagens a mandar, lembretes, coisas a fazer, um sonho ou uma ideia da noite. Ele junta tudo, corrige o que ouviu mal e mostra um menu: diz «sim» para criar, «só as tarefas», «tira a segunda», ou acrescenta e corrige à vontade. Carrega numa linha para a desmarcar. Se disseres várias coisas soltas de seguida, ele abre o menu sozinho. «Volta atrás» desfaz tudo o que o menu criou.</p>
-            <p>Ele sabe em que ecrã estás, se tens um foco a decorrer e o que vem a seguir, e usa isso para perceber melhor. Se ouvir mal uma palavra, diz «não é massagem, é mensagem» e ele aprende: daí em diante troca sempre, no computador e no telemóvel, porque fica guardado na tua conta.</p>
+            <p>Ele sabe em que ecrã estás, se tens um foco a decorrer e o que vem a seguir, e usa isso para perceber melhor. Se ouvir mal uma palavra, diz «não é massagem, é mensagem», «quando digo Cloto quero dizer Clotilde» ou «corrige vinta para Vinted» e ele aprende: daí em diante troca sempre, no computador e no telemóvel, porque fica guardado na tua conta. Depois de cada pedido aparece por cima o que ele ouviu: «Corrigir» deixa-te emendar o texto, guarda as palavras trocadas e refaz o pedido. Também podes juntar palavras aqui em baixo.</p>
             {learned.length ? (
               <>
                 <p className="vx-cap">Palavras aprendidas</p>
-                <div className="vx-words">
+                <div className="vx-words" data-words>
                   {learned.map(function(item) {
                     return (
                       <span key={item.ouvido} className="vx-word">
@@ -1620,6 +1708,14 @@ export default function VoiceCommand() {
                 </div>
               </>
             ) : null}
+            <form className="vx-key vx-addword" onSubmit={addWord}>
+              <input value={wordDraft.ouvido} placeholder="Ele ouve…" aria-label="Palavra que ele ouve mal"
+                onChange={function(event) { setWordDraft({ ouvido: event.target.value, certo: wordDraft.certo }); }} />
+              <span aria-hidden="true">→</span>
+              <input value={wordDraft.certo} placeholder="Querias dizer…" aria-label="Palavra certa"
+                onChange={function(event) { setWordDraft({ ouvido: wordDraft.ouvido, certo: event.target.value }); }} />
+              <button type="submit">Guardar</button>
+            </form>
             <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. Podes pedir duas ou três coisas na mesma frase. Se houver dúvida, ela pergunta antes de fazer. Pergunta o que tens hoje, numa sexta, ou esta semana: abre-se o relatório e ela explica-o. Lembra-se das últimas falas, e um pedido novo não repete o anterior. «Continua a falar comigo» deixa-o à escuta sem clicar. «Pára» acaba. «Volta atrás» anula o último pedido. «Bom dia» diz-te a hora, o que vem a seguir e as tarefas de hoje. «O que tenho a seguir» diz o próximo evento. «Lembra-me daqui a 20 minutos de…» ou «lembra-me às 18h de…» avisa-te em voz alta, com o site aberto. Dez minutos antes de cada evento também avisa; «desliga os avisos» cala isso. Também responde a perguntas e dá conselhos sobre o dia. No computador, ela ouve a gravação do que disseste e não só a transcrição. A voz Séria é de Portugal e é gratuita. Enquanto fala, o microfone está fechado.</p>
             <div className="vx-voices" role="group" aria-label="Voz da IA">
               {VOICE_CHOICES.concat(elevenVoices).concat(extra).map(function(choice) {
@@ -1738,6 +1834,31 @@ export default function VoiceCommand() {
               aria-label="Chave da API Gemini"
             />
             <button type="submit">Guardar</button>
+          </form>
+        ) : null}
+        {heardBar && fix == null && phase !== "listen" ? (
+          <div className="vx-heard" role="status">
+            <span className="vx-heard-k">Ouvi</span>
+            <span className="vx-heard-t">«{heardBar.said}»</span>
+            <button type="button" className="vx-heard-go" onClick={function() { setFix(heardBar.said); }}>Corrigir</button>
+            <button type="button" className="vx-heard-x" aria-label="Fechar" onClick={closeHeard}>×</button>
+          </div>
+        ) : null}
+        {heardBar && fix != null ? (
+          <form className="vx-key vx-fix" onSubmit={function(event) { event.preventDefault(); saveFix(true); }}>
+            <p className="vx-fix-k">Escreve o que disseste de facto. As palavras trocadas ficam guardadas.</p>
+            <input
+              value={fix}
+              autoFocus
+              onChange={function(event) { setFix(event.target.value); }}
+              onKeyDown={function(event) { if (event.key === "Escape") { event.stopPropagation(); closeHeard(); } }}
+              aria-label="O que disseste"
+            />
+            <div className="vx-fix-acts">
+              <button type="submit">{heardBar.undoable && heardBar.ok ? "Guardar e refazer" : "Guardar e pedir outra vez"}</button>
+              <button type="button" className="vx-fix-soft" onClick={function() { saveFix(false); }}>Só guardar</button>
+              <button type="button" className="vx-fix-soft" onClick={closeHeard}>Cancelar</button>
+            </div>
           </form>
         ) : null}
         <div className={"vx-pill" + (phase === "listen" ? " is-on" : "") + (phase === "talk" ? " is-talk" : "") + (waking ? " is-wake" : "")}>

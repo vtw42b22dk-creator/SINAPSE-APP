@@ -828,8 +828,109 @@ export function steerVoice(text, calls) {
   return calls;
 }
 
+var FIX_SKIP = /^(hoje|amanha|ontem|manha|tarde|noite|segunda|terca|quarta|quinta|sexta|sabado|domingo|sim|nao|isso|aquilo|esse|essa|este|esta)$/;
+
+function cleanFix(raw) {
+  return String(raw || "").replace(/^[\s"«“'(]+|[\s"»”')!?.,;:]+$/g, "").replace(/\s+/g, " ").trim();
+}
+
+/** Parece-se no som: o reconhecimento troca palavras parecidas, não troca «hoje» por «amanhã». */
+export function soundsAlike(heard, right) {
+  var a = fold(heard).replace(/\s+/g, "");
+  var b = fold(right).replace(/\s+/g, "");
+  if (!a || !b || a === b) return false;
+  if (/\d/.test(a + b)) return false;
+  if (FIX_SKIP.test(fold(heard)) || FIX_SKIP.test(fold(right))) return false;
+  if (a.length >= 3 && b.length >= 3 && a.slice(0, 3) === b.slice(0, 3)) return true;
+  var longest = Math.max(a.length, b.length);
+  return editDistance(a, b) <= Math.max(2, Math.floor(longest * 0.4));
+}
+
+/**
+ * Correções ditas sem precisar da IA. «Quando digo X quero dizer Y» e «corrige X para Y»
+ * aprendem sempre; «não é X, é Y» só quando X e Y soam parecido.
+ */
+export function planWordFix(text) {
+  var said = String(text || "").replace(/^\s*jarvis[\s,.:;!]+/i, "").trim();
+  var words = function(value) { return value.split(" ").length <= 4; };
+  var forget = said.match(/^(?:esquece|apaga|esqueça)\s+(?:a\s+)?(?:palavra|corre[cç][aã]o(?:\s+de)?)\s+(.+)$/i);
+  if (forget) {
+    var gone = cleanFix(forget[1]);
+    return gone && words(gone) ? [{ name: "aprender_palavra", args: { ouvido: gone, esquecer: true } }] : null;
+  }
+  var spoken = said.match(/^quando\s+(?:eu\s+)?(?:digo|disser|falo)\s+(.+?)[,]?\s+(?:quero\s+dizer|estou\s+a\s+dizer|é)\s+(.+)$/i);
+  var command = !spoken && said.match(/^(?:corrige|aprende(?:\s+que)?)\s+(?:a\s+palavra\s+)?(.+?)\s+(?:para|por|quer\s+dizer|é)\s+(.+)$/i);
+  var loose = !spoken && !command && said.match(/^n[aã]o\s+(?:é|era|disse)\s+(.+?)[,;.]?\s+(?:é|era|mas\s+sim|mas\s+é)\s+(.+)$/i);
+  var found = spoken || command || loose;
+  if (!found) return null;
+  var heard = cleanFix(found[1]);
+  var right = cleanFix(found[2]);
+  if (!heard || !right || fold(heard) === fold(right) || !words(heard) || !words(right)) return null;
+  if (command && (heard.split(" ").length > 2 || /^(o|a|os|as|um|uma|no|na|do|da|ao|à)$/i.test(heard.split(" ")[0]))) return null;
+  if (loose && !soundsAlike(heard, right)) return null;
+  return [{ name: "aprender_palavra", args: { ouvido: heard, certo: right } }];
+}
+
+function tokensOf(text) {
+  return String(text || "").split(/\s+/).map(function(raw) {
+    return { raw: raw.replace(/^[«"“'(]+|[»"”')!?.,;:]+$/g, ""), key: fold(raw) };
+  }).filter(function(token) { return token.key; });
+}
+
+/** Compara o que foi ouvido com o texto corrigido e devolve as trocas de uma a três palavras. */
+export function wordFixes(heardText, fixedText) {
+  var a = tokensOf(heardText);
+  var b = tokensOf(fixedText);
+  var n = a.length;
+  var m = b.length;
+  var table = [];
+  var i;
+  var j;
+  for (i = 0; i <= n; i++) {
+    table[i] = [];
+    for (j = 0; j <= m; j++) table[i][j] = 0;
+  }
+  for (i = n - 1; i >= 0; i--) {
+    for (j = m - 1; j >= 0; j--) {
+      table[i][j] = a[i].key === b[j].key ? table[i + 1][j + 1] + 1 : Math.max(table[i + 1][j], table[i][j + 1]);
+    }
+  }
+  var out = [];
+  var gapA = [];
+  var gapB = [];
+  function flush() {
+    if (gapA.length && gapB.length && gapA.length <= 3 && gapB.length <= 3) {
+      out.push({
+        ouvido: gapA.map(function(t) { return t.raw; }).join(" "),
+        certo: gapB.map(function(t) { return t.raw; }).join(" "),
+      });
+    }
+    gapA = [];
+    gapB = [];
+  }
+  i = 0;
+  j = 0;
+  while (i < n || j < m) {
+    if (i < n && j < m && a[i].key === b[j].key) {
+      flush();
+      i += 1;
+      j += 1;
+    } else if (j < m && (i >= n || table[i][j + 1] >= table[i + 1][j])) {
+      gapB.push(b[j]);
+      j += 1;
+    } else {
+      gapA.push(a[i]);
+      i += 1;
+    }
+  }
+  flush();
+  return out;
+}
+
 export function planVoice(text) {
   var said = normalizeSpeech(text);
+  var fix = planWordFix(said);
+  if (fix) return fix;
   var chat = planChat(said);
   if (chat) return chat;
   var open = planOpen(said);

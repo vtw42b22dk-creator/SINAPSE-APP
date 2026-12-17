@@ -288,3 +288,27 @@ test("a fala longa sai em duas partes: a primeira frase logo, o resto ao mesmo t
   assert.ok(cut[0].length <= 151);
   assert.equal(cut.join(" "), noStops);
 });
+
+test("«não é massagem, é mensagem» aprende sem precisar da IA, mas «não é hoje, é amanhã» não", async function() {
+  var match = await import("../src/lib/voiceMatch.js");
+  assert.deepEqual(match.planWordFix("não é massagem, é mensagem"), [{ name: "aprender_palavra", args: { ouvido: "massagem", certo: "mensagem" } }]);
+  assert.deepEqual(match.planWordFix("Jarvis, não é «Cloto», é «Clotilde»."), [{ name: "aprender_palavra", args: { ouvido: "Cloto", certo: "Clotilde" } }]);
+  assert.equal(match.planWordFix("não é hoje, é amanhã"), null);
+  assert.equal(match.planWordFix("não é às 15, é às 16"), null);
+  assert.equal(match.planWordFix("não é o Tiago, é a Marta"), null);
+  assert.deepEqual(match.planWordFix("quando digo Tiaguinho quero dizer Tiago Silva"), [{ name: "aprender_palavra", args: { ouvido: "Tiaguinho", certo: "Tiago Silva" } }]);
+  assert.deepEqual(match.planWordFix("corrige vinta para Vinted"), [{ name: "aprender_palavra", args: { ouvido: "vinta", certo: "Vinted" } }]);
+  assert.equal(match.planWordFix("corrige o título da tarefa para comprar pão"), null);
+  assert.deepEqual(match.planWordFix("esquece a palavra massagem"), [{ name: "aprender_palavra", args: { ouvido: "massagem", esquecer: true } }]);
+  assert.equal(match.planWordFix("marca dentista amanhã às 15h"), null);
+  assert.deepEqual(match.planVoice("não é massagem, é mensagem"), [{ name: "aprender_palavra", args: { ouvido: "massagem", certo: "mensagem" } }]);
+});
+
+test("ao corrigir o texto ouvido, só as palavras trocadas ficam para aprender", async function() {
+  var match = await import("../src/lib/voiceMatch.js");
+  assert.deepEqual(match.wordFixes("manda uma massagem à Rita", "manda uma mensagem à Rita"), [{ ouvido: "massagem", certo: "mensagem" }]);
+  assert.deepEqual(match.wordFixes("marca reunião com o cloto amanhã", "marca reunião com a Clotilde amanhã"), [{ ouvido: "o cloto", certo: "a Clotilde" }]);
+  assert.deepEqual(match.wordFixes("vende o casaco no vinta", "vende o casaco no Vinted."), [{ ouvido: "vinta", certo: "Vinted" }]);
+  assert.deepEqual(match.wordFixes("cria tarefa", "cria tarefa ligar ao banco"), []);
+  assert.deepEqual(match.wordFixes("igual", "igual"), []);
+});
