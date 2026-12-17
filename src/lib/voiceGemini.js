@@ -320,7 +320,7 @@ function ttsBody(phrase, voice, style, languageCode) {
 }
 
 function ttsAttempts(phrase, voice) {
-  var style = "Male, deep low voice, European Portuguese from Lisbon, Portugal, calm, steady and unhurried. Not Brazilian Portuguese.";
+  var style = "Very deep, low-pitched male voice, calm and slow, European Portuguese from Lisbon, Portugal. Not Brazilian Portuguese.";
   var quality = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent";
   var fast = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent";
   return [

@@ -75,6 +75,9 @@ test("uma nota com título e tópicos, e apagar sem listar tudo", function() {
   assert.deepEqual(planVoice("apaga a nota do treino"), [
     { name: "apagar_nota", args: { consulta: "treino" } },
   ]);
+  assert.deepEqual(planVoice("o título é Treino e quero meter topic aquecimento, topic corrida"), [
+    { name: "criar_nota", args: { blocos: "titulo: Treino; resumo: aquecimento, corrida" } },
+  ]);
 });
 
 test("chegada de um modelo e lucro do resale não vão para o financeiro", function() {

@@ -620,33 +620,36 @@ function noteTitle(raw) {
   var mark = raw.match(/t[ií]tulo\s*(?:é|e|:)?\s*/i);
   if (!mark) return "";
   var rest = raw.slice(mark.index + mark[0].length);
-  var stop = rest.search(/\b(?:onde|resumo|t[oó]picos?|com os|e quero|e mete|e p[oõ]e|quero meter)\b/i);
+  var stop = rest.search(/\b(?:onde|resumo|t[oó]picos?|topics?|com os|e quero|e mete|e p[oõ]e|quero meter)\b/i);
   var title = stop >= 0 ? rest.slice(0, stop) : rest;
   return title.replace(/^(?:o |a )/i, "").replace(/\s+(?:e|,)\s*$/, "").replace(/[.,;]+$/g, "").trim();
 }
 
 function noteTopics(raw) {
-  var mark = raw.match(/\bt[oó]picos?\b\s+(.+)$/i);
+  var mark = raw.match(/\b(?:t[oó]picos?|topics?)\b\s+(.+)$/i);
   if (!mark) return [];
   return mark[1].split(/\s*,\s*|\s+e\s+/i).map(function(part) {
-    return part.replace(/^(?:o |a )?t[oó]pico\s+/i, "").replace(/[.]/g, "").trim();
+    return part.replace(/^(?:o |a )?(?:t[oó]pico|topic)\s+/i, "").replace(/[.]/g, "").trim();
   }).filter(Boolean).slice(0, 12);
 }
 
 function planNote(text) {
   var raw = String(text || "").replace(/\s+/g, " ").trim();
   var s = fold(raw);
-  if (!/\bnota\b/.test(s)) return null;
-  if (/(?:apag|elimina|remove)/.test(s)) {
+  var title = noteTitle(raw);
+  var topics = noteTopics(raw);
+  if (/\bnota\b/.test(s) && /(?:apag|elimina|remove)/.test(s)) {
     var name = raw.replace(/^.*?\bnota\b\s*/i, "").replace(/^(?:do|da|de|chamada|chamado|com o título|com o titulo|com título|com titulo)\s+/i, "").trim();
     if (!fold(name) || /^(essa|esta|isso|aquela|aquele)$/.test(fold(name))) {
       return [{ name: "perguntar", args: { pergunta: "Martim, qual é o título da nota?" } }];
     }
     return [{ name: "apagar_nota", args: { consulta: name } }];
   }
+  if (title && topics.length) {
+    return [{ name: "criar_nota", args: { blocos: "titulo: " + title + "; resumo: " + topics.join(", ") } }];
+  }
+  if (!/\bnota\b/.test(s)) return null;
   if (!/(?:cria|criar|adiciona|adicionar|escreve|escrever|mete|meter|quero)/.test(s)) return null;
-  var title = noteTitle(raw);
-  var topics = noteTopics(raw);
   if (!title && !topics.length) return null;
   var blocks = [];
   if (title) blocks.push("titulo: " + title);
