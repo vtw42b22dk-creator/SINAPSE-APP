@@ -6,7 +6,7 @@ import { PageLoader } from "../components/PageLoader";
 import { HubBack, HUB_BACK_CSS } from "../components/HubBack";
 import { moduleColor, moduleGlow, MODULE_GLOW_CSS } from "../lib/theme";
 import { useCloudSync } from "../lib/useCloudSync";
-import { layoutAllDaySpans } from "../lib/calendarSpans";
+import { carryOver, dayGap, eventEnd, layoutAllDaySpans, shiftDayKey, spanMinutes } from "../lib/calendarSpans";
 import { isCloudPullPaused } from "../lib/cloudSyncGuard";
 import { onSync } from "../lib/syncEvents";
 import { hasTouchPrimary } from "../lib/mobileUi";
@@ -21,6 +21,7 @@ var WK_START = 6;
 var SNAP = 15;
 var MIN_DURS = [15, 30, 45, 60, 90, 120, 180];
 
+var CHRO_CSS_END = ".ch-end-hint{margin:8px 0 0;font-size:12px;color:#A0A0A8;line-height:1.45}.ch-wk-ev--cont{opacity:.78}";
 var CHRO_CSS = [
   MICRO_CSS,
   MODULE_GLOW_CSS,
@@ -329,15 +330,24 @@ function durationLabel(minutes) {
 function addMinutes(t, minutes) { return minToTime(timeToMin(t) + minutes); }
 function eventEndTime(ev) {
   if (ev.allDay || !ev.time || isOpenEnd(ev)) return null;
-  return minToTime(timeToMin(ev.time) + evDuration(ev));
+  return eventEnd("2000-01-01", ev.time, evDuration(ev)).time;
+}
+function nightTail(ev) {
+  if (ev.allDay || !ev.time || isOpenEnd(ev)) return "";
+  var days = eventEnd("2000-01-01", ev.time, evDuration(ev)).days;
+  return days ? " (+" + days + ")" : "";
+}
+function carryLabel(ev) {
+  return ev.carry.until ? "até " + ev.carry.until : "continua";
 }
 function durationFromTimes(start, end) {
   return Math.max(SNAP, snapMin(timeToMin(end) - timeToMin(start)));
 }
 function formatEventTime(ev) {
   if (ev.allDay) return "Dia todo";
+  if (ev.carry) return carryLabel(ev);
   if (isOpenEnd(ev)) return (ev.time || "") + " →";
-  return ev.time + " – " + eventEndTime(ev);
+  return ev.time + " – " + eventEndTime(ev) + nightTail(ev);
 }
 function layoutDayEvents(list) {
   var timed = (list || []).filter(function(ev) { return !ev.allDay && ev.time; }).map(function(ev) {
@@ -400,7 +410,9 @@ function scrollToNow(el, dayKey, todayKey, smooth) {
 }
 
 function eventTimeLabel(ev, dur) {
+  if (ev.carry) return carryLabel(ev);
   if (isOpenEnd(ev)) return (ev.time || "") + " →";
+  if (nightTail(ev)) return ev.time + " – " + eventEndTime(ev) + nightTail(ev);
   return (ev.time || "") + " · " + durationLabel(dur);
 }
 
@@ -569,7 +581,7 @@ function DayStream(props) {
       return Object.assign({}, seg, {
         viewStart: viewStart,
         viewDur: Math.max(1, viewEnd - viewStart),
-        anchor: seg.start >= fromMin && seg.start < toMin,
+        anchor: seg.start >= fromMin && seg.start < toMin && !seg.ev.carry,
       });
     }).filter(Boolean);
   }, [dayKey, props.events, fromMin, toMin]);
@@ -698,8 +710,9 @@ function DayStream(props) {
       if (!moved) { props.onEventClick(ev, dayKey); return; }
       var mins = posFromY(pe.clientY);
       if (mins != null && props.onMove) {
-        mins = Math.max(fromMin, Math.min(toMin - d.dur, mins));
-        mins = Math.max(0, Math.min(1440 - d.dur, mins));
+        var room = d.startMin + d.dur > 1440 ? SNAP : d.dur;
+        mins = Math.max(fromMin, Math.min(toMin - room, mins));
+        mins = Math.max(0, Math.min(1440 - room, mins));
         props.onMove(ev.id, dayKey, dayKey, minToTime(mins), d.dur);
       }
     }
@@ -726,7 +739,7 @@ function DayStream(props) {
     function onMove(pe) {
       if (!dragRef.current || dragRef.current.kind !== "resize") return;
       var delta = snapMin(((pe.clientY - dragRef.current.startY) / hourH) * 60);
-      var dur = Math.max(SNAP, Math.min(1440 - startMin, startDur + delta));
+      var dur = Math.max(SNAP, Math.min(Math.max(1440 - startMin, startDur), startDur + delta));
       dragRef.current.dur = dur;
       setDraftRange({ start: startMin, dur: dur, live: true });
     }
@@ -871,7 +884,7 @@ function DayHalves(props) {
 function dayLoadMinutes(dayKey, events) {
   return (events[dayKey] || []).reduce(function(sum, ev) {
     if (ev.allDay) return sum + 240;
-    return sum + evDuration(ev);
+    return sum + Math.min(evDuration(ev), 1440 - timeToMin(ev.time));
   }, 0);
 }
 
@@ -1045,18 +1058,19 @@ function WeekPlanner(props) {
     var moved = false;
     var stopListen = null;
     if (!touch) e.preventDefault();
-    dragRef.current = { kind: "move", id: ev.id, fromKey: dayKey, dayIdx: dayIdx, dur: dur, color: ev.color || ACCENT, title: ev.title };
+    var room = startMin + dur > 1440 ? SNAP : dur;
+    dragRef.current = { kind: "move", id: ev.id, fromKey: dayKey, dayIdx: dayIdx, dur: dur, room: room, color: ev.color || ACCENT, title: ev.title };
     if (touch) {
       holdTimer = setTimeout(function() {
         holdTimer = 0;
         if (aborted) return;
         dragging = true;
         capturePointer(gridRef.current, e.pointerId);
-        setPreview({ id: ev.id, dayIdx: dayIdx, minutes: startMin, dur: dur, color: ev.color || ACCENT, title: ev.title });
+        setPreview({ id: ev.id, dayIdx: dayIdx, minutes: startMin, dur: Math.min(dur, 1440 - startMin), color: ev.color || ACCENT, title: ev.title });
       }, PAINT_HOLD_MS);
     } else {
       capturePointer(gridRef.current, e.pointerId);
-      setPreview({ id: ev.id, dayIdx: dayIdx, minutes: startMin, dur: dur, color: ev.color || ACCENT, title: ev.title });
+      setPreview({ id: ev.id, dayIdx: dayIdx, minutes: startMin, dur: Math.min(dur, 1440 - startMin), color: ev.color || ACCENT, title: ev.title });
     }
 
     function onMove(pe) {
@@ -1073,8 +1087,8 @@ function WeekPlanner(props) {
         return;
       }
       if (Math.abs(dx) + Math.abs(dy) > 6) moved = true;
-      var np = posFromPointer(pe.clientX, pe.clientY, dragRef.current.dur);
-      if (np) setPreview({ id: dragRef.current.id, dayIdx: np.dayIdx, minutes: np.minutes, dur: dragRef.current.dur, color: dragRef.current.color, title: dragRef.current.title });
+      var np = posFromPointer(pe.clientX, pe.clientY, dragRef.current.room);
+      if (np) setPreview({ id: dragRef.current.id, dayIdx: np.dayIdx, minutes: np.minutes, dur: Math.min(dragRef.current.dur, 1440 - np.minutes), color: dragRef.current.color, title: dragRef.current.title });
     }
     function onUp(pe) {
       if (stopListen) stopListen();
@@ -1085,9 +1099,9 @@ function WeekPlanner(props) {
       dragRef.current = null;
       setPreview(null);
       if (!moved) { props.onEventClick(ev, dayKey); return; }
-      var np = posFromPointer(pe.clientX, pe.clientY, d.dur);
+      var np = posFromPointer(pe.clientX, pe.clientY, d.room);
       if (np && props.onMove) {
-        var mins = Math.max(0, Math.min(1440 - d.dur, np.minutes));
+        var mins = Math.max(0, Math.min(1440 - d.room, np.minutes));
         props.onMove(d.id, d.fromKey, np.key, minToTime(mins), d.dur);
         props.onSelectDay(np.key);
       }
@@ -1179,21 +1193,24 @@ function WeekPlanner(props) {
                     if (preview && preview.id === ev.id) return null;
                     var c = ev.color || ACCENT;
                     var top = (seg.start / 60) * WK_HOUR_H;
-                    var h = Math.max(20, (seg.dur / 60) * WK_HOUR_H - 1);
+                    var h = Math.max(20, (Math.min(seg.dur, 1440 - seg.start) / 60) * WK_HOUR_H - 1);
                     var compact = h < 26;
                     var isEdit = props.editId === ev.id;
                     var open = isOpenEnd(ev);
                     var cols = Math.max(1, seg.cols);
                     var span = Math.max(1, seg.span || 1);
                     return (
-                      <div key={ev.id} className={"ch-wk-ev" + (isEdit ? " is-edit" : "") + (open ? " ch-wk-ev--open" : "")} style={{
+                      <div key={ev.id} className={"ch-wk-ev" + (isEdit ? " is-edit" : "") + (open ? " ch-wk-ev--open" : "") + (ev.carry ? " ch-wk-ev--cont" : "")} style={{
                         "--ec": c, top: top, height: h,
                         left: "calc(" + (seg.col / cols * 100) + "% + 1px)",
                         width: "calc(" + (span / cols * 100) + "% - 2px)",
-                      }} onPointerDown={function(e) { onEvPointerDown(e, ev, k, dayIdx); }}>
+                      }} onPointerDown={function(e) {
+                        if (ev.carry) { e.stopPropagation(); props.onEventClick(ev, k); return; }
+                        onEvPointerDown(e, ev, k, dayIdx);
+                      }}>
                         <span className="ch-wk-ev-bar" />
                         <div className="ch-wk-ev-body">
-                          {!compact ? <p className="ch-wk-ev-t">{open ? (ev.time + " →") : ev.time}</p> : null}
+                          {!compact ? <p className="ch-wk-ev-t">{ev.carry ? carryLabel(ev) : open ? (ev.time + " →") : ev.time + nightTail(ev)}</p> : null}
                           <p className="ch-wk-ev-n">{ev.title || "·"}</p>
                         </div>
                       </div>
@@ -1313,7 +1330,7 @@ function MobileAgenda(props) {
         return (
           <button key={ev.id} type="button" className="ch-ag-card" style={{ "--ec": ev.color || ACCENT }}
             onClick={function() { props.onEventClick(ev, props.dayKey); }}>
-            <span className="ch-ag-when">{ev.allDay ? "dia" : isOpenEnd(ev) ? ((ev.time || "") + " →") : (ev.time || "")}</span>
+            <span className="ch-ag-when">{ev.allDay ? "dia" : ev.carry ? carryLabel(ev) : isOpenEnd(ev) ? ((ev.time || "") + " →") : (ev.time || "") + nightTail(ev)}</span>
             <span className="ch-ag-bar" />
             <span>
               <p className="ch-ag-title">{ev.title || "Sem título"}</p>
@@ -1334,6 +1351,27 @@ function EventSheet(props) {
   var baseDow = weekdayIndex(p.dayKey);
   var repeatDays = p.repeatDays || emptyRepeatDays();
   var accent = ev.color || ACCENT;
+  var endDay = ev.endDay || p.dayKey;
+  var span = spanMinutes(p.dayKey, ev.time || "09:00", endDay, ev.endTime || "10:00");
+  var ends = eventEnd(p.dayKey, ev.time || "09:00", span);
+  var endHint = ends.days
+    ? "Acaba " + (ends.days === 1 ? "no dia seguinte" : new Date(ends.day + "T12:00:00").toLocaleDateString("pt-PT", { weekday: "long", day: "numeric", month: "short" })) + " às " + ends.time + " · " + durationLabel(span)
+    : "";
+
+  /** Um fim antes do início passa para o dia seguinte; se deixar de ser preciso, volta. */
+  function withTimes(patch) {
+    var next = Object.assign({}, ev, patch);
+    var day = next.endDay || p.dayKey;
+    var before = timeToMin(next.endTime || "00:00") <= timeToMin(next.time || "00:00");
+    if (day === p.dayKey && before) {
+      next.endDay = shiftDayKey(p.dayKey, 1);
+      next.autoEnd = true;
+    } else if (next.autoEnd && !before && dayGap(p.dayKey, day) === 1) {
+      next.endDay = p.dayKey;
+      next.autoEnd = false;
+    }
+    return next;
+  }
 
   return (
     <div className={"ch-sheet-bg" + (p.isMobile ? "" : " ch-sheet-bg--desk")} onClick={p.onClose}>
@@ -1374,13 +1412,13 @@ function EventSheet(props) {
             <div>
               <label className="ch-lbl">Início</label>
               <input type="time" className="ch-in ui-in" value={ev.time || "09:00"}
-                onChange={function(e) { p.setDraft(Object.assign({}, ev, { time: e.target.value })); }} />
+                onChange={function(e) { p.setDraft(ev.openEnd ? Object.assign({}, ev, { time: e.target.value }) : withTimes({ time: e.target.value })); }} />
             </div>
             {!ev.openEnd ? (
               <div>
                 <label className="ch-lbl">Fim</label>
                 <input type="time" className="ch-in ui-in" value={ev.endTime || "10:00"}
-                  onChange={function(e) { p.setDraft(Object.assign({}, ev, { endTime: e.target.value })); }} />
+                  onChange={function(e) { p.setDraft(withTimes({ endTime: e.target.value })); }} />
               </div>
             ) : (
               <div>
@@ -1398,6 +1436,14 @@ function EventSheet(props) {
                 </div>
               </div>
             )}
+          </div>
+        ) : null}
+        {!ev.allDay && !ev.openEnd ? (
+          <div className="ch-field">
+            <label className="ch-lbl">Acaba no dia</label>
+            <input type="date" className="ch-in ui-in ch-end-day" value={endDay} min={p.dayKey}
+              onChange={function(e) { if (e.target.value) p.setDraft(Object.assign({}, ev, { endDay: e.target.value < p.dayKey ? p.dayKey : e.target.value, autoEnd: false })); }} />
+            {endHint ? <p className="ch-end-hint">{endHint}</p> : null}
           </div>
         ) : null}
         <div className="ch-field">
@@ -1495,6 +1541,7 @@ export default function Calendar() {
   eventsRef.current = events;
 
   var weekDays = useMemo(function() { return weekKeys(selected); }, [selected]);
+  var shown = useMemo(function() { return carryOver(events); }, [events]);
   var selParsed = parseKey(selected);
   var dayDate = new Date(selParsed.y, selParsed.m, selParsed.d);
 
@@ -1697,11 +1744,16 @@ export default function Calendar() {
       isEdit: false,
       dayKey: key,
       repeatDays: emptyRepeatDays(),
-      draft: { id: uid(), title: "", notes: "", color: ACCENT, allDay: false, openEnd: false, time: t, endTime: end, duration: Math.max(SNAP, durationFromTimes(t, end)) },
+      draft: { id: uid(), title: "", notes: "", color: ACCENT, allDay: false, openEnd: false, time: t, endTime: end, endDay: key, duration: Math.max(SNAP, durationFromTimes(t, end)) },
     });
   }
 
   function openEdit(ev, dayKey) {
+    if (ev && ev.carry) {
+      dayKey = ev.carry.from;
+      ev = ev.carry.ev;
+    }
+    var ends = eventEnd(dayKey, ev.time || "09:00", evDuration(ev));
     setSelected(dayKey);
     var p = parseKey(dayKey);
     setView({ y: p.y, m: p.m });
@@ -1714,6 +1766,7 @@ export default function Calendar() {
         allDay: !!ev.allDay, openEnd: isOpenEnd(ev), time: ev.time || "09:00",
         duration: Math.max(SNAP, Number(ev.duration) || 30),
         endTime: isOpenEnd(ev) ? addMinutes(ev.time || "09:00", Math.max(SNAP, Number(ev.duration) || 30)) : (eventEndTime(ev) || addMinutes(ev.time || "09:00", evDuration(ev))),
+        endDay: isOpenEnd(ev) || ev.allDay ? dayKey : ends.day,
       },
     });
   }
@@ -1731,7 +1784,7 @@ export default function Calendar() {
       allDay: !!sheet.draft.allDay,
       openEnd: !sheet.draft.allDay && !!sheet.draft.openEnd,
       time: sheet.draft.allDay ? null : sheet.draft.time,
-      duration: sheet.draft.allDay ? null : (sheet.draft.openEnd ? minDur : durationFromTimes(sheet.draft.time, sheet.draft.endTime)),
+      duration: sheet.draft.allDay ? null : (sheet.draft.openEnd ? minDur : Math.max(SNAP, snapMin(spanMinutes(sheet.dayKey, sheet.draft.time, sheet.draft.endDay || sheet.dayKey, sheet.draft.endTime)))),
       updated: Date.now(),
     };
     var rep = sheet.repeatDays || emptyRepeatDays();
@@ -1842,7 +1895,7 @@ export default function Calendar() {
 
   return (
     <div className={"ch-root" + (isPad ? " is-pad" : "")} data-scrollable style={{ "--mc": ACCENT }}>
-      <style>{HUB_BACK_CSS + CHRO_CSS}</style>
+      <style>{HUB_BACK_CSS + CHRO_CSS + CHRO_CSS_END}</style>
       <div className="ch-glow ch-glow--a" style={{ background: moduleGlow(ACCENT) }} aria-hidden="true" />
       <div className="ch-glow ch-glow--b" style={{ background: moduleGlow(ACCENT, "12") }} aria-hidden="true" />
       <div className="ch-glow ch-glow--c" style={{ width: 260, height: 260, top: "45%", left: "40%", opacity: 0.22, background: moduleGlow(ACCENT, "0e"), animationDelay: "-15s" }} aria-hidden="true" />
@@ -1883,7 +1936,7 @@ export default function Calendar() {
       </header>
 
       {mode === "line" ? (
-        <MonthRail view={view} selected={selected} todayKey={todayKey} events={events} onSelectDay={selectDay} />
+        <MonthRail view={view} selected={selected} todayKey={todayKey} events={shown} onSelectDay={selectDay} />
       ) : null}
 
       <div className="ch-body">
@@ -1891,28 +1944,28 @@ export default function Calendar() {
           {mode === "month" ? (
             isMobile ? (
               <div className="ch-month-org">
-                <MonthBoard view={view} selected={selected} todayKey={todayKey} events={events} onSelectDay={selectDay} compactDots />
+                <MonthBoard view={view} selected={selected} todayKey={todayKey} events={shown} onSelectDay={selectDay} compactDots />
                 <p className="ch-ag-daylbl">{dayDate.toLocaleDateString("pt-PT", { weekday: "long", day: "numeric" })}</p>
-                <MobileAgenda dayKey={selected} events={events} onEventClick={openEdit} onAdd={function() { openCreate(); }} />
+                <MobileAgenda dayKey={selected} events={shown} onEventClick={openEdit} onAdd={function() { openCreate(); }} />
               </div>
             ) : (
-              <MonthBoard view={view} selected={selected} todayKey={todayKey} events={events} onSelectDay={selectDay} onEventClick={openEdit} />
+              <MonthBoard view={view} selected={selected} todayKey={todayKey} events={shown} onSelectDay={selectDay} onEventClick={openEdit} />
             )
           ) : mode === "week" && !isMobile && focusDay ? (
             <div className="ch-dayfocus">
-              <WeekStrip plain weekDays={weekDays} selected={focusDay} todayKey={todayKey} events={events} onSelectDay={selectDay} onFocusDay={openDayFocus} />
-              <DayHalves dayKey={focusDay} todayKey={todayKey} events={events} editId={sheet && sheet.isEdit ? sheet.draft.id : null}
+              <WeekStrip plain weekDays={weekDays} selected={focusDay} todayKey={todayKey} events={shown} onSelectDay={selectDay} onFocusDay={openDayFocus} />
+              <DayHalves dayKey={focusDay} todayKey={todayKey} events={shown} editId={sheet && sheet.isEdit ? sheet.draft.id : null}
                 scrollNow={scrollNow} directPaint={isPad} readOnly={false}
                 onEventClick={openEdit} onSlotClick={onSlotClick} onSlotRange={onSlotRange} onMove={moveEvent} />
             </div>
           ) : mode === "week" && !isMobile ? (
-            <WeekPlanner weekDays={weekDays} selected={selected} todayKey={todayKey} events={events}
+            <WeekPlanner weekDays={weekDays} selected={selected} todayKey={todayKey} events={shown}
               isMobile={isMobile} directPaint={isPad} scrollNow={scrollNow} editId={sheet && sheet.isEdit ? sheet.draft.id : null}
               readOnly={false} onSelectDay={selectDay} onFocusDay={openDayFocus} onEventClick={openEdit} onSlotClick={onSlotClick} onSlotRange={onSlotRange} onMove={moveEvent} />
           ) : isMobile ? (
-            <MobileAgenda dayKey={selected} events={events} onEventClick={openEdit} onAdd={function() { openCreate(); }} />
+            <MobileAgenda dayKey={selected} events={shown} onEventClick={openEdit} onAdd={function() { openCreate(); }} />
           ) : (
-            <DayStream dayKey={selected} todayKey={todayKey} events={events} editId={sheet && sheet.isEdit ? sheet.draft.id : null}
+            <DayStream dayKey={selected} todayKey={todayKey} events={shown} editId={sheet && sheet.isEdit ? sheet.draft.id : null}
               scrollNow={scrollNow} directPaint={isPad} readOnly={false}
               onEventClick={openEdit} onSlotClick={onSlotClick} onSlotRange={onSlotRange} onMove={moveEvent} />
           )}
@@ -1942,7 +1995,8 @@ export default function Calendar() {
             });
           }}
           onDayChange={function(k) {
-            setSheet(Object.assign({}, sheet, { dayKey: k, repeatDays: emptyRepeatDays() }));
+            var endDay = sheet.draft.endDay ? shiftDayKey(sheet.draft.endDay, dayGap(sheet.dayKey, k)) : k;
+            setSheet(Object.assign({}, sheet, { dayKey: k, repeatDays: emptyRepeatDays(), draft: Object.assign({}, sheet.draft, { endDay: endDay }) }));
             setSelected(k);
             var p = parseKey(k);
             setView({ y: p.y, m: p.m });

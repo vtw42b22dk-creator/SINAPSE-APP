@@ -125,7 +125,7 @@ export function snapDuration(raw) {
   var n = Math.round(Number(raw) || 60);
   if (!isFinite(n) || n <= 0) n = 60;
   if (n < 15) n = 15;
-  if (n > 720) n = 720;
+  if (n > 43200) n = 43200;
   return Math.round(n / 15) * 15;
 }
 

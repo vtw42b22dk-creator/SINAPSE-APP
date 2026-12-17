@@ -18,6 +18,7 @@ import { patchPrefs } from "./prefsStore";
 import { emitSync } from "./syncEvents";
 import { pauseCloudPull } from "./cloudSyncGuard";
 import { uid } from "./cloudStore";
+import { carryOver, eventEnd, spanMinutes } from "./calendarSpans";
 import { sequenceId, financeStats, monthLabel } from "./financeSequences";
 import { loadHidden, saveHidden } from "./navModules.jsx";
 import { parseAmount } from "./quickCapture";
@@ -477,7 +478,10 @@ function cloneEvents(events) {
 function eventPhrase(ev) {
   if (ev.allDay) return "dia todo";
   if (ev.openEnd) return (ev.time || "") + " em aberto";
-  return ev.time || "sem hora";
+  if (!ev.time) return "sem hora";
+  var finish = eventEnd(ev.day_key || "2000-01-01", ev.time, Number(ev.duration) || 60);
+  if (!finish.days) return ev.time;
+  return ev.time + " até " + finish.time + (finish.days === 1 ? " do dia seguinte" : ev.day_key ? " de " + finish.day : " +" + finish.days + " dias");
 }
 
 async function withEvents(mutator) {
@@ -492,12 +496,16 @@ async function criarEvento(args) {
   var day = dayOf(args.dia, todayIso());
   if (!day) return fail("Não percebi o dia do evento.");
   var end = args.ate ? dayOf(args.ate, "") : "";
-  var allDay = !!args.dia_todo || !!end;
-  var time = allDay ? null : (normTime(args.hora) || null);
+  var startTime = normTime(args.hora) || "";
+  var endTime = normTime(args.hora_fim) || "";
+  var timedSpan = !args.dia_todo && !!startTime && (!!endTime || !!end);
+  var allDay = !timedSpan && (!!args.dia_todo || !!end);
+  var time = allDay ? null : (startTime || null);
   if (!allDay && !time) return fail("Diz a hora ou se é o dia todo.");
   var color = normColor(args.cor) || "#7BA3B8";
   var stamp = Date.now();
   var days = allDay ? daysSpan(day, end || day) : [day];
+  var length = timedSpan ? snapDuration(spanMinutes(day, time, end || day, endTime || time)) : snapDuration(args.duracao_minutos);
   return withEvents(async function(events) {
     days.forEach(function(key) {
       var ev = {
@@ -507,8 +515,8 @@ async function criarEvento(args) {
         color: color,
         allDay: allDay,
         time: allDay ? null : time,
-        duration: allDay ? 60 : snapDuration(args.duracao_minutos),
-        openEnd: !allDay && !!args.fim_aberto,
+        duration: allDay ? 60 : length,
+        openEnd: !allDay && !timedSpan && !!args.fim_aberto,
         task_id: null,
         updated: stamp,
       };
@@ -516,6 +524,10 @@ async function criarEvento(args) {
     });
     await calendarStore.saveEvents(events);
     var when = allDay ? (days.length > 1 ? days[0] + " a " + days[days.length - 1] : day) : day + " às " + time;
+    if (timedSpan) {
+      var finish = eventEnd(day, time, length);
+      when = day + " das " + time + " até " + (finish.days === 1 ? "às " + finish.time + " do dia seguinte" : finish.days > 1 ? finish.day + " às " + finish.time : "às " + finish.time);
+    }
     return done("Marquei «" + title + "» em " + when + ".", ["calendar_events"]);
   });
 }
@@ -565,7 +577,12 @@ async function editarEvento(args) {
     }
     if (!ev.allDay && args.hora) ev.time = normTime(args.hora) || ev.time;
     if (args.duracao_minutos) ev.duration = snapDuration(args.duracao_minutos);
-    if (args.fim_aberto != null && !ev.allDay) ev.openEnd = !!args.fim_aberto;
+    var endTime = normTime(args.hora_fim);
+    if (!ev.allDay && ev.time && endTime) {
+      ev.duration = snapDuration(spanMinutes(picked.item.day_key, ev.time, args.ate ? dayOf(args.ate, picked.item.day_key) : picked.item.day_key, endTime));
+      ev.openEnd = false;
+    }
+    if (args.fim_aberto != null && !ev.allDay && !endTime) ev.openEnd = !!args.fim_aberto;
     ev.updated = Date.now();
     await calendarStore.saveEvents(events);
     return done("Atualizei «" + ev.title + "».", ["calendar_events"]);
@@ -2012,7 +2029,9 @@ async function bomDia() {
 
 async function aSeguir() {
   var data = await dayData();
-  var line = nextUp(data.tasks, data.events, data.now.iso, data.now.time);
+  var events = data.events;
+  try { events = flatEvents(carryOver(await calendarStore.loadEvents())); } catch { /* fica sem a noite anterior */ }
+  var line = nextUp(data.tasks, events, data.now.iso, data.now.time);
   return done(line, [], { speech: line });
 }
 
@@ -2369,7 +2388,7 @@ export async function buildVoiceContext() {
         : "Está numa pausa do foco.");
     }
   } catch { /* sem este dado */ }
-  try { lines.push("Agora e a seguir: " + nextUp(allTasks, flatEvents(loaded[1]), now.iso, now.time)); } catch { /* sem este dado */ }
+  try { lines.push("Agora e a seguir: " + nextUp(allTasks, flatEvents(carryOver(loaded[1])), now.iso, now.time)); } catch { /* sem este dado */ }
   try {
     var words = loadWords();
     if (words.length) lines.push("Palavras que o Martim já corrigiu (ouvido → certo): " + words.map(function(item) { return item.ouvido + " → " + item.certo; }).join("; ") + ".");

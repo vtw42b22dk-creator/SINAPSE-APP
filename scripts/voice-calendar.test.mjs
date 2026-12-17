@@ -54,3 +54,35 @@ test("azul apanha os dois azuis do calendário", function() {
   assert.equal(sameColor("#C4A57C", "dourado"), true);
   assert.equal(sameColor("#8FA8C4", ""), true);
 });
+
+test("um evento das 22:00 às 07:00 acaba no dia seguinte", async function() {
+  var spans = await import("../src/lib/calendarSpans.js");
+  assert.equal(spans.spanMinutes("2026-12-17", "22:00", "2026-12-17", "07:00"), 540);
+  assert.equal(spans.spanMinutes("2026-12-17", "22:00", "2026-12-18", "07:00"), 540);
+  assert.equal(spans.spanMinutes("2026-12-17", "09:00", "2026-12-19", "18:00"), 2 * 1440 + 540);
+  assert.equal(spans.spanMinutes("2026-12-17", "09:00", "2026-12-17", "10:30"), 90);
+  assert.deepEqual(spans.eventEnd("2026-12-17", "22:00", 540), { day: "2026-12-18", time: "07:00", days: 1 });
+  assert.deepEqual(spans.eventEnd("2026-12-17", "23:00", 60), { day: "2026-12-17", time: "00:00", days: 0 });
+  assert.deepEqual(spans.eventEnd("2026-12-31", "20:00", 300), { day: "2027-01-01", time: "01:00", days: 1 });
+  assert.equal(spans.crossesMidnight({ time: "23:00", duration: 60 }), false);
+  assert.equal(spans.crossesMidnight({ time: "23:00", duration: 90 }), true);
+  assert.equal(spans.crossesMidnight({ time: "23:00", duration: 90, openEnd: true }), false);
+});
+
+test("o resto da noite aparece no dia seguinte, ligado ao evento original", async function() {
+  var spans = await import("../src/lib/calendarSpans.js");
+  var party = { id: "e1", title: "Festa", time: "22:00", duration: 540 };
+  var trip = { id: "e2", title: "Viagem", time: "09:00", duration: 2 * 1440 + 540 };
+  var shown = spans.carryOver({ "2026-12-17": [party, { id: "e3", title: "Jantar", time: "20:00", duration: 60 }], "2026-12-20": [trip] });
+  assert.equal(shown["2026-12-17"].length, 2);
+  assert.equal(shown["2026-12-18"].length, 1);
+  assert.equal(shown["2026-12-18"][0].time, "00:00");
+  assert.equal(shown["2026-12-18"][0].duration, 420);
+  assert.equal(shown["2026-12-18"][0].carry.from, "2026-12-17");
+  assert.equal(shown["2026-12-18"][0].carry.ev, party);
+  assert.equal(shown["2026-12-18"][0].carry.until, "07:00");
+  assert.equal(shown["2026-12-21"][0].duration, 1440);
+  assert.equal(shown["2026-12-21"][0].carry.until, "");
+  assert.equal(shown["2026-12-22"][0].carry.until, "18:00");
+  assert.equal(shown["2026-12-23"], undefined);
+});
