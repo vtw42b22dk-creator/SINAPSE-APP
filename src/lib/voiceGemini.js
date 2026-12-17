@@ -363,7 +363,7 @@ export async function fetchElevenVoices(key) {
 export async function speakEleven(text) {
   var token = elevenKey();
   var id = savedElevenVoice();
-  var phrase = String(text || "").trim().slice(0, 420);
+  var phrase = String(text || "").trim().slice(0, 800);
   if (!token) throw new Error("Cola a chave do ElevenLabs.");
   if (!id) throw new Error("Escolhe uma voz do ElevenLabs.");
   if (!phrase) return null;
@@ -404,7 +404,7 @@ export async function speakEleven(text) {
 
 export async function speakPhrase(text) {
   var key = geminiKey();
-  var phrase = String(text || "").trim().slice(0, 420);
+  var phrase = String(text || "").trim().slice(0, 800);
   var voice = voiceName();
   if (isLocalVoice(voice) || !phrase) return null;
   if (isElevenVoice(voice)) return speakEleven(phrase);

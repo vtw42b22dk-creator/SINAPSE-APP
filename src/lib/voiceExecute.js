@@ -1897,7 +1897,8 @@ async function oQueTenhoHoje(args) {
     sessionStorage.setItem("sinapse-voice-report", JSON.stringify(report));
     window.dispatchEvent(new Event("sinapse-voice-report"));
   } catch (e) {}
-  return done(report.spoken, [], { navigate: "/relatorio" });
+  var toast = report.scope === "semana" ? "Abri a semana." : "Abri esse dia.";
+  return done(toast, [], { navigate: "/relatorio", speech: report.spoken });
 }
 
 export async function commitIdeas(proposal, which) {

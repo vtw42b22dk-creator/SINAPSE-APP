@@ -259,7 +259,7 @@ export default function VoiceCommand() {
       if (after) after();
       return;
     }
-    if (line.length > 420) line = line.slice(0, 416).trim() + ".";
+    if (line.length > 800) line = line.slice(0, 796).trim() + ".";
     var gen = talkGen.current + 1;
     talkGen.current = gen;
     stopAudio();
@@ -383,14 +383,15 @@ export default function VoiceCommand() {
       return;
     }
     dialogueRef.current = [];
-    remember(said, result && result.message ? result.message : "");
+    var line = result && result.message ? result.message : "Feito.";
+    var speech = result && result.speech ? result.speech : line;
+    remember(said, speech);
     phaseRef.current = "idle";
     setPhase("idle");
     setText("");
-    var line = result && result.message ? result.message : "Feito.";
     pushToast(line, !(result && result.ok));
     if (result && result.navigate) navigate(result.navigate);
-    if (result && result.ok) say(line, followStay);
+    if (result && result.ok) say(speech, followStay);
     else followStay();
   }
 
