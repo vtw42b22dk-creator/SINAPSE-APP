@@ -1163,6 +1163,21 @@ export default function VoiceCommand() {
   tickRef.current = tick;
 
   useEffect(function() {
+    var key = "sinapse_voice_build";
+    var seen;
+    try { seen = localStorage.getItem(key) || ""; } catch { return; }
+    if (seen === "jarvis-escuta") return;
+    try { localStorage.setItem(key, "jarvis-escuta"); } catch { return; }
+    var id = toastId.current++;
+    setToasts(function(list) {
+      return [{ id: id, message: "Já está atualizado. No computador podes dizer «Jarvis». A velocidade da voz está no ?.", bad: false }].concat(list).slice(0, 3);
+    });
+    setTimeout(function() {
+      setToasts(function(list) { return list.filter(function(item) { return item.id !== id; }); });
+    }, 9000);
+  }, [setToasts]);
+
+  useEffect(function() {
     var first = setTimeout(function() { tickRef.current(); }, 4000);
     var timer = setInterval(function() { tickRef.current(); }, 15000);
     function onCalendar() { eventsRef.current = { at: 0, list: [] }; }

@@ -61,8 +61,11 @@ export function wakeSupported(agent) {
   return typeof window !== "undefined" && !!(window.SpeechRecognition || window.webkitSpeechRecognition);
 }
 
+/** Sem escolha guardada, fica ligado: foi o que o Martim pediu. «0» desliga. */
 export function wakeOn() {
-  return read(WAKE_KEY) === "1";
+  var saved = read(WAKE_KEY);
+  if (saved == null || saved === "") return true;
+  return saved === "1";
 }
 
 export function setWakeOn(on) {

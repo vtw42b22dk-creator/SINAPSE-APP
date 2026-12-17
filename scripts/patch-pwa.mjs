@@ -32,6 +32,25 @@ if (html.indexOf('apple-mobile-web-app-starturl') < 0) {
     appleStart + '\n    <meta name="apple-mobile-web-app-title"'
   )
 }
+var guard = [
+  '<script>',
+  '(function(){',
+  'try{',
+  'if(sessionStorage.getItem("sinapse-html-check"))return;',
+  'var s=document.querySelector(\'script[src*="assets/index-"]\');',
+  'if(!s)return;',
+  'var cur=s.getAttribute("src")||"";',
+  'fetch("./index.html?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(html){',
+  'var m=/assets\\/index-[^"]+\\.js/.exec(html);',
+  'if(!m||cur.indexOf(m[0])>=0)return;',
+  'sessionStorage.setItem("sinapse-html-check","1");',
+  'location.replace(location.pathname+"?v="+Date.now()+location.hash);',
+  '}).catch(function(){});',
+  '}catch(e){}',
+  '})();',
+  '</script>',
+].join('')
+if (html.indexOf('sinapse-html-check') < 0) html = html.replace('</body>', '    ' + guard + '\n  </body>')
 fs.writeFileSync(htmlPath, html)
 fs.writeFileSync('dist/404.html', html)
 
