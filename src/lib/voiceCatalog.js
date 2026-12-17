@@ -1,5 +1,7 @@
 /** Ferramentas que o Gemini pode chamar. Cada uma mapeia para uma função real da app. */
 
+import { PLAN_ITEMS_SCHEMA } from "./voicePlan";
+
 function str(description) {
   return { type: "string", description: description };
 }
@@ -660,6 +662,23 @@ export var VOICE_TOOLS = [
     "desliga os avisos",
     { ligado: bool("true liga, false desliga") },
     ["ligado"]),
+  tool("Dia a dia", "organizar_dia",
+    "Abre o menu de organização. Para quando o Martim despeja três ou mais coisas soltas de seguida (mensagens a mandar, coisas a fazer, lembretes, uma memória ou ideia) sem uma ordem clara para cada uma, ou diz que quer organizar o dia. Propõe sem gravar; ele confirma no menu.",
+    "vamos organizar o dia",
+    {
+      fala: str("Uma ou duas frases curtas: o que vais propor, sem ler a lista, e se meto tudo. Se faltar um dado real, pergunta só esse."),
+      itens: PLAN_ITEMS_SCHEMA,
+    },
+    ["fala", "itens"]),
+  tool("Voz", "aprender_palavra",
+    "Guarda uma correção de uma palavra que o reconhecimento ouve mal, para a trocar sempre. Ou esquece uma correção.",
+    "quando eu digo massagem quero dizer mensagem",
+    {
+      ouvido: str("O que tu ouviste ou o que ele diz que ouves mal"),
+      certo: str("O que ele quis dizer"),
+      esquecer: bool("true para apagar a correção de ouvido"),
+    },
+    ["ouvido"]),
   tool("Voz", "velocidade_voz",
     "Muda a velocidade a que o assistente fala, sem mudar o tom.",
     "fala mais depressa",

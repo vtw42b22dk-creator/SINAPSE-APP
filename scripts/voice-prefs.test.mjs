@@ -39,3 +39,27 @@ test("a escuta de «Jarvis» começa ligada e só existe no computador", functio
   assert.equal(prefs.wakeSupported("Mozilla/5.0 (Linux; Android 14) Chrome/131.0 Mobile"), false);
   assert.equal(prefs.wakeSupported("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"), false);
 });
+
+test("as palavras ensinadas trocam-se sem olhar a maiúsculas nem acentos", function() {
+  assert.deepEqual(prefs.loadWords(), []);
+  assert.deepEqual(prefs.learnWord("massagem", "mensagem"), { ouvido: "massagem", certo: "mensagem" });
+  assert.equal(prefs.learnWord("mensagem", "Mensagem"), null);
+  prefs.learnWord("Cloto", "Clotilde");
+  assert.equal(prefs.applyWords("Tenho de mandar uma Massagem ao cloto."), "Tenho de mandar uma mensagem ao Clotilde.");
+  assert.equal(prefs.applyWords("massagens não mudam"), "massagens não mudam");
+  prefs.learnWord("são paulo", "São Pedro");
+  assert.equal(prefs.applyWords("vou a sao   paulo amanhã"), "vou a São Pedro amanhã");
+  prefs.learnWord("massagem", "mensagens");
+  assert.equal(prefs.loadWords().filter(function(item) { return item.ouvido === "massagem"; }).length, 1);
+  assert.equal(prefs.forgetWord("Massagem"), 1);
+  assert.equal(prefs.applyWords("massagem"), "massagem");
+});
+
+test("guarda no máximo 40 palavras, as mais recentes", function() {
+  var i;
+  for (i = 0; i < 45; i++) prefs.learnWord("ouvido" + i, "certo" + i);
+  var words = prefs.loadWords();
+  assert.equal(words.length, 40);
+  assert.equal(words[words.length - 1].ouvido, "ouvido44");
+  assert.equal(prefs.applyWords("ouvido3"), "ouvido3");
+});

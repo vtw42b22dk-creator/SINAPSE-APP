@@ -1,6 +1,7 @@
 import { geminiDeclarations } from "./voiceCatalog";
 import { buildVoiceContext, executeVoiceCalls } from "./voiceExecute";
-import { lisbonNow, normalizeSpeech, parseElevenVoice, parseIdeaPieces, planVoice, steerVoice, voiceContinues, voicesFromLibrary } from "./voiceMatch";
+import { lisbonNow, normalizeSpeech, parseElevenVoice, planVoice, steerVoice, voiceContinues, voicesFromLibrary } from "./voiceMatch";
+import { countLine, normalizePlanItems, PLAN_ITEMS_SCHEMA } from "./voicePlan";
 
 var KEY_STORAGE = "sinapse-gemini-key";
 var VOICE_STORAGE = "sinapse-voice";
@@ -166,6 +167,10 @@ function systemPrompt(context, pending) {
     "Ajudas o Martim a gerir o dia: agenda, tarefas, lembretes, notas, projetos, a loja do resale, finanças, foco e Vinted. Também respondes a perguntas.",
     "Quando vier áudio, é o que o Martim disse de facto. A transcrição automática ajuda mas troca palavras, sobretudo nomes, marcas, modelos e números. Se o áudio e a transcrição não baterem, segue o áudio. Associa o que ouves aos nomes do contexto: tarefas, eventos, títulos de notas, modelos da loja e projetos.",
     "O Martim chama-te Jarvis. Quando ele te chama assim, o áudio pode trazer conversa de antes: o pedido é só o que vem depois de «Jarvis».",
+    "Corrige o que foi mal ouvido pelo sentido: se uma palavra não faz sentido na frase, usa a palavra de som parecido que faz sentido no contexto. «Mandar uma massagem à Rita» é mandar uma mensagem. Nomes parecidos com os do contexto são esses nomes. Aplica sempre as palavras que o Martim já corrigiu.",
+    "O contexto diz o que o Martim está a fazer: o ecrã aberto, o foco a decorrer e o que vem a seguir. Usa-o para perceber pedidos curtos e para desempatar: no Calendário «marca X» é um evento, nas Tarefas «mete X» é uma tarefa, nas Notas «escreve X» é uma nota, dentro de um projeto o pedido é sobre esse projeto.",
+    "Se ele corrigir uma palavra («não é massagem, é mensagem», «quando digo Cloto é a Clotilde»), chama aprender_palavra e, se o pedido anterior ficou mal por isso, refaz também o pedido certo.",
+    "Ordens claras («cria», «marca», «lembra-me») fazem-se logo. Três ou mais coisas soltas ditas de seguida, sem ordem clara para cada uma («tenho de mandar mensagem ao…, lembra-me de…, esta noite sonhei…»), ou «vamos organizar o dia», vão só para organizar_dia, com todos os itens já corrigidos. Não as cries diretamente.",
     "Escolhe uma ou mais ferramentas para cumprir o pedido. Não inventes ids: usa o título dito, ou o id só se estiver no contexto.",
     "Converte datas relativas para YYYY-MM-DD e horas para HH:MM com base no agora indicado.",
     "Ouve a frase toda. Se tiver duas ou três ações, chama uma ferramenta por ação, pela ordem em que foram ditas, no mesmo turno. Não pares na primeira e não juntes ações diferentes numa ferramenta só.",
@@ -506,53 +511,85 @@ export async function speakPhrase(text) {
   return null;
 }
 
-var IDEA_TOOL = {
-  name: "propor_ideias",
-  description: "Sugere tarefas e notas sem gravar. A fala é uma pergunta curta, em português de Portugal.",
+var PLAN_TOOL = {
+  name: "propor_plano",
+  description: "Propõe o plano sem gravar nada. Devolve sempre a lista inteira, já atualizada.",
   parameters: {
     type: "object",
     properties: {
-      fala: { type: "string", description: "Pergunta curta. Ex.: Queres que meta ligar ao banco nas tarefas e o aquário nas notas?" },
-      tarefas: { type: "string", description: "Tarefas separadas por ; . Cada uma: titulo | coluna | prazo. Coluna: inbox, today ou long. Prazo YYYY-MM-DD ou vazio." },
-      notas: { type: "string", description: "Notas separadas por ; . Cada uma: titulo | texto" },
+      fala: { type: "string", description: "Uma ou duas frases curtas, faladas: o que fica no plano, sem ler a lista toda, e se meto tudo. Se faltar um dado real, pergunta só esse." },
+      itens: PLAN_ITEMS_SCHEMA,
     },
-    required: ["fala"],
+    required: ["fala", "itens"],
   },
 };
 
-export async function interpretIdeas(transcript, audio) {
-  var text = String(transcript || "").trim();
-  if (!text) return { fala: "Martim, não ouvi. Diz a ideia outra vez.", tarefas: [], notas: [] };
-  var key = requireKey();
-  var instruction = [
-    "O Martim está a organizar ideias em voz alta, em português de Portugal.",
-    "Não graves nada. Chama propor_ideias.",
-    "Se vier áudio, é o que ele disse de facto; a transcrição pode trocar palavras.",
-    "Tira da fala só o que dá para guardar: uma tarefa é algo para fazer; uma nota é algo para lembrar ou desenvolver.",
-    "A fala oferece o que vais meter e pergunta se é isso. Se houver dúvida entre tarefa e nota, pergunta.",
-    "Se não houver nada concreto, deixa tarefas e notas vazias e a fala sugere o próximo passo.",
-    "Datas relativas: amanhã e os dias da semana viram YYYY-MM-DD a partir de hoje, " + lisbonNow().iso + ".",
+function planLines(items) {
+  return (items || []).map(function(item, index) {
+    var bits = [item.tipo, item.titulo];
+    if (item.detalhe) bits.push("detalhe: " + item.detalhe);
+    if (item.hora) bits.push("hora " + item.hora);
+    if (item.dia) bits.push("dia " + item.dia);
+    if (item.minutos) bits.push("daqui a " + item.minutos + " min");
+    if (item.prazo) bits.push("prazo " + item.prazo);
+    if (item.coluna) bits.push("coluna " + item.coluna);
+    if (item.on === false) bits.push("desmarcado no ecrã");
+    return (index + 1) + ". " + bits.join(" | ");
+  }).join("\n");
+}
+
+function planPrompt(context, items) {
+  return [
+    "És o Jarvis, o assistente pessoal do Martim, a organizar o dia dele. Ele chega ao computador e despeja tudo o que tem na cabeça, em português de Portugal, com hesitações e frases soltas.",
+    "Não graves nada. Chama propor_plano com a lista completa.",
+    "Se vier áudio, é o que ele disse de facto; a transcrição troca palavras. Corrige pelo sentido: se uma palavra não faz sentido, usa a de som parecido que faz. «Mandar uma massagem ao Tiago» é mandar uma mensagem. «Ah», «uh», «tipo» e repetições não contam. Nomes parecidos com os do contexto são esses nomes. Quando trocares uma palavra, diz em corrigido.",
+    "Cada coisa dita é um item. Mensagem a alguém é mensagem, com o assunto no detalhe. Uma hora para avisar é lembrete. Algo marcado com hora é evento. Uma memória, um sonho ou uma ideia é nota, com o texto todo bem escrito no detalhe. O resto é tarefa.",
+    "Datas e horas: hoje é " + lisbonNow().iso + ", agora são " + lisbonNow().time + ". «Às 3» à tarde é 15:00. Datas relativas viram YYYY-MM-DD.",
+    items && items.length
+      ? "Já propuseste isto, e a nova fala responde ao plano: pode confirmar, acrescentar, mudar ou tirar. Devolve a lista inteira atualizada, pela mesma ordem, com o que for novo no fim. Mantém os desmarcados como estão, a não ser que ele os mencione.\n" + planLines(items)
+      : "Ainda não há plano. Se não houver nada concreto, devolve itens vazios e a fala pede-lhe para dizer o que tem.",
+    "",
+    "Contexto:",
+    context || "",
   ].join("\n");
+}
+
+/** Plano do dia a partir do que foi dito, juntando ao que já estava proposto. */
+export async function interpretPlan(transcript, audio, items) {
+  var text = normalizeSpeech(String(transcript || "")).trim();
+  var current = items || [];
+  if (!text) return { fala: "Martim, não ouvi. Diz outra vez.", itens: current };
+  var key = requireKey();
+  var context;
+  try { context = await buildVoiceContext(); } catch (error) {
+    context = error ? "Contexto local indisponível." : "";
+  }
   var result = await runGemini(key, function(model, withAudio) {
     return {
-      system_instruction: { parts: [{ text: instruction }] },
+      system_instruction: { parts: [{ text: planPrompt(context, current) }] },
       contents: [userTurn(text, audio, withAudio)],
-      tools: [{ functionDeclarations: [IDEA_TOOL] }],
+      tools: [{ functionDeclarations: [PLAN_TOOL] }],
       toolConfig: { functionCallingConfig: { mode: "ANY" } },
-      generationConfig: generationFor(model, 512),
+      generationConfig: generationFor(model, 1536),
     };
   }, !!(audio && audio.data));
   if (!result || !result.ok) throw new Error(apiMessageOf(result) || "O Gemini respondeu " + (result ? result.status : "sem rede") + ".");
   var parts = partsOf(result);
-  var calls = callsOf(parts);
-  var call = calls[0];
+  var call = callsOf(parts)[0];
   var args = call && call.args ? call.args : {};
   if (typeof args === "string") {
     try { args = JSON.parse(args); } catch { args = {}; }
   }
+  var next = normalizePlanItems(args.itens, current);
   var fala = String(args.fala || textOf(parts) || "").trim();
-  if (!fala) fala = "Martim, queres que eu guarde alguma coisa disto?";
-  return { fala: fala, tarefas: parseIdeaPieces(args.tarefas, "tarefa"), notas: parseIdeaPieces(args.notas, "nota") };
+  if (!fala) fala = next.length ? "Tenho " + countLine(countOf(next)) + ". Meto tudo?" : "Diz-me o que tens para hoje, Martim.";
+  return { fala: fala, itens: next };
+}
+
+function countOf(items) {
+  var counts = {};
+  (items || []).forEach(function(item) { counts[item.tipo] = (counts[item.tipo] || 0) + 1; });
+  return counts;
 }
 
 export async function interpretVoice(transcript, history, pending, audio) {

@@ -12,7 +12,8 @@ import * as projectModuleStore from "./projectModuleStore";
 import * as vintedStore from "./vintedStore";
 import { buildBrief } from "./voiceBrief";
 import { addReminder, alertsOn, ALERT_MINUTES, dayGlance, loadReminders, nextUp, reminderAt, reminderWhen, saveReminders, setAlertsOn, spokenClock } from "./voiceDay";
-import { nextSpeed, saveVoiceSpeed, setWakeOn, SPEED_MAX, SPEED_MIN, speedLabel, voiceSpeed, wakeOn, wakeSupported } from "./voicePrefs";
+import { forgetWord, learnWord, loadWords, nextSpeed, saveVoiceSpeed, setWakeOn, SPEED_MAX, SPEED_MIN, speedLabel, voiceSpeed, wakeOn, wakeSupported } from "./voicePrefs";
+import { countLine, normalizePlanItems } from "./voicePlan";
 import { emitSync } from "./syncEvents";
 import { pauseCloudPull } from "./cloudSyncGuard";
 import { uid } from "./cloudStore";
@@ -35,7 +36,6 @@ import {
   normColor,
   sameColor,
   weekBounds,
-  parseIdeaPieces,
   normColumn,
   normPriority,
   normTime,
@@ -2090,37 +2090,81 @@ function ouvirJarvis(args) {
   return done("Deixei de ouvir «Jarvis». Usa o 0sina.", [], { speech: "Deixei de ouvir. Quando precisares, escreve 0sina." });
 }
 
-export async function commitIdeas(proposal, which) {
-  var bag = proposal || {};
-  var tasks = which === "notas" ? [] : (bag.tarefas || []);
-  var notes = which === "tarefas" ? [] : (bag.notas || []);
-  if (!tasks.length && !notes.length) return fail("Não tinha nada para adicionar.");
-  var messages = [];
+function organizarDia(args) {
+  var items = normalizePlanItems(args.itens);
+  var fala = String(args.fala || "").trim();
+  if (!items.length) fala = fala || "Diz-me tudo o que tens para hoje, Martim. Eu junto e organizo.";
+  else if (!fala) fala = "Tenho " + countLine(countKinds(items)) + ". Meto tudo?";
+  return done(fala, [], { plan: { itens: items, fala: fala }, speech: fala });
+}
+
+function aprenderPalavra(args) {
+  var heard = String(args.ouvido || "").trim();
+  if (args.esquecer) {
+    var gone = forgetWord(heard);
+    return done(gone ? "Esqueci «" + heard + "»." : "Não tinha «" + heard + "» guardado.", []);
+  }
+  var entry = learnWord(heard, args.certo);
+  if (!entry) return fail("Diz o que eu ouvi e o que querias dizer.");
+  return done("Fica guardado: quando ouvir «" + entry.ouvido + "», percebo «" + entry.certo + "».", []);
+}
+
+function countKinds(items) {
+  var counts = {};
+  (items || []).forEach(function(item) { counts[item.tipo] = (counts[item.tipo] || 0) + 1; });
+  return counts;
+}
+
+function planText(value) {
+  return String(value || "").replace(/;/g, ",").replace(/\|/g, " ").replace(/\s+/g, " ").trim();
+}
+
+/** Lembrete sem hora não toca; fica como tarefa de hoje para não se perder. */
+function planKind(item) {
+  return item.tipo === "lembrete" && !item.hora && !item.minutos ? "tarefa" : item.tipo;
+}
+
+async function planItem(item) {
+  if (item.tipo === "lembrete" && planKind(item) === "lembrete") {
+    return lembrar({ texto: item.titulo, minutos: item.minutos || undefined, hora: item.hora || undefined, dia: item.dia || undefined });
+  }
+  if (item.tipo === "lembrete") return criarTarefa({ titulo: item.titulo, coluna: "today", notas: item.detalhe });
+  if (item.tipo === "evento") {
+    return criarEvento({ titulo: item.titulo, dia: item.dia || todayIso(), hora: item.hora || undefined, dia_todo: !item.hora, notas: item.detalhe });
+  }
+  if (item.tipo === "nota") {
+    var title = planText(item.titulo);
+    return criarNota({ blocos: "titulo: " + title + "; texto: " + (planText(item.detalhe) || title), espaco: item.caderno || "Ideias" });
+  }
+  return criarTarefa({
+    titulo: item.titulo,
+    coluna: item.coluna || (item.tipo === "mensagem" ? "today" : "inbox"),
+    prazo: item.prazo || undefined,
+    notas: item.detalhe,
+  });
+}
+
+/** Grava o que ficou escolhido no menu; o que falhar é dito no fim, sem parar o resto. */
+export async function commitPlan(items) {
+  var picked = (items || []).filter(function(item) { return item && item.on !== false; });
+  if (!picked.length) return fail("Não havia nada escolhido.");
+  var counts = {};
+  var problems = [];
   var i;
-  for (i = 0; i < tasks.length; i++) {
-    var task = tasks[i];
-    var made = await criarTarefa({ titulo: task.titulo, coluna: task.coluna, prazo: task.prazo });
-    if (!made || !made.ok) return made || fail("Não consegui criar a tarefa.");
-    messages.push(made.message);
+  for (i = 0; i < picked.length; i++) {
+    var item = picked[i];
+    var result;
+    try { result = await planItem(item); } catch (error) {
+      result = fail(error && error.message ? error.message : "falhou");
+    }
+    var kind = planKind(item);
+    if (result && result.ok && !result.ask) counts[kind] = (counts[kind] || 0) + 1;
+    else problems.push("«" + item.titulo + "»" + (result && result.ask ? ", falta a hora" : ""));
   }
-  for (i = 0; i < notes.length; i++) {
-    var note = notes[i];
-    var title = String(note.titulo || "").replace(/[;|]/g, " ").trim();
-    var body = String(note.texto || title).replace(/[;|]/g, " ").trim();
-    var madeNote = await criarNota({
-      blocos: "titulo: " + title + "; texto: " + body,
-      espaco: "Ideias",
-    });
-    if (!madeNote || !madeNote.ok) return madeNote || fail("Não consegui criar a nota.");
-    messages.push(madeNote.message);
-  }
-  var tables = [];
-  if (tasks.length) tables.push("tasks");
-  if (notes.length) {
-    tables.push("journal_spaces");
-    tables.push("journal_blocks");
-  }
-  return done(messages.join(" "), tables);
+  var made = countLine(counts);
+  var line = made ? "Feito. Criei " + made + "." : "Não consegui criar nada.";
+  if (problems.length) line += " Ficou por fazer " + problems.join(", ") + ".";
+  return { ok: !!made, message: line, speech: line };
 }
 
 async function procurar(args) {
@@ -2239,10 +2283,42 @@ var HANDLERS = {
   avisos_agenda: avisosAgenda,
   velocidade_voz: velocidadeVoz,
   ouvir_jarvis: ouvirJarvis,
+  organizar_dia: organizarDia,
+  aprender_palavra: aprenderPalavra,
 };
 
 function lineOf(id, title, extra) {
   return "- " + id + " | " + clip(title, 90) + (extra ? " | " + extra : "");
+}
+
+var SCREENS = {
+  "": "Início",
+  calendar: "Calendário",
+  tasks: "Tarefas",
+  journal: "Notas",
+  projects: "Projetos",
+  synapse: "Projetos",
+  wishlist: "Wishlist",
+  finance: "Financeiro",
+  vinted: "Vinted",
+  quick: "Registo rápido",
+  focus: "Estúdio de Foco",
+  relatorio: "Relatório do dia",
+};
+
+var MODULE_NAMES = { documents: "documentos", investments: "investimentos", notes: "notas", analytics: "metas", inventory: "inventário", stock: "loja" };
+
+function screenNow(projects) {
+  if (typeof window === "undefined") return "desconhecido";
+  var path = String(window.location.hash || "").replace(/^#/, "").split("?")[0];
+  var parts = path.split("/").filter(Boolean);
+  var head = parts[0] || "";
+  if (head === "projects" && parts[1]) {
+    var project = (projects || []).find(function(item) { return item.id === parts[1]; });
+    var name = project ? project.name : "um projeto";
+    return "projeto " + name + (parts[2] ? ", " + (MODULE_NAMES[parts[2]] || parts[2]) : "");
+  }
+  return SCREENS[head] || head;
 }
 
 export async function buildVoiceContext() {
@@ -2269,6 +2345,21 @@ export async function buildVoiceContext() {
     resaleStock().catch(function() { return null; }),
   ]);
   var allTasks = loaded[0] || [];
+  try { lines.push("Ecrã aberto agora: " + screenNow(loaded[2] || []) + "."); } catch { /* sem este dado */ }
+  try {
+    var timer = focusTimer.getState();
+    if (timer && timer.running) {
+      var focusName = ((loaded[3] || []).find(function(project) { return project.id === timer.projectId; }) || {}).name;
+      lines.push(timer.phase === "focus"
+        ? "Está numa sessão de foco" + (focusName ? " no projeto " + focusName : "") + ", faltam " + Math.ceil((timer.secsLeft || 0) / 60) + " min."
+        : "Está numa pausa do foco.");
+    }
+  } catch { /* sem este dado */ }
+  try { lines.push("Agora e a seguir: " + nextUp(allTasks, flatEvents(loaded[1]), now.iso, now.time)); } catch { /* sem este dado */ }
+  try {
+    var words = loadWords();
+    if (words.length) lines.push("Palavras que o Martim já corrigiu (ouvido → certo): " + words.map(function(item) { return item.ouvido + " → " + item.certo; }).join("; ") + ".");
+  } catch { /* sem este dado */ }
   var counts = { inbox: 0, today: 0, long: 0, done: 0, longdone: 0 };
   allTasks.forEach(function(task) {
     if (counts[task.column] != null) counts[task.column] += 1;
@@ -2392,6 +2483,7 @@ export async function executeVoiceCalls(calls) {
     }
     result = clarify(result || fail("Sem resposta."));
     if (result && result.ask) return { ok: true, message: result.ask, ask: result.ask, navigate: "" };
+    if (result && result.plan) return result;
     results.push(result);
     if (result && result.navigate) navigate = result.navigate;
     if (!result || !result.ok) break;

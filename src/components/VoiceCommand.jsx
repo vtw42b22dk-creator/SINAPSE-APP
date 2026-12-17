@@ -3,16 +3,19 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { toolsByGroup } from "../lib/voiceCatalog";
 import { feedVoiceCode } from "../lib/voiceCode";
-import { audioFromBlob, elevenKey, extraVoices, fetchElevenVoices, fetchPortugalVoices, hasGeminiKey, interpretIdeas, interpretVoice, isElevenVoice, isLocalVoice, localVoiceUri, savedElevenVoice, saveGeminiKey, saveVoiceName, speakPhrase, VOICE_CHOICES, voiceName } from "../lib/voiceGemini";
-import { ideasAnswer, normalizeSpeech, pushVoiceMemory, voiceIdeasAsked, voiceKeepAsked, voiceStopAsked, voiceUndoAsked, wakeSplit } from "../lib/voiceMatch";
-import { commitIdeas, loadFlatEvents } from "../lib/voiceExecute";
+import { audioFromBlob, elevenKey, extraVoices, fetchElevenVoices, fetchPortugalVoices, hasGeminiKey, interpretPlan, interpretVoice, isElevenVoice, isLocalVoice, localVoiceUri, savedElevenVoice, saveGeminiKey, saveVoiceName, speakPhrase, VOICE_CHOICES, voiceName } from "../lib/voiceGemini";
+import { lisbonNow, normalizeSpeech, pushVoiceMemory, voiceKeepAsked, voicePlanAsked, voiceStopAsked, voiceUndoAsked, wakeSplit } from "../lib/voiceMatch";
+import { commitPlan, loadFlatEvents } from "../lib/voiceExecute";
+import { countLine, PLAN_LABEL, planAnswer, planMeta } from "../lib/voicePlan";
 import { alertLine, alertsOn, eventAlerts, loadAlerted, markAlerted, reminderLine, takeDueReminders } from "../lib/voiceDay";
 import { saveVoiceSpeed, setWakeOn, SPEED_MAX, SPEED_MIN, SPEED_STEP, speedLabel, voiceSpeed, wakeOn, wakeSupported } from "../lib/voicePrefs";
 import { captureVoiceState, rememberVoiceUndo, undoLastVoice } from "../lib/voiceUndo";
+import VoiceBars from "./VoiceBars";
 
 var BRIDGE = "http://127.0.0.1:47321/voz?take=1";
 var ROLL_MS = 30000;
 var WAKE_WAIT_MS = 8000;
+var PLAN_OFF = { on: false, items: [], fala: "", busy: false };
 
 /** No telemóvel o reconhecimento de voz e a gravação disputam o microfone. */
 function canCapture() {
@@ -37,11 +40,38 @@ var CSS = [
   ".vx-toasts{position:fixed;z-index:81;top:18px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;width:min(460px,calc(100vw - 28px))}",
   ".vx-toast{margin:0;padding:12px 14px;border-radius:18px;background:linear-gradient(168deg,rgba(255,255,255,.16),rgba(8,8,14,.55));border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 16px 40px rgba(0,0,0,.35);backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6);color:#F4F2EF;font-family:'Manrope',sans-serif;font-size:13.5px;line-height:1.45}",
   ".vx-toast.is-bad{border-color:rgba(200,145,145,.55)}",
-  ".vx-ideas{width:100%;padding:14px 16px;border-radius:22px;background:linear-gradient(168deg,rgba(255,255,255,.16),rgba(8,8,14,.62));border:1px solid rgba(255,255,255,.16);box-shadow:0 16px 40px rgba(0,0,0,.35);backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6);color:#F4F2EF;font-family:'Manrope',sans-serif}",
-  ".vx-ideas p{margin:0 0 8px;font-size:13.5px;line-height:1.45}",
-  ".vx-ideas-k{font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:#A89F92}",
-  ".vx-idea{color:#EDE8DF}",
-  ".vx-ideas-hint{color:#A89F92;font-size:12px}",
+  ".vx-plan{width:100%;max-height:min(58vh,480px);overflow:auto;padding:14px 14px 12px;border-radius:22px;background:linear-gradient(168deg,rgba(255,255,255,.16),rgba(8,8,14,.7));border:1px solid rgba(255,255,255,.16);box-shadow:0 16px 40px rgba(0,0,0,.35);backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6);color:#F4F2EF;font-family:'Manrope',sans-serif}",
+  ".vx-plan-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 2px 6px}",
+  ".vx-plan-k{margin:0;font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:#A89F92}",
+  ".vx-plan-n{font-size:11px;color:#A89F92;font-variant-numeric:tabular-nums}",
+  ".vx-plan-say{margin:0 2px 10px;font-size:13.5px;line-height:1.45;color:#EDE8DF}",
+  ".vx-plan-list{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:6px}",
+  ".vx-plan-item{display:flex;align-items:flex-start;gap:10px;padding:9px 10px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);cursor:pointer;transition:opacity .15s,background .15s}",
+  ".vx-plan-item:hover{background:rgba(255,255,255,.09)}",
+  ".vx-plan-item.is-off{opacity:.42}",
+  ".vx-plan-item.is-off .vx-plan-t{text-decoration:line-through}",
+  ".vx-plan-box{width:18px;height:18px;margin-top:1px;border-radius:6px;border:1.5px solid rgba(244,242,239,.45);flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:11px;color:#121216}",
+  ".vx-plan-item.is-on .vx-plan-box{background:#7FBA96;border-color:#7FBA96}",
+  ".vx-plan-body{flex:1;min-width:0}",
+  ".vx-plan-top{display:flex;align-items:center;gap:7px;flex-wrap:wrap}",
+  ".vx-plan-num{font-size:11px;color:#A89F92;font-variant-numeric:tabular-nums}",
+  ".vx-chip{font-size:10px;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.1);color:#EDE8DF}",
+  ".vx-chip.k-tarefa{background:rgba(123,163,184,.28)}",
+  ".vx-chip.k-mensagem{background:rgba(127,186,150,.3)}",
+  ".vx-chip.k-lembrete{background:rgba(214,178,110,.3)}",
+  ".vx-chip.k-evento{background:rgba(176,140,200,.3)}",
+  ".vx-chip.k-nota{background:rgba(200,150,140,.3)}",
+  ".vx-plan-t{font-size:13.5px;line-height:1.35;color:#F4F2EF}",
+  ".vx-plan-meta{display:block;margin-top:3px;font-size:11.5px;color:#A89F92;line-height:1.35}",
+  ".vx-plan-fix{display:block;margin-top:3px;font-size:11px;color:#7FBA96}",
+  ".vx-plan-empty{margin:0 2px 10px;font-size:12.5px;color:#A89F92}",
+  ".vx-plan-acts{display:flex;gap:8px;align-items:center}",
+  ".vx-plan-go{flex:1;border:none;border-radius:999px;padding:10px 14px;background:#7FBA96;color:#121216;font-family:'Manrope',sans-serif;font-size:13px;font-weight:600;cursor:pointer}",
+  ".vx-plan-go:disabled{opacity:.45;cursor:default}",
+  ".vx-plan-no{border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:10px 14px;background:transparent;color:#F4F2EF;font-family:'Manrope',sans-serif;font-size:13px;cursor:pointer}",
+  ".vx-plan-hint{margin:8px 2px 0;font-size:11.5px;color:#A89F92;line-height:1.4}",
+  ".vx-wave{flex:1;min-width:0;height:28px;display:block}",
+  ".vx-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}",
   ".vx-pill{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 8px 8px 14px;border-radius:999px;background:linear-gradient(168deg,rgba(255,255,255,.18),rgba(8,8,14,.62));border:1px solid rgba(255,255,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 18px 50px rgba(0,0,0,.38);backdrop-filter:blur(28px) saturate(1.7);-webkit-backdrop-filter:blur(28px) saturate(1.7);color:#F4F2EF}",
   ".vx-pill.is-on,.vx-pill.is-talk{border-color:rgba(127,186,150,.7)}",
   ".vx-pill.is-talk{border-radius:22px}",
@@ -133,15 +163,11 @@ export default function VoiceCommand() {
   var stayRef = useRef(false);
   var stayS = useState(false);
   var stayOn = stayS[0], setStayOn = stayS[1];
-  var ideasRef = useRef({ on: false, tarefas: [], notas: [] });
-  var ideasS = useState(false);
-  var ideasOn = ideasS[0], setIdeasOn = ideasS[1];
-  var ideaTextS = useState("");
-  var ideaText = ideaTextS[0], setIdeaText = ideaTextS[1];
-  var ideaTasksS = useState([]);
-  var ideaTasks = ideaTasksS[0], setIdeaTasks = ideaTasksS[1];
-  var ideaNotesS = useState([]);
-  var ideaNotes = ideaNotesS[0], setIdeaNotes = ideaNotesS[1];
+  var planRef = useRef(PLAN_OFF);
+  var planS = useState(PLAN_OFF);
+  var plan = planS[0], setPlan = planS[1];
+  var meterRef = useRef({ analyser: null, source: null, data: null, bumpAt: 0, bump: 0 });
+  var levelRef = useRef(function() { return 0; });
   var silenceRef = useRef(0);
   var audioCtxRef = useRef(null);
   var sourceRef = useRef(null);
@@ -393,47 +419,110 @@ export default function VoiceCommand() {
     setStayOn(!!on);
   }
 
-  function clearIdeas() {
-    ideasRef.current = { on: false, tarefas: [], notas: [] };
-    setIdeasOn(false);
-    setIdeaText("");
-    setIdeaTasks([]);
-    setIdeaNotes([]);
+  function showPlan(next) {
+    planRef.current = next;
+    setPlan(next);
   }
 
-  function showIdeas(proposal) {
-    var tarefas = proposal && proposal.tarefas ? proposal.tarefas : [];
-    var notas = proposal && proposal.notas ? proposal.notas : [];
-    ideasRef.current.tarefas = tarefas;
-    ideasRef.current.notas = notas;
-    setIdeaTasks(tarefas);
-    setIdeaNotes(notas);
-    setIdeaText(proposal && proposal.fala ? proposal.fala : "");
+  function clearPlan() {
+    showPlan(PLAN_OFF);
   }
 
-  function handleIdeas(said, heard) {
-    var pending = (ideasRef.current.tarefas || []).length + (ideasRef.current.notas || []).length;
-    var answer = pending ? ideasAnswer(said) : "";
-    if (answer === "nao") {
-      showIdeas(null);
-      speakThenListen("Não mexo nisso. Diz outra ideia.");
+  function openPlan(items, fala) {
+    showPlan({ on: true, items: items || [], fala: fala || "", busy: false });
+  }
+
+  function planCounts(items) {
+    var counts = {};
+    (items || []).forEach(function(item) {
+      if (item.on !== false) counts[item.tipo] = (counts[item.tipo] || 0) + 1;
+    });
+    return counts;
+  }
+
+  function togglePlanItem(key) {
+    var current = planRef.current;
+    if (!current.on || current.busy) return;
+    showPlan(Object.assign({}, current, {
+      items: current.items.map(function(item) {
+        return item.key === key ? Object.assign({}, item, { on: item.on === false }) : item;
+      }),
+    }));
+  }
+
+  function planFailed(line) {
+    var current = planRef.current;
+    if (current.on) showPlan(Object.assign({}, current, { busy: false }));
+    speakThenListen(line);
+  }
+
+  /** Grava o que está marcado no menu, de uma vez, e fica pronto a anular com «volta atrás». */
+  function commitPlanNow() {
+    var current = planRef.current;
+    if (!current.on || current.busy) return;
+    var picked = current.items.filter(function(item) { return item.on !== false; });
+    if (!picked.length) {
+      speakThenListen(current.items.length ? "Não tens nada marcado. Diz o que meto, ou «cancela»." : "Ainda não tenho nada. Diz o que tens para hoje.");
       return;
     }
-    if (answer) {
-      var proposal = { tarefas: ideasRef.current.tarefas.slice(), notas: ideasRef.current.notas.slice() };
-      phaseRef.current = "think";
-      setPhase("think");
-      captureVoiceState().then(function(before) {
-        commitIdeas(proposal, answer).then(function(result) {
-          captureVoiceState().then(function(after) {
-            rememberVoiceUndo(before, after);
-            showIdeas(null);
-            var line = result && result.message ? result.message : "Não consegui guardar.";
-            if (result && result.ok) line += " Mais alguma ideia?";
-            speakThenListen(line);
-          }).catch(function() { speakThenListen("Não consegui guardar. Diz outra vez."); });
-        }).catch(function() { speakThenListen("Não consegui guardar. Diz outra vez."); });
-      }).catch(function() { speakThenListen("Não consegui guardar. Diz outra vez."); });
+    stopSpeaking();
+    cleanupRec();
+    dropCapture();
+    showPlan(Object.assign({}, current, { busy: true }));
+    phaseRef.current = "think";
+    setPhase("think");
+    setText("");
+    captureVoiceState().then(function(before) {
+      return commitPlan(picked).then(function(result) {
+        return captureVoiceState().then(function(after) {
+          rememberVoiceUndo(before, after);
+          return result;
+        }).catch(function() { return result; });
+      });
+    }).then(function(result) {
+      clearPlan();
+      dialogueRef.current = [];
+      phaseRef.current = "idle";
+      setPhase("idle");
+      var line = result && result.message ? result.message : "Feito.";
+      pushToast(line, !(result && result.ok));
+      remember("organizar o dia", line);
+      say(result && result.ok ? line + " Se algo ficou mal, diz «volta atrás»." : line, followStay);
+    }).catch(function() {
+      phaseRef.current = "idle";
+      setPhase("idle");
+      planFailed("Não consegui criar. Tenta outra vez, ou diz «cancela».");
+    });
+  }
+
+  function handlePlan(said, heard) {
+    var current = planRef.current.items || [];
+    var answer = planAnswer(said, current.length);
+    if (answer && answer.action === "nao") {
+      clearPlan();
+      say("Está bem, não crio nada.", followStay);
+      return;
+    }
+    if (answer && answer.action === "sim") {
+      commitPlanNow();
+      return;
+    }
+    if (answer && answer.action === "only") {
+      var kept = current.map(function(item) { return Object.assign({}, item, { on: answer.kinds.indexOf(item.tipo) >= 0 }); });
+      if (!kept.some(function(item) { return item.on; })) {
+        speakThenListen("Não há nada desse tipo no plano. Diz outra vez.");
+        return;
+      }
+      showPlan(Object.assign({}, planRef.current, { items: kept }));
+      commitPlanNow();
+      return;
+    }
+    if (answer && answer.action === "drop") {
+      var rest = current.filter(function(item, index) { return index !== answer.index; });
+      var left = countLine(planCounts(rest));
+      var fala = left ? "Tirei. Ficam " + left + ". Meto?" : "Tirei. Não sobra nada: diz mais coisas, ou «cancela».";
+      showPlan(Object.assign({}, planRef.current, { items: rest, fala: fala }));
+      speakThenListen(fala);
       return;
     }
     if (!hasGeminiKey()) {
@@ -444,9 +533,14 @@ export default function VoiceCommand() {
     setPhase("think");
     setText(said);
     Promise.resolve(heard).then(function(audio) {
-      return interpretIdeas(said, audio);
+      return interpretPlan(said, audio, current);
     }).then(function(next) {
-      showIdeas(next);
+      if (!planRef.current.on) {
+        phaseRef.current = "idle";
+        setPhase("idle");
+        return;
+      }
+      openPlan(next.itens, next.fala);
       speakThenListen(next.fala);
     }).catch(function(error) {
       phaseRef.current = "idle";
@@ -455,7 +549,7 @@ export default function VoiceCommand() {
         setAskKey(true);
         return;
       }
-      speakThenListen("Não consegui organizar isso. Diz de outra forma.");
+      speakThenListen("Não consegui organizar isso. Diz outra vez.");
     });
   }
 
@@ -481,6 +575,13 @@ export default function VoiceCommand() {
   }
 
   function applyVoice(said, result) {
+    if (result && result.plan) {
+      dialogueRef.current = [];
+      openPlan(result.plan.itens, result.plan.fala);
+      remember(said, result.plan.fala);
+      speakThenListen(result.plan.fala);
+      return;
+    }
     var askText = result && result.ask ? String(result.ask).trim() : "";
     if (askText) {
       var asked = dialogueRef.current.filter(function(turn) { return turn.role === "model"; }).length;
@@ -579,6 +680,7 @@ export default function VoiceCommand() {
       }
       token.stream = stream;
       captureRef.current = token;
+      meterAttach(stream);
     }).catch(function() {
       if (captureRef.current === slot) captureRef.current = null;
     });
@@ -611,6 +713,7 @@ export default function VoiceCommand() {
   }
 
   function takeCapture() {
+    meterDetach();
     var token = captureRef.current;
     captureRef.current = null;
     if (!token) return Promise.resolve(null);
@@ -618,10 +721,70 @@ export default function VoiceCommand() {
   }
 
   function dropCapture() {
+    meterDetach();
     var token = captureRef.current;
     captureRef.current = null;
     if (token) closeCapture(token, false);
   }
+
+  function meterDetach() {
+    var meter = meterRef.current;
+    if (meter.source) {
+      try { meter.source.disconnect(); } catch { /* já desligado */ }
+    }
+    meter.source = null;
+    meter.analyser = null;
+    meter.data = null;
+  }
+
+  /** Lê o nível do microfone para as ondas, sem o mandar para o altifalante. */
+  function meterAttach(stream) {
+    meterDetach();
+    var ctx = ensureAudio();
+    if (!ctx || !stream || !ctx.createMediaStreamSource) return;
+    try {
+      var source = ctx.createMediaStreamSource(stream);
+      var analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.5;
+      source.connect(analyser);
+      var meter = meterRef.current;
+      meter.source = source;
+      meter.analyser = analyser;
+      meter.data = new Uint8Array(analyser.fftSize);
+    } catch {
+      meterDetach();
+    }
+  }
+
+  /** No telemóvel não há gravação paralela: cada palavra reconhecida dá um impulso às ondas. */
+  function meterBump() {
+    var meter = meterRef.current;
+    meter.bumpAt = Date.now();
+    meter.bump = 0.45 + Math.random() * 0.4;
+  }
+
+  function meterLevel() {
+    var meter = meterRef.current;
+    var level = 0;
+    if (meter.analyser && meter.data) {
+      meter.analyser.getByteTimeDomainData(meter.data);
+      var sum = 0;
+      var i;
+      for (i = 0; i < meter.data.length; i++) {
+        var v = (meter.data[i] - 128) / 128;
+        sum += v * v;
+      }
+      level = Math.min(1, Math.sqrt(sum / meter.data.length) * 5);
+    }
+    var nowMs = Date.now();
+    var since = nowMs - meter.bumpAt;
+    var bump = since < 900 ? meter.bump * Math.exp(-since / 260) * (0.75 + Math.random() * 0.5) : 0;
+    var rest = 0.06 + 0.03 * Math.sin(nowMs / 240);
+    return Math.max(level, bump, rest);
+  }
+
+  levelRef.current = meterLevel;
 
   function finish(send) {
     if (phaseRef.current === "idle" && !recRef.current) return;
@@ -646,21 +809,18 @@ export default function VoiceCommand() {
     var heard = takeCapture();
     if (voiceStopAsked(said)) {
       setStay(false);
-      clearIdeas();
+      clearPlan();
       say("Paro por aqui.");
       return;
     }
-    if (voiceIdeasAsked(said)) {
-      ideasRef.current = { on: true, tarefas: [], notas: [] };
-      setIdeasOn(true);
-      showIdeas(null);
-      ideasRef.current.on = true;
-      dialogueRef.current = [];
-      speakThenListen("Estou a ouvir, Martim. Diz as ideias como te vierem.");
+    if (planRef.current.on) {
+      handlePlan(said, heard);
       return;
     }
-    if (ideasRef.current.on) {
-      handleIdeas(said, heard);
+    if (voicePlanAsked(said)) {
+      openPlan([], "");
+      dialogueRef.current = [];
+      speakThenListen("Vamos a isso, Martim. Diz tudo o que tens, como te vier: mensagens, lembretes, ideias. Eu junto e organizo.");
       return;
     }
     if (voiceKeepAsked(said)) {
@@ -726,7 +886,7 @@ export default function VoiceCommand() {
     if (!heard) return;
     clearTimeout(silenceRef.current);
     var settled = heard === (finalRef.current || "").trim();
-    var wait = quickRef.current ? (settled ? 1800 : 2600) : 3000;
+    var wait = quickRef.current ? (settled ? 1800 : 2600) : planRef.current.on ? (settled ? 3600 : 4500) : 3000;
     silenceRef.current = setTimeout(function() {
       if (!replyModeRef.current || phaseRef.current !== "listen") return;
       if (!(liveRef.current || finalRef.current || "").trim()) return;
@@ -862,6 +1022,7 @@ export default function VoiceCommand() {
     finalRef.current = finals.join(" ");
     liveRef.current = all.join(" ");
     setText(liveRef.current);
+    if (all.length) meterBump();
     armReplySilence();
   }
 
@@ -881,6 +1042,7 @@ export default function VoiceCommand() {
       dropCapture();
       box.token.stream = box.stream;
       captureRef.current = box.token;
+      meterAttach(box.stream);
     } else {
       closeRoll(box);
     }
@@ -1000,6 +1162,7 @@ export default function VoiceCommand() {
       finalRef.current = finalText;
       liveRef.current = (finalText + interim).trim();
       setText(liveRef.current);
+      meterBump();
       if (reply) armReplySilence();
     };
     rec.onerror = micFailed;
@@ -1092,13 +1255,14 @@ export default function VoiceCommand() {
 
   useEffect(function() {
     function onKeyDown(event) {
-      if (event.key === "Escape" && (phaseRef.current === "listen" || phaseRef.current === "talk")) {
+      var planOpen = planRef.current.on && !planRef.current.busy;
+      if (event.key === "Escape" && (phaseRef.current === "listen" || phaseRef.current === "talk" || planOpen)) {
         event.preventDefault();
         event.stopPropagation();
         stopSpeaking();
         dialogueRef.current = [];
         setStay(false);
-        clearIdeas();
+        clearPlan();
         stopRef.current(false);
         return;
       }
@@ -1299,8 +1463,10 @@ export default function VoiceCommand() {
     : phase === "talk"
       ? (text || "A perguntar…")
       : phase === "listen"
-        ? (text || (ideasOn ? "A ouvir ideias…" : stayOn ? "A ouvir… diz o próximo" : quickRef.current ? "Diz, Martim…" : replyModeRef.current ? "A ouvir… envio quando parares" : "A ouvir… podes pensar"))
+        ? (plan.on ? "A ouvir o plano" : stayOn ? "A ouvir o próximo pedido" : "A ouvir")
         : waking ? "Diz «Jarvis» ou escreve 0sina" : "0sina";
+  var planToday = lisbonNow().iso;
+  var planPicked = plan.items.filter(function(item) { return item.on !== false; }).length;
 
   return createPortal(
     <div>
@@ -1311,17 +1477,61 @@ export default function VoiceCommand() {
         })}
       </div>
       <div className="vx-anchor">
-        {ideasOn ? (
-          <div className="vx-ideas">
-            <p className="vx-ideas-k">Ideias</p>
-            <p>{ideaText || "Diz o que te vai na cabeça."}</p>
-            {ideaTasks.map(function(item, index) {
-              return <p key={"t" + index} className="vx-idea">Tarefa · {item.titulo}</p>;
-            })}
-            {ideaNotes.map(function(item, index) {
-              return <p key={"n" + index} className="vx-idea">Nota · {item.titulo}</p>;
-            })}
-            {(ideaTasks.length || ideaNotes.length) ? <p className="vx-ideas-hint">Diz sim, nas tarefas, nas notas, ou não.</p> : null}
+        {plan.on ? (
+          <div className="vx-plan" role="region" aria-label="Organizar o dia">
+            <div className="vx-plan-head">
+              <p className="vx-plan-k">Organizar o dia</p>
+              {plan.items.length ? <span className="vx-plan-n">{planPicked} de {plan.items.length}</span> : null}
+            </div>
+            <p className="vx-plan-say">{plan.fala || "Diz tudo o que tens: mensagens, lembretes, coisas a fazer, uma ideia da noite. Eu junto e corrijo."}</p>
+            {plan.items.length ? (
+              <ul className="vx-plan-list">
+                {plan.items.map(function(item, index) {
+                  var on = item.on !== false;
+                  return (
+                    <li
+                      key={item.key}
+                      className={"vx-plan-item" + (on ? " is-on" : " is-off")}
+                      role="checkbox"
+                      aria-checked={on}
+                      tabIndex={0}
+                      onClick={function() { togglePlanItem(item.key); }}
+                      onKeyDown={function(event) {
+                        if (event.key !== " " && event.key !== "Enter") return;
+                        event.preventDefault();
+                        togglePlanItem(item.key);
+                      }}
+                    >
+                      <span className="vx-plan-box" aria-hidden="true">{on ? "✓" : ""}</span>
+                      <span className="vx-plan-body">
+                        <span className="vx-plan-top">
+                          <span className="vx-plan-num">{index + 1}</span>
+                          <span className={"vx-chip k-" + item.tipo}>{PLAN_LABEL[item.tipo]}</span>
+                          <span className="vx-plan-t">{item.titulo}</span>
+                        </span>
+                        <span className="vx-plan-meta">{planMeta(item, planToday)}{item.detalhe ? " · " + item.detalhe : ""}</span>
+                        {item.corrigido ? <span className="vx-plan-fix">Corrigi: {item.corrigido}</span> : null}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : <p className="vx-plan-empty">Ainda nada. Vai falando, que eu vou juntando aqui.</p>}
+            <div className="vx-plan-acts">
+              <button type="button" className="vx-plan-go" disabled={!planPicked || plan.busy} onClick={commitPlanNow}>
+                {plan.busy ? "A criar…" : !plan.items.length ? "Criar" : !planPicked ? "Nada marcado" : "Criar " + (planPicked === 1 ? "1 coisa" : planPicked + " coisas")}
+              </button>
+              <button type="button" className="vx-plan-no" disabled={plan.busy} onClick={function() {
+                stopSpeaking();
+                cleanupRec();
+                dropCapture();
+                phaseRef.current = "idle";
+                setPhase("idle");
+                setText("");
+                clearPlan();
+              }}>Cancelar</button>
+            </div>
+            <p className="vx-plan-hint">Diz «sim» para criar tudo, «só as tarefas», «tira a segunda», ou acrescenta e corrige à vontade. Carrega numa linha para a desmarcar.</p>
           </div>
         ) : null}
         {help ? (
@@ -1352,7 +1562,9 @@ export default function VoiceCommand() {
               >{canWake ? (wake ? "Ligado" : "Desligado") : "Só no computador, com o Chrome"}</button>
             </div>
             <p>Com «Jarvis» ligado, diz «Jarvis» e o pedido, por exemplo «Jarvis, o que tenho a seguir?», sem escrever nada. Envia quando paras de falar. Só ouve no computador, com o site aberto e à vista. Enquanto está ligado, o Chrome mostra o microfone ativo e o que ouve passa pelo reconhecimento de voz do Google. «Desliga o Jarvis» desliga. «Fala mais depressa», «mais devagar» ou «velocidade normal» mudam a velocidade.</p>
-            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. Podes pedir duas ou três coisas na mesma frase. Se houver dúvida, ela pergunta antes de fazer. Pergunta o que tens hoje, numa sexta, ou esta semana: abre-se o relatório e ela explica-o. Lembra-se das últimas falas, e um pedido novo não repete o anterior. Diz «quero organizar ideias» para falares à vontade: ela sugere tarefas e notas, e só grava quando disseres que sim. «Continua a falar comigo» deixa-o à escuta sem clicar. «Pára» acaba. «Volta atrás» anula o último pedido. «Bom dia» diz-te a hora, o que vem a seguir e as tarefas de hoje. «O que tenho a seguir» diz o próximo evento. «Lembra-me daqui a 20 minutos de…» ou «lembra-me às 18h de…» avisa-te em voz alta, com o site aberto. Dez minutos antes de cada evento também avisa; «desliga os avisos» cala isso. Também responde a perguntas e dá conselhos sobre o dia. No computador, ela ouve a gravação do que disseste e não só a transcrição. A voz Séria é de Portugal e é gratuita. Enquanto fala, o microfone está fechado.</p>
+            <p>Para organizar o dia, diz «Jarvis, vamos organizar o dia» e despeja tudo como te vier: mensagens a mandar, lembretes, coisas a fazer, um sonho ou uma ideia da noite. Ele junta tudo, corrige o que ouviu mal e mostra um menu: diz «sim» para criar, «só as tarefas», «tira a segunda», ou acrescenta e corrige à vontade. Carrega numa linha para a desmarcar. Se disseres várias coisas soltas de seguida, ele abre o menu sozinho. «Volta atrás» desfaz tudo o que o menu criou.</p>
+            <p>Ele sabe em que ecrã estás, se tens um foco a decorrer e o que vem a seguir, e usa isso para perceber melhor. Se ouvir mal uma palavra, diz «não é massagem, é mensagem» e ele aprende: daí em diante troca sempre.</p>
+            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. Podes pedir duas ou três coisas na mesma frase. Se houver dúvida, ela pergunta antes de fazer. Pergunta o que tens hoje, numa sexta, ou esta semana: abre-se o relatório e ela explica-o. Lembra-se das últimas falas, e um pedido novo não repete o anterior. «Continua a falar comigo» deixa-o à escuta sem clicar. «Pára» acaba. «Volta atrás» anula o último pedido. «Bom dia» diz-te a hora, o que vem a seguir e as tarefas de hoje. «O que tenho a seguir» diz o próximo evento. «Lembra-me daqui a 20 minutos de…» ou «lembra-me às 18h de…» avisa-te em voz alta, com o site aberto. Dez minutos antes de cada evento também avisa; «desliga os avisos» cala isso. Também responde a perguntas e dá conselhos sobre o dia. No computador, ela ouve a gravação do que disseste e não só a transcrição. A voz Séria é de Portugal e é gratuita. Enquanto fala, o microfone está fechado.</p>
             <div className="vx-voices" role="group" aria-label="Voz da IA">
               {VOICE_CHOICES.concat(elevenVoices).concat(extra).map(function(choice) {
                 return (
@@ -1474,7 +1686,14 @@ export default function VoiceCommand() {
         ) : null}
         <div className={"vx-pill" + (phase === "listen" ? " is-on" : "") + (phase === "talk" ? " is-talk" : "") + (waking ? " is-wake" : "")}>
           <span className="vx-dot" aria-hidden="true" />
-          <span className={"vx-live" + (text || phase === "listen" ? "" : " is-dim")} aria-live="polite">{hint}</span>
+          {phase === "listen" ? (
+            <>
+              <VoiceBars meter={levelRef} />
+              <span className="vx-sr" aria-live="polite">{hint}</span>
+            </>
+          ) : (
+            <span className={"vx-live" + (phase === "talk" || phase === "think" ? "" : " is-dim")} aria-live="polite">{hint}</span>
+          )}
           <button type="button" className="vx-btn" aria-label="Lista de comandos" onClick={function() { setHelp(function(open) { return !open; }); }}>?</button>
           <button type="button" className="vx-mic" aria-label={phase === "listen" ? "Parar e enviar" : "Falar"} onClick={onMic}>●</button>
         </div>

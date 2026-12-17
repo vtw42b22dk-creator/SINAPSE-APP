@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bestMatch, fuzzyNameMatch, ideasAnswer, normalizeSpeech, normTime, planVoice, pushVoiceMemory, steerVoice, voiceContinues, voiceIdeasAsked, voiceKeepAsked, wakeSplit } from "../src/lib/voiceMatch.js";
+import { bestMatch, fuzzyNameMatch, normalizeSpeech, normTime, planVoice, pushVoiceMemory, steerVoice, voiceContinues, voiceKeepAsked, voicePlanAsked, wakeSplit } from "../src/lib/voiceMatch.js";
+import { countLine, normalizePlanItems, planAnswer, planMeta } from "../src/lib/voicePlan.js";
 
 test("concluir a inbox e o hoje e depois apagar o concluído são duas ações", function() {
   assert.deepEqual(
@@ -203,11 +204,72 @@ test("a memória fica nas últimas quatro trocas", function() {
   assert.equal(memory[7].text, "feito 5");
 });
 
-test("organizar ideias pede confirmação antes de gravar", function() {
-  assert.equal(voiceIdeasAsked("quero organizar as ideias"), true);
-  assert.equal(ideasAnswer("sim"), "ambos");
-  assert.equal(ideasAnswer("não"), "nao");
-  assert.equal(ideasAnswer("nas tarefas"), "tarefas");
-  assert.equal(ideasAnswer("põe isto nas notas"), "notas");
-  assert.equal(ideasAnswer("amanhã tenho de ligar ao banco"), "");
+test("organizar o dia abre o menu só com a frase de abrir", function() {
+  assert.equal(voicePlanAsked("vamos organizar o dia"), true);
+  assert.equal(voicePlanAsked("organiza-me o dia"), true);
+  assert.equal(voicePlanAsked("quero organizar as ideias"), true);
+  assert.equal(voicePlanAsked("tenho várias coisas"), true);
+  assert.equal(voicePlanAsked("cria uma tarefa para ligar ao banco"), false);
+  assert.equal(voicePlanAsked("tenho de mandar mensagem ao Tiago, lembra-me às 3 de ligar à Rita e organizar o dia de amanhã com calma"), false);
+});
+
+test("as respostas curtas ao menu resolvem-se sem a IA", function() {
+  assert.deepEqual(planAnswer("Sim.", 3), { action: "sim" });
+  assert.deepEqual(planAnswer("mete tudo, Jarvis", 3), { action: "sim" });
+  assert.deepEqual(planAnswer("sim, cria isso tudo", 3), { action: "sim" });
+  assert.deepEqual(planAnswer("não", 3), { action: "nao" });
+  assert.deepEqual(planAnswer("cancela", 0), { action: "nao" });
+  assert.deepEqual(planAnswer("só as tarefas e as notas", 3), { action: "only", kinds: ["tarefa", "nota"] });
+  assert.deepEqual(planAnswer("mete só as mensagens", 3), { action: "only", kinds: ["mensagem"] });
+  assert.deepEqual(planAnswer("tira a segunda", 3), { action: "drop", index: 1 });
+  assert.deepEqual(planAnswer("tira a última", 3), { action: "drop", index: 2 });
+  assert.deepEqual(planAnswer("remove a 3", 3), { action: "drop", index: 2 });
+  assert.deepEqual(planAnswer("tira a primeira tarefa", 3), { action: "drop", index: 0 });
+  assert.equal(planAnswer("tira a quinta", 3), null);
+  assert.equal(planAnswer("sim", 0), null);
+  assert.equal(planAnswer("não, a mensagem é para a Rita e não para o Tiago", 3), null);
+  assert.equal(planAnswer("e também tenho de comprar pão", 3), null);
+});
+
+test("a lista do plano é limpa e guarda o que já foi desmarcado", function() {
+  var first = normalizePlanItems([
+    { tipo: "mensagem", titulo: "  Mandar mensagem ao Tiago ", detalhe: "sobre as camisolas" },
+    { tipo: "lembrete", titulo: "Ligar à Rita", hora: "15:00" },
+    { tipo: "coisa", titulo: "" },
+    { tipo: "ideia", titulo: "Sonhei com uma loja nova" },
+    { tipo: "tarefa", titulo: "Pagar a renda", coluna: "today", prazo: "amanhã" },
+  ]);
+  assert.equal(first.length, 4);
+  assert.equal(first[0].titulo, "Mandar mensagem ao Tiago");
+  assert.equal(first[2].tipo, "nota");
+  assert.equal(first[3].prazo, "");
+  assert.equal(first[3].coluna, "today");
+  first[1].on = false;
+  var second = normalizePlanItems(JSON.stringify([
+    { tipo: "mensagem", titulo: "Mandar mensagem ao Tiago" },
+    { tipo: "lembrete", titulo: "ligar à rita", hora: "16:00" },
+    { tipo: "tarefa", titulo: "Comprar pão" },
+  ]), first);
+  assert.equal(second[0].key, first[0].key);
+  assert.equal(second[1].key, first[1].key);
+  assert.equal(second[1].on, false);
+  assert.equal(second[1].hora, "16:00");
+  assert.notEqual(second[2].key, first[3].key);
+  assert.deepEqual(normalizePlanItems("não é json"), []);
+});
+
+test("o menu resume e descreve cada coisa em português", function() {
+  assert.equal(countLine({ tarefa: 2, lembrete: 1, nota: 1 }), "duas tarefas, um lembrete e uma nota");
+  assert.equal(countLine({ mensagem: 1 }), "uma mensagem por mandar");
+  assert.equal(countLine({ evento: 3, mensagem: 2 }), "duas mensagens por mandar e 3 eventos");
+  assert.equal(countLine({}), "");
+  var today = "2026-12-17";
+  assert.equal(planMeta({ tipo: "lembrete", hora: "15:00", dia: "2026-12-18" }, today), "Às 15:00 · 18/12");
+  assert.equal(planMeta({ tipo: "lembrete", minutos: 20 }, today), "Daqui a 20 min");
+  assert.equal(planMeta({ tipo: "lembrete" }, today), "Sem hora · vai para as tarefas de hoje");
+  assert.equal(planMeta({ tipo: "evento", hora: "20:00", dia: today }, today), "Hoje · 20:00");
+  assert.equal(planMeta({ tipo: "evento", dia: "2026-12-19" }, today), "19/12 · dia todo");
+  assert.equal(planMeta({ tipo: "nota", caderno: "Diário" }, today), "Caderno Diário");
+  assert.equal(planMeta({ tipo: "mensagem" }, today), "Hoje");
+  assert.equal(planMeta({ tipo: "tarefa", prazo: "2026-12-19" }, today), "Inbox · até 19/12");
 });

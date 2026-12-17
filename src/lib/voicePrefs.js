@@ -2,6 +2,8 @@
 
 var SPEED_KEY = "sinapse_voice_speed";
 var WAKE_KEY = "sinapse_voice_wake";
+var WORDS_KEY = "sinapse_voice_words";
+var WORDS_MAX = 40;
 
 export var SPEED_DEFAULT = 1.1;
 export var SPEED_MIN = 0.85;
@@ -70,4 +72,58 @@ export function wakeOn() {
 
 export function setWakeOn(on) {
   write(WAKE_KEY, on ? "1" : "0");
+}
+
+function plainWord(value) {
+  return String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+}
+
+/** Palavras que o Martim ensinou: o que o reconhecimento ouve e o que ele quis dizer. */
+export function loadWords() {
+  var raw = read(WORDS_KEY);
+  if (!raw) return [];
+  try {
+    var list = JSON.parse(raw);
+    return Array.isArray(list) ? list.filter(function(item) { return item && item.ouvido && item.certo; }) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function learnWord(heard, right) {
+  var ouvido = String(heard || "").replace(/\s+/g, " ").trim().slice(0, 60);
+  var certo = String(right || "").replace(/\s+/g, " ").trim().slice(0, 60);
+  if (!ouvido || !certo || plainWord(ouvido) === plainWord(certo)) return null;
+  var rest = loadWords().filter(function(item) { return plainWord(item.ouvido) !== plainWord(ouvido); });
+  var entry = { ouvido: ouvido, certo: certo };
+  write(WORDS_KEY, JSON.stringify(rest.concat([entry]).slice(-WORDS_MAX)));
+  return entry;
+}
+
+export function forgetWord(heard) {
+  var list = loadWords();
+  var rest = list.filter(function(item) { return plainWord(item.ouvido) !== plainWord(heard) && plainWord(item.certo) !== plainWord(heard); });
+  write(WORDS_KEY, JSON.stringify(rest));
+  return list.length - rest.length;
+}
+
+var ACCENTS = { a: "[aáàâã]", e: "[eéê]", i: "[ií]", o: "[oóôõ]", u: "[uúü]", c: "[cç]" };
+
+function wordPattern(word) {
+  return plainWord(word).split("").map(function(ch) {
+    if (ACCENTS[ch]) return ACCENTS[ch];
+    if (ch === " ") return "\\s+";
+    return ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }).join("");
+}
+
+/** Troca palavra inteira, sem olhar a maiúsculas nem acentos. */
+export function applyWords(text, words) {
+  var out = String(text || "");
+  (words || loadWords()).forEach(function(item) {
+    if (!item || !item.ouvido || !item.certo) return;
+    var re = new RegExp("(^|[^\\p{L}\\p{N}])(" + wordPattern(item.ouvido) + ")(?=$|[^\\p{L}\\p{N}])", "giu");
+    out = out.replace(re, function(all, before) { return before + item.certo; });
+  });
+  return out;
 }

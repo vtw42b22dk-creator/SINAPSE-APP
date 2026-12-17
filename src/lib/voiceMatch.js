@@ -1,5 +1,7 @@
 /** Texto, datas e correspondência usados pelos comandos de voz. Sem acesso à rede. */
 
+import { applyWords } from "./voicePrefs.js";
+
 var WEEKDAYS = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"];
 
 export function pad2(n) {
@@ -443,7 +445,7 @@ export function noteBlocksFrom(args) {
 }
 
 export function normalizeSpeech(text) {
-  return String(text || "").replace(/\bvinta\b/gi, "Vinted");
+  return applyWords(String(text || "").replace(/\bvinta\b/gi, "Vinted"));
 }
 
 export function voiceContinues(text) {
@@ -582,33 +584,11 @@ function planStep(text) {
   return null;
 }
 
-export function voiceIdeasAsked(text) {
+/** Só a frase de abrir o modo, sem coisas para o dia lá dentro: essas vão já para a IA. */
+export function voicePlanAsked(text) {
   var s = fold(text);
-  if (!s) return false;
-  return /organizar (as )?ideias|organizar a cabeca|modo de ideias|modo ideias|as minhas ideias|falar (sobre |das )?ideias|pensar nas ideias|desabafar ideias/.test(s);
-}
-
-export function ideasAnswer(text) {
-  var s = fold(text);
-  if (!s) return "";
-  if (/^(nao|deixa|deixa estar|nenhum|nenhuma|nao quero|agora nao)$/.test(s)) return "nao";
-  var tasks = /tarefa/.test(s);
-  var notes = /nota/.test(s);
-  if (tasks && notes) return "ambos";
-  if (tasks) return "tarefas";
-  if (notes) return "notas";
-  if (/^(sim|podes|adiciona|pode ser|os dois|as duas|isso|faz isso|quero|podes adicionar|adiciona isso)$/.test(s)) return "ambos";
-  if (/^sim\b/.test(s) && s.split(" ").length <= 5) return "ambos";
-  return "";
-}
-
-export function parseIdeaPieces(raw, kind) {
-  return String(raw || "").split(/\s*(?:\n|;)\s*/).map(function(piece) {
-    var bits = piece.split("|").map(function(part) { return part.trim(); }).filter(Boolean);
-    if (!bits.length || !bits[0]) return null;
-    if (kind === "nota") return { titulo: bits[0], texto: bits[1] || bits[0] };
-    return { titulo: bits[0], coluna: bits[1] || "", prazo: bits[2] || "" };
-  }).filter(Boolean).slice(0, 6);
+  if (!s || s.split(" ").length > 9) return false;
+  return /organiz\w* (?:o |me o |o meu )?dia|organizar (?:as )?(?:ideias|coisas)|organizar a cabeca|modo (?:de )?(?:ideias|organizar)|despejar (?:a cabeca|tudo|ideias)|tenho (?:varias|muitas) coisas|vou dizer (?:tudo|varias coisas)|planear o dia|planeia (?:me )?o dia/.test(s);
 }
 
 function planOpen(text) {
