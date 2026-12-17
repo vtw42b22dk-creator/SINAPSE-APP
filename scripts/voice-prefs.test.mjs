@@ -11,22 +11,33 @@ globalThis.localStorage = {
 var prefs = await import("../src/lib/voicePrefs.js");
 
 test("a velocidade fica guardada, arredondada e dentro dos limites", function() {
-  assert.equal(prefs.voiceSpeed(), 1.1);
-  assert.equal(prefs.saveVoiceSpeed("1.27"), 1.25);
   assert.equal(prefs.voiceSpeed(), 1.25);
+  assert.equal(prefs.saveVoiceSpeed("1.37"), 1.35);
+  assert.equal(prefs.voiceSpeed(), 1.35);
   assert.equal(prefs.saveVoiceSpeed(4), prefs.SPEED_MAX);
   assert.equal(prefs.saveVoiceSpeed(0.2), prefs.SPEED_MIN);
-  assert.equal(prefs.clampSpeed("abc"), 1.1);
+  assert.equal(prefs.clampSpeed("abc"), 1.25);
   assert.equal(prefs.speedLabel(1.1), "1,10×");
+});
+
+test("quem tinha a voz abaixo do novo normal sobe uma vez, e depois pode voltar a baixar", function() {
+  delete memory.sinapse_voice_speed_bump;
+  memory.sinapse_voice_speed = "1.1";
+  assert.equal(prefs.voiceSpeed(), 1.25);
+  prefs.saveVoiceSpeed(1);
+  assert.equal(prefs.voiceSpeed(), 1);
+  delete memory.sinapse_voice_speed_bump;
+  memory.sinapse_voice_speed = "1.6";
+  assert.equal(prefs.voiceSpeed(), 1.6);
 });
 
 test("mais e menos andam 0,1 e param nos limites", function() {
   assert.equal(prefs.nextSpeed(1.1, "mais"), 1.2);
   assert.equal(prefs.nextSpeed(1.1, "menos"), 1);
-  assert.equal(prefs.nextSpeed(1.45, "mais"), 1.5);
-  assert.equal(prefs.nextSpeed(1.5, "mais"), 1.5);
+  assert.equal(prefs.nextSpeed(1.95, "mais"), 2);
+  assert.equal(prefs.nextSpeed(2, "mais"), 2);
   assert.equal(prefs.nextSpeed(0.9, "menos"), 0.85);
-  assert.equal(prefs.nextSpeed(1.4, "normal"), 1.1);
+  assert.equal(prefs.nextSpeed(1.4, "normal"), 1.25);
 });
 
 test("a escuta de «Jarvis» começa ligada e só existe no computador", function() {

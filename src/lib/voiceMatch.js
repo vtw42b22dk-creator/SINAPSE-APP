@@ -448,6 +448,28 @@ export function normalizeSpeech(text) {
   return applyWords(String(text || "").replace(/\bvinta\b/gi, "Vinted"));
 }
 
+/**
+ * Corta a fala em duas: a primeira frase sai logo e o resto é gerado ao mesmo tempo.
+ * Só duas partes, porque cada parte é um pedido à voz e há limite por minuto.
+ */
+export function splitSpeech(text) {
+  var line = String(text || "").replace(/\s+/g, " ").trim();
+  if (!line) return [];
+  if (line.length <= 140) return [line];
+  var sentences = line.split(/(?<=[.!?…;:])\s+/).map(function(part) { return part.trim(); }).filter(Boolean);
+  var first = sentences.shift() || "";
+  while (first.length < 40 && sentences.length) first += " " + sentences.shift();
+  if (first.length > 160) {
+    var cut = first.lastIndexOf(", ", 150);
+    if (cut > 50) {
+      sentences.unshift(first.slice(cut + 2));
+      first = first.slice(0, cut + 1);
+    }
+  }
+  var rest = sentences.join(" ").trim();
+  return rest ? [first, rest] : [first];
+}
+
 export function voiceContinues(text) {
   var s = fold(text);
   if (!s) return false;

@@ -412,7 +412,7 @@ function ttsBody(phrase, voice, style, languageCode) {
 }
 
 function ttsAttempts(phrase, voice) {
-  var style = "Composed, confident male voice with a natural medium-low pitch, like a refined personal AI assistant. Crisp diction, warm and efficient, at a natural, lively conversational pace, never slow or dragging. European Portuguese from Lisbon, Portugal. Not Brazilian Portuguese.";
+  var style = "Composed, confident male voice with a natural medium-low pitch, like a refined personal AI assistant. Crisp diction, warm and efficient, at a brisk, quick pace like someone reading a screen aloud for a busy person, with short pauses, never slow or dragging. European Portuguese from Lisbon, Portugal. Not Brazilian Portuguese.";
   var quality = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent";
   var fast = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent";
   return [
@@ -478,7 +478,7 @@ export async function speakEleven(text) {
         text: phrase,
         model_id: "eleven_turbo_v2_5",
         language_code: "pt",
-        voice_settings: { stability: 0.5, similarity_boost: 0.8, speed: 1.08 },
+        voice_settings: { stability: 0.5, similarity_boost: 0.8, speed: 1.15 },
       }),
     });
     if (!response.ok) {

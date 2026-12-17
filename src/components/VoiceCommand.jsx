@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { toolsByGroup } from "../lib/voiceCatalog";
 import { feedVoiceCode } from "../lib/voiceCode";
 import { audioFromBlob, elevenKey, extraVoices, fetchElevenVoices, fetchPortugalVoices, hasGeminiKey, interpretPlan, interpretVoice, isElevenVoice, isLocalVoice, localVoiceUri, savedElevenVoice, saveGeminiKey, saveVoiceName, speakPhrase, VOICE_CHOICES, voiceName } from "../lib/voiceGemini";
-import { lisbonNow, normalizeSpeech, pushVoiceMemory, voiceKeepAsked, voicePlanAsked, voiceStopAsked, voiceUndoAsked, wakeSplit } from "../lib/voiceMatch";
+import { lisbonNow, normalizeSpeech, pushVoiceMemory, splitSpeech, voiceKeepAsked, voicePlanAsked, voiceStopAsked, voiceUndoAsked, wakeSplit } from "../lib/voiceMatch";
 import { commitPlan, forgetLearnedWord, loadFlatEvents } from "../lib/voiceExecute";
 import { countLine, PLAN_LABEL, planAnswer, planMeta } from "../lib/voicePlan";
 import { alertLine, alertsOn, eventAlerts, loadAlerted, markAlerted, reminderLine, takeDueReminders } from "../lib/voiceDay";
@@ -384,23 +384,49 @@ export default function VoiceCommand() {
       fallbackVoice(phrase, done, localVoiceUri(voiceName()));
       return;
     }
-    speakPhrase(phrase).then(function(audio) {
+    var parts = splitSpeech(phrase);
+    var jobs = parts.map(function(part) {
+      return speakPhrase(part).catch(function(error) { return { error: error }; });
+    });
+
+    function next(index) {
       if (talkGen.current !== gen) return;
-      if (!audio) {
-        pushToast(isElevenVoice(voiceName()) ? "A voz do ElevenLabs não respondeu." : "A voz não respondeu. Tenta outra vez.", true);
+      if (index >= jobs.length) {
         done();
         return;
       }
-      playAudio(audio, gen).then(done).catch(function() {
+      jobs[index].then(function(audio) {
         if (talkGen.current !== gen) return;
-        pushToast("Não consegui tocar a voz.", true);
-        done();
+        if (!audio || audio.error) {
+          if (index > 0) {
+            rescue(index);
+            return;
+          }
+          var error = audio && audio.error;
+          pushToast(error && error.message ? error.message : isElevenVoice(voiceName()) ? "A voz do ElevenLabs não respondeu." : "A voz não respondeu. Tenta outra vez.", true);
+          done();
+          return;
+        }
+        playAudio(audio, gen).then(function() { next(index + 1); }).catch(function() {
+          if (talkGen.current !== gen) return;
+          pushToast("Não consegui tocar a voz.", true);
+          done();
+        });
       });
-    }).catch(function(error) {
-      if (talkGen.current !== gen) return;
-      pushToast(error && error.message ? error.message : "A voz falhou.", true);
-      done();
-    });
+    }
+
+    function rescue(index) {
+      speakPhrase(parts[index]).catch(function() { return null; }).then(function(audio) {
+        if (talkGen.current !== gen) return;
+        if (audio && audio.bytes) {
+          playAudio(audio, gen).then(function() { next(index + 1); }).catch(function() { next(index + 1); });
+          return;
+        }
+        fallbackVoice(parts[index], function() { next(index + 1); });
+      });
+    }
+
+    next(0);
   }
 
   function say(phrase, after) {

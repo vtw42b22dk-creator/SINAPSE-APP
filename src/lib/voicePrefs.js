@@ -1,13 +1,14 @@
 /** Ajustes da voz guardados neste browser: a velocidade da fala e a escuta de «Jarvis». */
 
 var SPEED_KEY = "sinapse_voice_speed";
+var SPEED_BUMP_KEY = "sinapse_voice_speed_bump";
 var WAKE_KEY = "sinapse_voice_wake";
 var WORDS_KEY = "sinapse_voice_words";
 var WORDS_MAX = 40;
 
-export var SPEED_DEFAULT = 1.1;
+export var SPEED_DEFAULT = 1.25;
 export var SPEED_MIN = 0.85;
-export var SPEED_MAX = 1.5;
+export var SPEED_MAX = 2;
 export var SPEED_STEP = 0.05;
 
 function store() {
@@ -34,8 +35,16 @@ export function clampSpeed(value) {
   return Math.min(SPEED_MAX, Math.max(SPEED_MIN, n));
 }
 
+/** Uma vez só: quem tinha ficado abaixo do novo normal passa para ele, porque o Martim pediu mais rapidez. */
 export function voiceSpeed() {
   var saved = read(SPEED_KEY);
+  if (read(SPEED_BUMP_KEY) !== "1") {
+    write(SPEED_BUMP_KEY, "1");
+    if (saved != null && saved !== "" && clampSpeed(saved) < SPEED_DEFAULT) {
+      write(SPEED_KEY, String(SPEED_DEFAULT));
+      saved = String(SPEED_DEFAULT);
+    }
+  }
   return saved == null || saved === "" ? SPEED_DEFAULT : clampSpeed(saved);
 }
 

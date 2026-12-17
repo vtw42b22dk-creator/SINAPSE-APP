@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bestMatch, fuzzyNameMatch, normalizeSpeech, normTime, planVoice, pushVoiceMemory, steerVoice, voiceContinues, voiceKeepAsked, voicePlanAsked, wakeSplit } from "../src/lib/voiceMatch.js";
+import { bestMatch, fuzzyNameMatch, normalizeSpeech, normTime, planVoice, pushVoiceMemory, splitSpeech, steerVoice, voiceContinues, voiceKeepAsked, voicePlanAsked, wakeSplit } from "../src/lib/voiceMatch.js";
 import { countLine, normalizePlanItems, planAnswer, planMeta } from "../src/lib/voicePlan.js";
 
 test("concluir a inbox e o hoje e depois apagar o concluído são duas ações", function() {
@@ -272,4 +272,19 @@ test("o menu resume e descreve cada coisa em português", function() {
   assert.equal(planMeta({ tipo: "nota", caderno: "Diário" }, today), "Caderno Diário");
   assert.equal(planMeta({ tipo: "mensagem" }, today), "Hoje");
   assert.equal(planMeta({ tipo: "tarefa", prazo: "2026-12-19" }, today), "Inbox · até 19/12");
+});
+
+test("a fala longa sai em duas partes: a primeira frase logo, o resto ao mesmo tempo", function() {
+  assert.deepEqual(splitSpeech("Feito, Martim."), ["Feito, Martim."]);
+  assert.deepEqual(splitSpeech(""), []);
+  var long = "Hoje tens três coisas. A reunião com a Rita às 15:00, a entrega do relatório de Física até às 18:00 e o treino às 20:00. Amanhã de manhã não há nada marcado, por isso podes dormir mais um bocado.";
+  var parts = splitSpeech(long);
+  assert.equal(parts.length, 2);
+  assert.equal(parts[0], "Hoje tens três coisas. A reunião com a Rita às 15:00, a entrega do relatório de Física até às 18:00 e o treino às 20:00.");
+  assert.equal(parts.join(" "), long);
+  var noStops = "Isto é uma frase muito comprida sem pontos finais que continua, e continua, e vai falando de várias coisas, e mais coisas ainda, e depois ainda mais um bocado para passar o limite, e só acaba aqui ao fim de tudo mesmo";
+  var cut = splitSpeech(noStops);
+  assert.equal(cut.length, 2);
+  assert.ok(cut[0].length <= 151);
+  assert.equal(cut.join(" "), noStops);
 });
