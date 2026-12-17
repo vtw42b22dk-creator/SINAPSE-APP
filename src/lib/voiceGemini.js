@@ -1,6 +1,6 @@
 import { geminiDeclarations } from "./voiceCatalog";
 import { buildVoiceContext, executeVoiceCalls } from "./voiceExecute";
-import { lisbonNow, parseElevenVoice, parseIdeaPieces, planVoice, voiceGroups, voicesFromLibrary } from "./voiceMatch";
+import { lisbonNow, normalizeSpeech, parseElevenVoice, parseIdeaPieces, planVoice, voiceContinues, voiceGroups, voicesFromLibrary } from "./voiceMatch";
 
 var KEY_STORAGE = "sinapse-gemini-key";
 var VOICE_STORAGE = "sinapse-voice";
@@ -149,7 +149,7 @@ function modelName() {
   return String(name).trim() || "gemini-2.5-flash";
 }
 
-function systemPrompt(context) {
+function systemPrompt(context, pending) {
   return [
     "És o comando de voz do Sinapse. Falas sempre português de Portugal, de Lisboa, nunca português do Brasil. O utilizador chama-se Martim. Trata-o por Martim, com um tom sério e profissional. Não uses o nome em todas as frases, mas quando o tratas, é Martim. As frases faladas são curtas.",
     "Escolhe uma ou mais ferramentas para cumprir o pedido. Não inventes ids: usa o título dito, ou o id só se estiver no contexto.",
@@ -157,9 +157,10 @@ function systemPrompt(context) {
     "Ouve a frase toda. Se tiver duas ou três ações, chama uma ferramenta por ação, pela ordem em que foram ditas, no mesmo turno. Não pares na primeira e não juntes ações diferentes numa ferramenta só.",
     "Concluir muda a tarefa para a lista de concluídas. Apagar elimina. Nunca apagues quando pediram para concluir, nem concluas quando pediram para apagar.",
     "«Todas as tarefas» de uma ou mais listas é uma chamada a concluir_lista. Inbox e hoje, juntas, são colunas inbox,today. A seguir, se pedirem para apagar o que ficar em concluídas, chama limpar_tarefas com done. Não chames concluir_tarefa tarefa a tarefa.",
-    "Se perguntarem o que têm para fazer hoje, no dia, ou esta semana, chama só o_que_tenho_hoje. periodo é hoje ou semana. A ferramenta abre o relatório no site e prepara a explicação falada.",
+    "Se perguntarem o que têm para fazer num dia ou na semana, chama só o_que_tenho_hoje. periodo é hoje, semana ou dia. Se for um dia, preenche dia: segunda, terca, quarta, quinta, sexta, sabado, domingo, amanha ou ontem. A ferramenta abre o relatório.",
     "Associa o que ouves ao título do contexto. Se estiver perto de um que já existe, usa esse. Se dois servirem, ou se faltar a lista, o título ou o valor, chama só perguntar, com uma pergunta curta que diga as opções. Não chames mais nenhuma ferramenta nesse turno.",
-    "A transcrição pode ter uma palavra trocada. Se mesmo assim só houver uma leitura clara, segue essa. Se houver duas, pergunta.",
+    "A transcrição pode ter uma palavra trocada. Vinta é a Vinted. Se mesmo assim só houver uma leitura clara, segue essa. Se houver duas, pergunta.",
+    "Abrir um projeto, incluindo resale ou sapatilhas, é abrir_projeto com o nome dito. Não cries uma tarefa com esse nome.",
     "Só apagas, limpas cache ou relês histórico quando o pedido for explícito.",
     "Colunas de tarefas: inbox, today, done, long, longdone.",
     "Uma tarefa pode ter subtarefas, que são passos lá dentro. Se o pedido criar uma tarefa e os passos, usa criar_tarefa e mete os passos em subtarefas, separados por ponto e vírgula. Para acrescentar, concluir, renomear ou apagar um passo que já existe, usa a ferramenta dessa ação.",
@@ -170,7 +171,9 @@ function systemPrompt(context) {
     "Sinapses são os nós do mapa de um projeto.",
     "Sequências financeiras: geral (vida corrente) e projeto (projeto pessoal).",
     "Módulos de projeto: documents, investments, notes, analytics, inventory, stock.",
-    "Se houver mensagens anteriores, a última frase da pessoa é a resposta à tua pergunta. Junta-a ao que ficou por fazer e chama as ferramentas dessa resposta. Se ela repetir o nome de uma nota, usa esse nome e esquece o que não foi encontrado.",
+    pending
+      ? "A última frase da pessoa responde à tua pergunta. Junta-a ao que ficou por fazer. Se ela repetir o nome de uma nota, usa esse nome."
+      : "As mensagens anteriores são memória das últimas quatro trocas, não uma ordem para repetir. Um pedido completo é novo: faz só esse. Uma frase curta que aponta para trás (isso, essa, também, o mesmo, e sexta, amanhã) continua o assunto. Não cries uma tarefa só porque estão a falar de um projeto, da Vinted ou de um dia. Criar só quando pedirem para criar, adicionar ou meter.",
     "Se não encontrares a nota, não inventes outra. A ferramenta pergunta o nome outra vez.",
     "Se for só conversa, sem ação nem consulta de dados, responde numa frase curta e não chames ferramentas.",
     "Se faltar um dado obrigatório (valor, título, qual dos dois), chama perguntar em vez de inventar.",
@@ -213,7 +216,7 @@ async function generateContent(key, body) {
   return { ok: response.ok, status: response.status, data: data };
 }
 
-export async function askGemini(transcript, context, history) {
+export async function askGemini(transcript, context, history, pending) {
   var key = geminiKey();
   if (!key) {
     var missing = new Error("Falta a chave da API Gemini.");
@@ -221,7 +224,7 @@ export async function askGemini(transcript, context, history) {
     throw missing;
   }
   var body = {
-    system_instruction: { parts: [{ text: systemPrompt(context) }] },
+    system_instruction: { parts: [{ text: systemPrompt(context, pending) }] },
     contents: (history || []).filter(function(turn) {
       return turn && turn.text;
     }).slice(-8).map(function(turn) {
@@ -474,16 +477,19 @@ export async function interpretIdeas(transcript) {
   return { fala: fala, tarefas: parseIdeaPieces(args.tarefas, "tarefa"), notas: parseIdeaPieces(args.notas, "nota") };
 }
 
-export async function interpretVoice(transcript, history) {
-  var text = String(transcript || "").trim();
+export async function interpretVoice(transcript, history, pending) {
+  var text = normalizeSpeech(String(transcript || "")).trim();
   if (!text) return { ok: false, message: "Não ouvi nada.", ask: "Martim, não ouvi nada. Podes repetir?" };
-  var planned = planVoice(text);
-  if (planned) return executeVoiceCalls(planned);
+  var follow = !pending && history && history.length && voiceContinues(text);
+  if (!pending && !follow) {
+    var planned = planVoice(text);
+    if (planned) return executeVoiceCalls(planned);
+  }
   var context;
   try { context = await buildVoiceContext(); } catch (error) {
     context = error ? "Contexto local indisponível." : "";
   }
-  var answer = await askGemini(text, context, history);
+  var answer = await askGemini(text, context, history, !!pending);
   if (answer.calls && answer.calls.length) return executeVoiceCalls(answer.calls);
   if (answer.text) {
     var question = /\?\s*$/.test(answer.text) || /^(não percebi|nao percebi|qual|queres|podes|falta|diz)\b/i.test(answer.text);

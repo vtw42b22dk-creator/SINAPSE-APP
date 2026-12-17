@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bestMatch, ideasAnswer, planVoice, voiceGroups, voiceIdeasAsked } from "../src/lib/voiceMatch.js";
+import { bestMatch, ideasAnswer, normalizeSpeech, planVoice, pushVoiceMemory, voiceGroups, voiceIdeasAsked } from "../src/lib/voiceMatch.js";
 
 test("concluir a inbox e o hoje e depois apagar o concluído são duas ações", function() {
   assert.deepEqual(
@@ -48,10 +48,39 @@ test("o que tenho para fazer abre o relatório do período certo", function() {
   assert.deepEqual(planVoice("o que é que eu tenho que fazer esta semana?"), [
     { name: "o_que_tenho_hoje", args: { periodo: "semana" } },
   ]);
-  assert.deepEqual(planVoice("análise daquilo que tenho para fazer no dia"), [
-    { name: "o_que_tenho_hoje", args: { periodo: "hoje" } },
+  assert.deepEqual(planVoice("o que tenho na sexta"), [
+    { name: "o_que_tenho_hoje", args: { periodo: "dia", dia: "sexta" } },
+  ]);
+  assert.deepEqual(planVoice("relatório de amanhã"), [
+    { name: "o_que_tenho_hoje", args: { periodo: "dia", dia: "amanha" } },
   ]);
   assert.equal(planVoice("o que tenho na wishlist"), null);
+});
+
+test("vinta é a Vinted e o projeto de sapatilhas abre pelo nome", function() {
+  assert.equal(normalizeSpeech("abre a vinta"), "abre a Vinted");
+  assert.deepEqual(planVoice("abre a vinta"), [
+    { name: "ir_para", args: { destino: "vinted" } },
+  ]);
+  assert.deepEqual(planVoice("abre o projeto resale de sapatilhas"), [
+    { name: "abrir_projeto", args: { projeto: "resale de sapatilhas" } },
+  ]);
+  var found = bestMatch(
+    [{ name: "Resale de Sapatilhas" }, { name: "Aquário" }],
+    "resale de sapatilhas",
+    function(item) { return item.name; }
+  );
+  assert.equal(found.ambiguous, false);
+  assert.equal(found.item.name, "Resale de Sapatilhas");
+});
+
+test("a memória fica nas últimas quatro trocas", function() {
+  var memory = [];
+  var i;
+  for (i = 0; i < 6; i++) memory = pushVoiceMemory(memory, "pedido " + i, "feito " + i);
+  assert.equal(memory.length, 8);
+  assert.equal(memory[0].text, "pedido 2");
+  assert.equal(memory[7].text, "feito 5");
 });
 
 test("organizar ideias pede confirmação antes de gravar", function() {

@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { toolsByGroup } from "../lib/voiceCatalog";
 import { feedVoiceCode } from "../lib/voiceCode";
 import { elevenKey, extraVoices, fetchElevenVoices, fetchPortugalVoices, hasGeminiKey, interpretIdeas, interpretVoice, isElevenVoice, isLocalVoice, localVoiceUri, savedElevenVoice, saveGeminiKey, saveVoiceName, speakPhrase, VOICE_CHOICES, voiceName } from "../lib/voiceGemini";
-import { ideasAnswer, voiceIdeasAsked, voiceKeepAsked, voiceStopAsked, voiceUndoAsked } from "../lib/voiceMatch";
+import { ideasAnswer, normalizeSpeech, pushVoiceMemory, voiceIdeasAsked, voiceKeepAsked, voiceStopAsked, voiceUndoAsked } from "../lib/voiceMatch";
 import { commitIdeas } from "../lib/voiceExecute";
 import { captureVoiceState, rememberVoiceUndo, undoLastVoice } from "../lib/voiceUndo";
 
@@ -98,6 +98,7 @@ export default function VoiceCommand() {
   var codeRef = useRef({ buf: "", last: 0 });
   var retriesRef = useRef(0);
   var dialogueRef = useRef([]);
+  var memoryRef = useRef([]);
   var talkGen = useRef(0);
   var replyModeRef = useRef(false);
   var stayRef = useRef(false);
@@ -355,6 +356,10 @@ export default function VoiceCommand() {
     hear(phrase, gen, after);
   }
 
+  function remember(user, reply) {
+    memoryRef.current = pushVoiceMemory(memoryRef.current, user, reply);
+  }
+
   function applyVoice(said, result) {
     var askText = result && result.ask ? String(result.ask).trim() : "";
     if (askText) {
@@ -373,10 +378,12 @@ export default function VoiceCommand() {
         { role: "model", text: askText },
       ]).slice(-8);
       pushToast(askText, false);
+      remember(said, askText);
       speakThenListen(askText);
       return;
     }
     dialogueRef.current = [];
+    remember(said, result && result.message ? result.message : "");
     phaseRef.current = "idle";
     setPhase("idle");
     setText("");
@@ -414,7 +421,7 @@ export default function VoiceCommand() {
     phaseRef.current = "idle";
     retriesRef.current = 0;
     cleanupRec();
-    var said = (finalRef.current || liveRef.current || "").trim();
+    var said = normalizeSpeech((finalRef.current || liveRef.current || "").trim()).trim();
     finalRef.current = "";
     liveRef.current = "";
     setText("");
@@ -470,7 +477,9 @@ export default function VoiceCommand() {
     setPhase("think");
     setText(said);
     captureVoiceState().then(function(before) {
-      interpretVoice(said, dialogueRef.current.slice()).then(function(result) {
+      var pendingQuestion = dialogueRef.current.length > 0;
+      var history = pendingQuestion ? dialogueRef.current.slice() : memoryRef.current.slice();
+      interpretVoice(said, history, pendingQuestion).then(function(result) {
         captureVoiceState().then(function(after) {
           rememberVoiceUndo(before, after);
           applyVoice(said, result);
@@ -725,7 +734,9 @@ export default function VoiceCommand() {
     }
     phaseRef.current = "think";
     setPhase("think");
-    interpretVoice(pending, dialogueRef.current.slice()).then(function(result) {
+    var pendingQuestion = dialogueRef.current.length > 0;
+    var history = pendingQuestion ? dialogueRef.current.slice() : memoryRef.current.slice();
+    interpretVoice(normalizeSpeech(pending), history, pendingQuestion).then(function(result) {
       applyVoice(pending, result);
     }).catch(function(error) {
       phaseRef.current = "idle";
@@ -768,7 +779,7 @@ export default function VoiceCommand() {
         {help ? (
           <div className="vx-sheet" role="dialog" aria-label="Comandos de voz">
             <h2>Comandos de voz</h2>
-            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. Podes pedir duas ou três coisas na mesma frase. Se houver dúvida, ela pergunta antes de fazer. Pergunta o que tens hoje ou esta semana: abre-se um relatório e ela explica-o. Diz «quero organizar ideias» para falares à vontade: ela sugere tarefas e notas, e só grava quando disseres que sim. «Continua a falar comigo» deixa-o à escuta sem clicar. «Pára» acaba. «Volta atrás» anula o último pedido. A voz Séria é de Portugal e é gratuita. Enquanto fala, o microfone está fechado.</p>
+            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. Podes pedir duas ou três coisas na mesma frase. Se houver dúvida, ela pergunta antes de fazer. Pergunta o que tens hoje, numa sexta, ou esta semana: abre-se o relatório e ela explica-o. Lembra-se das últimas falas, e um pedido novo não repete o anterior. Diz «quero organizar ideias» para falares à vontade: ela sugere tarefas e notas, e só grava quando disseres que sim. «Continua a falar comigo» deixa-o à escuta sem clicar. «Pára» acaba. «Volta atrás» anula o último pedido. A voz Séria é de Portugal e é gratuita. Enquanto fala, o microfone está fechado.</p>
             <div className="vx-voices" role="group" aria-label="Voz da IA">
               {VOICE_CHOICES.concat(elevenVoices).concat(extra).map(function(choice) {
                 return (

@@ -69,6 +69,7 @@ var DESTINATIONS = {
   estudio: "/focus",
   projetos: "/projects",
   vinted: "/vinted",
+  vinta: "/vinted",
   atalhos: "/quick",
   rapido: "/quick",
 };
@@ -87,6 +88,7 @@ var HUB_MODULES = {
   financeiro: "finance",
   financas: "finance",
   vinted: "vinted",
+  vinta: "vinted",
 };
 
 var PROJECT_MODULES = {
@@ -1833,11 +1835,37 @@ async function irPara(args) {
   return done("A abrir.", [], { navigate: path });
 }
 
+function projectHay(project) {
+  return [project && project.name, project && project.description].filter(Boolean).join(" ");
+}
+
+function resaleRank(project) {
+  var text = fold(projectHay(project));
+  var score = 0;
+  if (/resale|resell|ressel|ressell/.test(text)) score += 4;
+  if (/sapatilh|sneaker|tenis/.test(text)) score += 4;
+  if (project && project.modules && project.modules.stock) score += 1;
+  return score;
+}
+
 async function abrirProjeto(args) {
-  var list = await synapseStore.loadProjects();
-  var picked = pickOne(list, args.projeto, function(project) { return project.name; }, "projeto");
+  var list = await synapseStore.loadProjects() || [];
+  var query = fold(args.projeto);
+  if (/resale|resell|ressel|sapatilh|sneaker|tenis/.test(query)) {
+    var ranked = list.map(function(project) {
+      return { project: project, score: resaleRank(project) };
+    }).filter(function(row) { return row.score > 0; });
+    ranked.sort(function(a, b) { return b.score - a.score; });
+    if (ranked.length && (ranked.length === 1 || ranked[0].score > ranked[1].score)) {
+      var chosen = ranked[0].project;
+      var tail = chosen.modules && chosen.modules.stock ? "/stock" : "";
+      return done("A abrir «" + chosen.name + "».", [], { navigate: "/projects/" + chosen.id + tail });
+    }
+  }
+  var picked = pickOne(list, args.projeto, projectHay, "projeto");
   if (picked.error) return fail(picked.error);
-  return done("A abrir «" + picked.item.name + "».", [], { navigate: "/projects/" + picked.item.id });
+  var stock = picked.item.modules && picked.item.modules.stock ? "/stock" : "";
+  return done("A abrir «" + picked.item.name + "».", [], { navigate: "/projects/" + picked.item.id + stock });
 }
 
 async function mostrarModulo(args) {
@@ -1856,13 +1884,15 @@ async function safeList(loader) {
 }
 
 async function oQueTenhoHoje(args) {
-  var period = fold(args && args.periodo);
-  var scope = /semana/.test(period) ? "semana" : "hoje";
+  var source = args || {};
+  var period = fold(source.periodo);
   var today = todayIso();
+  var focus = source.dia ? (resolveDay(source.dia, today) || today) : today;
+  var scope = source.dia ? "dia" : (/semana/.test(period) ? "semana" : "dia");
   var tasks = await safeList(function() { return tasksStore.loadTasksLocal(); });
   var events = [];
   try { events = flatEvents(await calendarStore.loadEvents()); } catch (e) {}
-  var report = buildBrief(tasks, events, today, scope);
+  var report = buildBrief(tasks, events, today, scope, focus);
   try {
     sessionStorage.setItem("sinapse-voice-report", JSON.stringify(report));
     window.dispatchEvent(new Event("sinapse-voice-report"));

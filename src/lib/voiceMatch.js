@@ -141,6 +141,9 @@ export function scoreMatch(query, label) {
     if (l.indexOf(token) >= 0) hits += 1;
   });
   if (!hits) return 0;
+  if (hits === tokens.length && tokens.some(function(token) { return token.length >= 4; })) {
+    return Math.min(92, 74 + tokens.length * 6);
+  }
   return Math.round(48 * hits / tokens.length);
 }
 
@@ -387,6 +390,26 @@ export function noteBlocksFrom(args) {
   return blocks;
 }
 
+export function normalizeSpeech(text) {
+  return String(text || "").replace(/\bvinta\b/gi, "Vinted");
+}
+
+export function voiceContinues(text) {
+  var s = fold(text);
+  if (!s) return false;
+  if (s.split(" ").length > 6) return false;
+  if (/^(segunda|terca|quarta|quinta|sexta|sabado|domingo|amanha|hoje|ontem)$/.test(s)) return true;
+  return /^(e |isso|essa|esse|o mesmo|a mesma|tambem|outra|a outra|o outro)\b/.test(s);
+}
+
+export function pushVoiceMemory(memory, user, reply) {
+  var next = (memory || []).concat([
+    { role: "user", text: String(user || "").slice(0, 240) },
+    { role: "model", text: String(reply || "").slice(0, 240) },
+  ]);
+  return next.slice(-8);
+}
+
 export function voiceUndoAsked(text) {
   var s = fold(text);
   if (!s) return false;
@@ -508,22 +531,42 @@ export function parseIdeaPieces(raw, kind) {
   }).filter(Boolean).slice(0, 6);
 }
 
+function planOpen(text) {
+  var s = fold(text);
+  if (/^(?:podes |quero )?(?:abre|abrir|mostra|vai para) (?:me )?(?:a |o )?vinted$/.test(s)) {
+    return [{ name: "ir_para", args: { destino: "vinted" } }];
+  }
+  var project = s.match(/^(?:podes |quero )?(?:abre|abrir|mostra|vai para) (?:me )?(?:o |a )?projeto (.+)$/);
+  if (project && project[1]) return [{ name: "abrir_projeto", args: { projeto: project[1].trim() } }];
+  return null;
+}
+
 function planBrief(text) {
   var s = fold(text);
   if (!s) return null;
-  var asks = /o que(?: e que)?(?: eu)? tenho|o que vou|analise d|resumo d/.test(s);
+  var asks = /o que(?: e que)?(?: eu)? tenho|o que vou|analise d|resumo d|relatorio/.test(s);
   if (!asks) return null;
   if (/wishlist|desejo|gasto|foco|vinted|projeto/.test(s)) return null;
-  if (/\bnota\b/.test(s) && !/tarefa|fazer|semana|hoje|agenda/.test(s)) return null;
+  if (/\bnota\b/.test(s) && !/tarefa|fazer|semana|hoje|agenda|segunda|terca|quarta|quinta|sexta|sabado|domingo|amanha/.test(s)) return null;
+  var names = ["segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo", "amanha", "ontem"];
+  var i;
+  for (i = 0; i < names.length; i++) {
+    if (new RegExp("\\b" + names[i] + "\\b").test(s)) {
+      return [{ name: "o_que_tenho_hoje", args: { periodo: "dia", dia: names[i] } }];
+    }
+  }
   if (/\bsemana\b/.test(s)) return [{ name: "o_que_tenho_hoje", args: { periodo: "semana" } }];
   if (/\bhoje\b|\bdia\b|fazer|agenda/.test(s)) return [{ name: "o_que_tenho_hoje", args: { periodo: "hoje" } }];
   return null;
 }
 
 export function planVoice(text) {
-  var brief = planBrief(text);
+  var said = normalizeSpeech(text);
+  var open = planOpen(said);
+  if (open) return open;
+  var brief = planBrief(said);
   if (brief) return brief;
-  var steps = splitSteps(text);
+  var steps = splitSteps(said);
   if (!steps.length) return null;
   var calls = [];
   var i;
@@ -550,7 +593,7 @@ export function voiceGroups(text) {
   add("Foco", /\bfoco|\bestud|\bcronometr|\bpomodoro|\bideia/.test(s));
   add("Projetos", /\bprojeto|\binvestiment|\binventario|\bmeta\b|\bloja\b/.test(s));
   add("Sinapses", /sinapse/.test(s));
-  add("Vinted", /vinted/.test(s));
+  add("Vinted", /vinted|vinta/.test(s));
   if (/estudo/.test(s) && /tarefa/.test(s)) add("Foco", true);
   if (!groups.length) return null;
   return groups;

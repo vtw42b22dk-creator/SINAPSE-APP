@@ -603,9 +603,12 @@ export var VOICE_TOOLS = [
     ["modulo", "visivel"]),
 
   tool("Consultas", "o_que_tenho_hoje",
-    "Abre no site o relatório do dia ou da semana, com tarefas, prazos e eventos, e prepara a explicação falada. Não altera dados.",
-    "o que tenho para fazer esta semana",
-    { periodo: str("hoje ou semana. Por omissão hoje") },
+    "Abre no site o relatório de um dia ou da semana, com tarefas, prazos e eventos, e prepara a explicação falada. Não altera dados. Serve para hoje, amanhã, qualquer dia da semana, ou a semana inteira.",
+    "o que tenho para fazer na sexta",
+    {
+      periodo: str("hoje, semana ou dia. Por omissão hoje"),
+      dia: str("segunda, terca, quarta, quinta, sexta, sabado, domingo, amanha, ontem ou YYYY-MM-DD. Só quando periodo é dia"),
+    },
     []),
   tool("Consultas", "procurar",
     "Procura texto em tarefas, eventos, wishlist, notas e projetos.",

@@ -32,11 +32,12 @@ function itemName(item) {
   return item.title;
 }
 
-export function buildBrief(tasks, events, today, scope) {
+export function buildBrief(tasks, events, today, scope, focusDay) {
   var open = (tasks || []).filter(function(task) {
     return task && task.column !== "done" && task.column !== "longdone";
   });
-  var span = scope === "semana" ? weekBounds(today) : { start: today, end: today };
+  var focus = focusDay || today;
+  var span = weekBounds(scope === "semana" ? today : focus);
   var days = [];
   var cursor = span.start;
   while (cursor && cursor <= span.end && days.length < 8) {
@@ -61,7 +62,15 @@ export function buildBrief(tasks, events, today, scope) {
         hint: task.due && task.due < iso ? "Atrasada" : (task.column === "today" ? "Para hoje" : "Prazo"),
       });
     });
-    return { iso: iso, label: dayLabel(iso, today), today: iso === today, events: dayEvents, tasks: dayTasks };
+    return {
+      iso: iso,
+      label: dayLabel(iso, today),
+      short: (DAY[weekdayIndex(iso)] || "").slice(0, 3),
+      number: String(iso).slice(8),
+      today: iso === today,
+      events: dayEvents,
+      tasks: dayTasks,
+    };
   });
   var overdue = open.filter(function(task) {
     return task && task.due && task.due < span.start && !used[task.id];
@@ -76,22 +85,40 @@ export function buildBrief(tasks, events, today, scope) {
     taskCount += day.tasks.length;
     eventCount += day.events.length;
   });
-  var range = span.start === span.end ? shortDate(span.start) : shortDate(span.start) + " a " + shortDate(span.end);
+  var range = shortDate(span.start) + " a " + shortDate(span.end);
+  var talk = scope === "semana" ? sections : sections.filter(function(day) { return day.iso === focus; });
+  var talkOverdue = scope === "semana" || focus === today ? overdue : [];
+  var head = scope === "semana" ? "Esta semana" : (focus === today ? "Hoje" : (DAY[weekdayIndex(focus)] || "Esse dia"));
+  var focusSection = sections.filter(function(day) { return day.iso === focus; })[0];
   return {
-    scope: scope === "semana" ? "semana" : "hoje",
-    title: scope === "semana" ? "Esta semana" : "Hoje",
+    scope: scope === "semana" ? "semana" : "dia",
+    title: scope === "semana" ? "Esta semana" : (focusSection ? focusSection.label : "Dia"),
     range: range,
-    spoken: speakBrief(scope, sections, overdue, taskCount, eventCount, inbox),
+    focus: focus,
+    today: today,
+    spoken: speakBrief(head, talk, talkOverdue, scope === "semana" ? taskCount : countOf(talk, talkOverdue), scope === "semana" ? eventCount : eventCountOf(talk), scope === "semana" || focus === today ? inbox : 0),
     overdue: overdue,
     inbox: inbox,
     days: sections,
   };
 }
 
-function speakBrief(scope, sections, overdue, taskCount, eventCount, inbox) {
+function countOf(sections, overdue) {
+  var n = overdue.length;
+  sections.forEach(function(day) { n += day.tasks.length; });
+  return n;
+}
+
+function eventCountOf(sections) {
+  var n = 0;
+  sections.forEach(function(day) { n += day.events.length; });
+  return n;
+}
+
+function speakBrief(head, sections, overdue, taskCount, eventCount, inbox) {
   var nounT = taskCount === 1 ? "tarefa" : "tarefas";
   var nounE = eventCount === 1 ? "evento" : "eventos";
-  var head = scope === "semana" ? "Esta semana" : "Hoje";
+  var week = head === "Esta semana";
   if (!taskCount && !eventCount) {
     var empty = "Martim, " + head.toLowerCase() + " não tens tarefas nem eventos marcados.";
     if (inbox) empty += inbox === 1 ? " Há mais uma na inbox, sem dia." : " Há mais " + inbox + " na inbox, sem dia.";
@@ -100,14 +127,20 @@ function speakBrief(scope, sections, overdue, taskCount, eventCount, inbox) {
   var bits = ["Martim, " + head.toLowerCase() + " tens " + taskCount + " " + nounT + " e " + eventCount + " " + nounE + "."];
   if (overdue.length) bits.push("Atrasadas: " + joinNames(overdue.map(function(item) { return item.title; })) + ".");
   var busy = sections.filter(function(day) { return day.tasks.length || day.events.length; });
-  busy.slice(0, 4).forEach(function(day) {
-    var names = day.events.map(itemName).concat(day.tasks.map(function(item) { return item.title; }));
-    var shown = names.slice(0, 3);
-    var extra = names.length > 3 ? " e mais " + (names.length - 3) : "";
-    bits.push(day.label.split(",")[0] + ": " + joinNames(shown) + extra + ".");
-  });
-  if (busy.length > 4) bits.push("O resto está no relatório.");
-  else if (scope === "semana" && busy.length && busy.length < sections.length) bits.push("Os outros dias estão livres.");
+  if (week) {
+    busy.slice(0, 4).forEach(function(day) {
+      var names = day.events.map(itemName).concat(day.tasks.map(function(item) { return item.title; }));
+      var shown = names.slice(0, 3);
+      var extra = names.length > 3 ? " e mais " + (names.length - 3) : "";
+      bits.push(day.label.split(",")[0] + ": " + joinNames(shown) + extra + ".");
+    });
+    if (busy.length > 4) bits.push("O resto está no relatório.");
+    else if (busy.length && busy.length < sections.length) bits.push("Os outros dias estão livres.");
+  } else if (busy.length) {
+    var only = busy[0];
+    var names = only.events.map(itemName).concat(only.tasks.map(function(item) { return item.title; }));
+    bits.push(joinNames(names.slice(0, 4)) + ".");
+  }
   if (inbox) bits.push(inbox === 1 ? "Há mais uma na inbox, sem dia." : "Há mais " + inbox + " na inbox, sem dia.");
   var text = bits.join(" ");
   if (text.length > 400) text = text.slice(0, 396).trim() + ".";

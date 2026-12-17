@@ -25,3 +25,17 @@ test("a semana junta prazos, o dia de hoje e o que está atrasado", function() {
   assert.match(report.spoken, /renda/);
   assert.ok(report.spoken.length <= 400);
 });
+
+test("um dia da semana não leva as tarefas de hoje", function() {
+  var report = buildBrief([
+    { id: "a", title: "relatório", column: "inbox", due: "2026-12-18" },
+    { id: "c", title: "pão", column: "today", due: "" },
+  ], [], "2026-12-16", "dia", "2026-12-18");
+  assert.equal(report.days.length, 7);
+  assert.equal(report.focus, "2026-12-18");
+  var friday = report.days.find(function(day) { return day.iso === "2026-12-18"; });
+  assert.equal(friday.tasks.length, 1);
+  assert.equal(friday.tasks[0].title, "relatório");
+  assert.match(report.spoken, /relatório/);
+  assert.equal(/pão/.test(report.spoken), false);
+});
