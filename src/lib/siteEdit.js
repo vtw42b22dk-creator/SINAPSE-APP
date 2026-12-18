@@ -1,11 +1,11 @@
 /**
- * O Jarvis altera o próprio site: pede confirmação, lança o workflow «Jarvis altera o site»,
+ * A Sina altera o próprio site: pede confirmação, lança o workflow «Sina altera o site»,
  * mostra o que mudou depois do build e dos testes, volta a pedir confirmação e só então
  * junta o ramo ao main, o que publica o site no GitHub Pages.
  * O estado fica em localStorage, para continuar depois de recarregar a página.
  */
 import { noteKeyChange, VAULT_KEYS } from "./keyVault";
-import { findRun, lastSiteChange, newSiteId, readCompare } from "./siteChanges";
+import { findRun, lastSiteChange, newSiteId, PUBLISHED_PREFIX, readCompare } from "./siteChanges";
 
 export var SITE_REPO = "vtw42b22dk-creator/SINAPSE-APP";
 export var SITE_TOKEN_URL = "https://github.com/settings/personal-access-tokens/new";
@@ -76,7 +76,7 @@ export function saveGithubToken(value) {
 function githubError(status, message, what) {
   if (status === 401) return "A chave do GitHub não é válida ou expirou. Cola uma nova.";
   if (status === 403) return "A chave do GitHub não tem permissão para " + what + ". Precisa de Actions e Contents com leitura e escrita, neste repositório.";
-  if (status === 404 && what === "lançar o trabalho") return "Não encontrei o workflow do Jarvis no GitHub, ou a chave não vê este repositório.";
+  if (status === 404 && what === "lançar o trabalho") return "Não encontrei o workflow da Sina no GitHub, ou a chave não vê este repositório.";
   if (status === 409) return "Entretanto o site mudou e esta alteração já não encaixa. Pede outra vez.";
   return message || "O GitHub respondeu com erro " + status + ".";
 }
@@ -144,7 +144,7 @@ export async function askSiteUndo() {
   }
   var commits = await gh("/commits?sha=main&per_page=60", null, "ler o histórico");
   var last = lastSiteChange(Array.isArray(commits) ? commits : []);
-  if (!last) return { ok: false, message: "Não encontrei nenhuma alteração do Jarvis no site para desfazer." };
+  if (!last) return { ok: false, message: "Não encontrei nenhuma alteração da Sina no site para desfazer." };
   var text = "Desfazer «" + bare(last.summary) + "»";
   setJob({ id: newSiteId(), kind: "undo", pedido: text, target: last, stage: "confirmar", at: Date.now() });
   var question = "A última alteração foi «" + bare(last.summary) + "». Confirmas que a desfaço?";
@@ -202,7 +202,7 @@ export async function cancelSite() {
 }
 
 function deleteBranch(id) {
-  return gh("/git/refs/heads/jarvis/" + id, { method: "DELETE" }, "apagar o ramo").catch(function() {});
+  return gh("/git/refs/heads/sina/" + id, { method: "DELETE" }, "apagar o ramo").catch(function() {});
 }
 
 async function startPrepare() {
@@ -226,9 +226,9 @@ async function startPrepare() {
 async function publish() {
   var current = job;
   patchJob({ stage: "a-publicar", publishing: Date.now(), mergeSha: "" });
-  var message = "Jarvis publicou: " + current.summary + "\n\njarvis/" + current.id + (current.target ? "\ndesfaz " + current.target.sha : "");
+  var message = PUBLISHED_PREFIX + current.summary + "\n\nsina/" + current.id + (current.target ? "\ndesfaz " + current.target.sha : "");
   try {
-    var merged = await gh("/merges", { method: "POST", body: { base: "main", head: "jarvis/" + current.id, commit_message: message } }, "publicar");
+    var merged = await gh("/merges", { method: "POST", body: { base: "main", head: "sina/" + current.id, commit_message: message } }, "publicar");
     if (!merged || !merged.sha) {
       await deleteBranch(current.id);
       patchJob({ stage: "publicado", done: Date.now() }, "Isto já estava no site.");
@@ -270,7 +270,7 @@ async function stepPrepare() {
     patchJob({ runId: run.id, runUrl: run.html_url });
   }
   if (run.status !== "completed") return false;
-  var compare = await gh("/compare/main...jarvis/" + current.id, null, "ver o resultado").catch(function() { return null; });
+  var compare = await gh("/compare/main...sina/" + current.id, null, "ver o resultado").catch(function() { return null; });
   var result = readCompare(compare, run.conclusion);
   if (!result.ok) {
     await deleteBranch(current.id);

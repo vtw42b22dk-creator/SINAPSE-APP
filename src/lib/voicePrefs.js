@@ -1,4 +1,4 @@
-/** Ajustes da voz guardados neste browser: a velocidade da fala e a escuta de «Jarvis». */
+/** Ajustes da voz guardados neste browser: a velocidade da fala e a escuta de «Sina». */
 
 var SPEED_KEY = "sinapse_voice_speed";
 var SPEED_BUMP_KEY = "sinapse_voice_speed_bump";

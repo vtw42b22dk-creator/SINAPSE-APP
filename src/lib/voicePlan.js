@@ -1,4 +1,4 @@
-/** Organizar o dia: o Martim despeja várias coisas de uma vez e o Jarvis propõe antes de gravar. */
+/** Organizar o dia: o Martim despeja várias coisas de uma vez e a Sina propõe antes de gravar. */
 
 import { fold } from "./voiceMatch.js";
 
@@ -99,9 +99,9 @@ function kindsIn(s) {
 export function planAnswer(text, count) {
   var s = fold(text);
   if (!s) return null;
-  if (/^(?:nao|cancela|cancelar|deixa|deixa estar|esquece|agora nao|nada|nao quero|nenhum|nenhuma)(?: obrigado| jarvis)?$/.test(s)) return { action: "nao" };
+  if (/^(?:nao|cancela|cancelar|deixa|deixa estar|esquece|agora nao|nada|nao quero|nenhum|nenhuma)(?: obrigado| jarvis| sina)?$/.test(s)) return { action: "nao" };
   if (!count) return null;
-  if (/^(?:sim|pode ser|podes|mete|mete tudo|tudo|confirma|confirmo|cria|cria tudo|grava|guarda|esta bom|esta otimo|perfeito|isso|isso mesmo|faz isso|avanca|ok|okay|boa|siga|exato|vai)(?: (?:jarvis|martim|obrigado|por favor|tudo|isso))*$/.test(s)) return { action: "sim" };
+  if (/^(?:sim|pode ser|podes|mete|mete tudo|tudo|confirma|confirmo|cria|cria tudo|grava|guarda|esta bom|esta otimo|perfeito|isso|isso mesmo|faz isso|avanca|ok|okay|boa|siga|exato|vai)(?: (?:jarvis|sina|martim|obrigado|por favor|tudo|isso))*$/.test(s)) return { action: "sim" };
   if (/^sim\b/.test(s) && s.split(" ").length <= 4) return { action: "sim" };
   var only = /^(?:(?:mete|cria|guarda|quero) )?(?:so|apenas) (.+)$/.exec(s);
   if (only) {

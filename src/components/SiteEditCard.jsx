@@ -117,7 +117,7 @@ export default function SiteEditCard(props) {
       <>
         <p className="se-t">Preciso de uma chave do GitHub</p>
         <p className="se-p">
-          Para o Jarvis mexer no site, <a href={SITE_TOKEN_URL} target="_blank" rel="noreferrer">cria uma chave</a> «fine-grained»:
+          Para a Sina mexer no site, <a href={SITE_TOKEN_URL} target="_blank" rel="noreferrer">cria uma chave</a> «fine-grained»:
           só o repositório SINAPSE-APP, com <b>Actions</b> e <b>Contents</b> em leitura e escrita. Fica guardada na tua conta, cifrada.
         </p>
         <form className="se-row" onSubmit={saveToken}>
@@ -219,7 +219,7 @@ export default function SiteEditCard(props) {
       <style>{CSS}</style>
       <div className="se-top">
         <span className={dot} aria-hidden="true" />
-        <span className="se-k">Jarvis · site</span>
+        <span className="se-k">Sina · site</span>
       </div>
       {body}
     </section>

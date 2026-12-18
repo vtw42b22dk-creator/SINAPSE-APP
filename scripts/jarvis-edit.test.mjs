@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { aboutLine, applyEdits, changedLines, cleanId, parseReply, safePath } from "./jarvis-edit-lib.mjs";
 
-test("o Jarvis só mexe em src/, public/ e index.html, e nunca nas chaves nem no Supabase", function() {
+test("a Sina só mexe em src/, public/ e index.html, e nunca nas chaves nem no Supabase", function() {
   assert.equal(safePath("src/pages/Calendar.jsx"), "src/pages/Calendar.jsx");
   assert.equal(safePath("./src/styles/global.css"), "src/styles/global.css");
   assert.equal(safePath("index.html"), "index.html");

@@ -1,4 +1,4 @@
-/** Peças sem efeitos do Jarvis que altera o site: que caminhos pode tocar e como aplica as trocas. */
+/** Peças sem efeitos da Sina que altera o site: que caminhos pode tocar e como aplica as trocas. */
 
 var EDITABLE = /^(src\/|public\/|index\.html$)/;
 var TEXT_EXT = /\.(jsx?|mjs|css|html|json|svg|txt|md|webmanifest)$/i;

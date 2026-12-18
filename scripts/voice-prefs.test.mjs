@@ -40,7 +40,7 @@ test("mais e menos andam 0,1 e param nos limites", function() {
   assert.equal(prefs.nextSpeed(1.4, "normal"), 1.25);
 });
 
-test("a escuta de «Jarvis» começa ligada e só existe no computador", function() {
+test("a escuta de «Sina» começa ligada e só existe no computador", function() {
   assert.equal(prefs.wakeOn(), true);
   prefs.setWakeOn(false);
   assert.equal(prefs.wakeOn(), false);

@@ -682,7 +682,7 @@ export default function VoiceCommand() {
     else followStay();
   }
 
-  /** Mostra o que foi ouvido, para o Martim poder corrigir uma palavra e o Jarvis a guardar. */
+  /** Mostra o que foi ouvido, para o Martim poder corrigir uma palavra e a Sina a guardar. */
   function showHeard(said, result, undoable) {
     clearTimeout(heardTimer.current);
     if (!said || planWordFix(said) || (result && (result.plan || result.ask))) {
@@ -1062,7 +1062,7 @@ export default function VoiceCommand() {
 
   stopRef.current = finish;
 
-  /** Depois de «Jarvis», envia mais cedo quando o Chrome já fechou a frase. */
+  /** Depois de «Sina», envia mais cedo quando o Chrome já fechou a frase. */
   function armReplySilence() {
     if (!replyModeRef.current) return;
     var heard = (liveRef.current || finalRef.current || "").trim();
@@ -1140,7 +1140,7 @@ export default function VoiceCommand() {
     stopStream(box.stream);
   }
 
-  /** À espera de «Jarvis», grava em blocos de 30 s para o pedido chegar ao Gemini com o áudio. */
+  /** À espera de «Sina», grava em blocos de 30 s para o pedido chegar ao Gemini com o áudio. */
   function rollWakeCapture() {
     if (!canCapture() || !hasGeminiKey()) return;
     var box = wakeCapRef.current;
@@ -1183,7 +1183,7 @@ export default function VoiceCommand() {
     closeRoll(box);
   }
 
-  /** O pedido é o que vem depois de «Jarvis», contado a partir da frase em que foi dito. */
+  /** O pedido é o que vem depois de «Sina», contado a partir da frase em que foi dito. */
   function wakeHeard(session, results) {
     if (recRef.current !== session.rec || phaseRef.current !== "listen") return;
     var finals = [];
@@ -1209,7 +1209,7 @@ export default function VoiceCommand() {
     armReplySilence();
   }
 
-  /** Passa a escuta de «Jarvis» a microfone do pedido, sem a fechar, para não perder palavras. */
+  /** Passa a escuta de «Sina» a microfone do pedido, sem a fechar, para não perder palavras. */
   function claimWake(session, from, reply, woke) {
     var rec = session.rec;
     wakeRef.current = null;
@@ -1283,7 +1283,7 @@ export default function VoiceCommand() {
       meta.blocked = true;
       if (meta.warned) return;
       meta.warned = true;
-      pushToast(code === "audio-capture" ? "Não encontrei microfone para ouvir «Jarvis»." : "O browser não deixou ouvir «Jarvis». Carrega no site e autoriza o microfone.", true);
+      pushToast(code === "audio-capture" ? "Não encontrei microfone para ouvir «Sina»." : "O browser não deixou ouvir «Sina». Carrega no site e autoriza o microfone.", true);
     };
     rec.onend = function() {
       if (wakeRef.current !== session) return;
@@ -1299,7 +1299,7 @@ export default function VoiceCommand() {
     }
   }
 
-  /** Só escuta «Jarvis» com o site à vista, parado, e sem estar a falar, para não se ouvir a si próprio. */
+  /** Só escuta «Sina» com o site à vista, parado, e sem estar a falar, para não se ouvir a si próprio. */
   function syncWake(closing) {
     var on = wakeOn();
     if (!closing) {
@@ -1513,11 +1513,11 @@ export default function VoiceCommand() {
     var key = "sinapse_voice_build";
     var seen;
     try { seen = localStorage.getItem(key) || ""; } catch { return; }
-    if (seen === "jarvis-site") return;
-    try { localStorage.setItem(key, "jarvis-site"); } catch { return; }
+    if (seen === "sina") return;
+    try { localStorage.setItem(key, "sina"); } catch { return; }
     var id = toastId.current++;
     setToasts(function(list) {
-      return [{ id: id, message: "Já está atualizado. Se eu ouvir mal, carrega em «Corrigir» e eu aprendo. E podes dizer «Jarvis, muda o site…»: preparo, testo e só publico se confirmares.", bad: false }].concat(list).slice(0, 3);
+      return [{ id: id, message: "Já está atualizado. Passo a chamar-me Sina. Diz «Sina» e o pedido.", bad: false }].concat(list).slice(0, 3);
     });
     setTimeout(function() {
       setToasts(function(list) { return list.filter(function(item) { return item.id !== id; }); });
@@ -1646,7 +1646,7 @@ export default function VoiceCommand() {
     setWake(next);
     wakeMetaRef.current = { fails: 0, retryAt: 0, blocked: false, warned: false };
     ensureAudio();
-    pushToast(next ? "Diz «Jarvis» e o pedido. Só ouço com o site aberto." : "Deixei de ouvir «Jarvis».", false);
+    pushToast(next ? "Diz «Sina» e o pedido. Só ouço com o site aberto." : "Deixei de ouvir «Sina».", false);
     syncWakeRef.current();
   }
 
@@ -1659,7 +1659,7 @@ export default function VoiceCommand() {
       ? (text || "A perguntar…")
       : phase === "listen"
         ? (plan.on ? "A ouvir o plano" : stayOn ? "A ouvir o próximo pedido" : "A ouvir")
-        : waking ? "Diz «Jarvis» ou escreve 0sina" : "0sina";
+        : waking ? "Diz «Sina» ou escreve 0sina" : "0sina";
   var planToday = lisbonNow().iso;
   var planPicked = plan.items.filter(function(item) { return item.on !== false; }).length;
 
@@ -1747,7 +1747,7 @@ export default function VoiceCommand() {
               <span className="vx-val">{speedLabel(speed)}</span>
             </div>
             <div className="vx-set">
-              <span className="vx-cap">Ligar ao dizer «Jarvis»</span>
+              <span className="vx-cap">Ligar ao dizer «Sina»</span>
               <button
                 type="button"
                 className={"vx-switch" + (wake && canWake ? " is-on" : "")}
@@ -1756,8 +1756,8 @@ export default function VoiceCommand() {
                 onClick={toggleWake}
               >{canWake ? (wake ? "Ligado" : "Desligado") : "Só no computador, com o Chrome"}</button>
             </div>
-            <p>Com «Jarvis» ligado, diz «Jarvis» e o pedido, por exemplo «Jarvis, o que tenho a seguir?», sem escrever nada. Envia quando paras de falar. Só ouve no computador, com o site aberto e à vista. Enquanto está ligado, o Chrome mostra o microfone ativo e o que ouve passa pelo reconhecimento de voz do Google. «Desliga o Jarvis» desliga. «Fala mais depressa», «mais devagar» ou «velocidade normal» mudam a velocidade.</p>
-            <p>Para organizar o dia, diz «Jarvis, vamos organizar o dia» e despeja tudo como te vier: mensagens a mandar, lembretes, coisas a fazer, um sonho ou uma ideia da noite. Ele junta tudo, corrige o que ouviu mal e mostra um menu: diz «sim» para criar, «só as tarefas», «tira a segunda», ou acrescenta e corrige à vontade. Carrega numa linha para a desmarcar. Se disseres várias coisas soltas de seguida, ele abre o menu sozinho. «Volta atrás» desfaz tudo o que o menu criou.</p>
+            <p>Com «Sina» ligado, diz «Sina» e o pedido, por exemplo «Sina, o que tenho a seguir?», sem escrever nada. Envia quando paras de falar. Só ouve no computador, com o site aberto e à vista. Enquanto está ligado, o Chrome mostra o microfone ativo e o que ouve passa pelo reconhecimento de voz do Google. «Desliga a Sina» desliga. Se ainda disseres Jarvis, também ouço. «Fala mais depressa», «mais devagar» ou «velocidade normal» mudam a velocidade.</p>
+            <p>Para organizar o dia, diz «Sina, vamos organizar o dia» e despeja tudo como te vier: mensagens a mandar, lembretes, coisas a fazer, um sonho ou uma ideia da noite. Ela junta tudo, corrige o que ouviu mal e mostra um menu: diz «sim» para criar, «só as tarefas», «tira a segunda», ou acrescenta e corrige à vontade. Carrega numa linha para a desmarcar. Se disseres várias coisas soltas de seguida, ela abre o menu sozinha. «Volta atrás» desfaz tudo o que o menu criou.</p>
             <p>Ele sabe em que ecrã estás, se tens um foco a decorrer e o que vem a seguir, e usa isso para perceber melhor. Se ouvir mal uma palavra, diz «não é massagem, é mensagem», «quando digo Cloto quero dizer Clotilde» ou «corrige vinta para Vinted» e ele aprende: daí em diante troca sempre, no computador e no telemóvel, porque fica guardado na tua conta. Depois de cada pedido aparece por cima o que ele ouviu: «Corrigir» deixa-te emendar o texto, guarda as palavras trocadas e refaz o pedido. Também podes juntar palavras aqui em baixo.</p>
             {learned.length ? (
               <>
@@ -1792,7 +1792,7 @@ export default function VoiceCommand() {
               <button type="submit">Pedir</button>
             </form>
             <p className="vx-site-note">
-              Também por voz: «Jarvis, muda o site…». Pergunto antes de preparar e outra vez antes de publicar. Chave do GitHub: {githubToken() ? "guardada" : "em falta (peço-ta quando for preciso)"}.{" "}
+              Também por voz: «Sina, muda o site…». Pergunto antes de preparar e outra vez antes de publicar. Chave do GitHub: {githubToken() ? "guardada" : "em falta (peço-ta quando for preciso)"}.{" "}
               <button type="button" className="vx-linkbtn" onClick={undoSite}>Desfazer a última alteração do site</button>
             </p>
             <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. Podes pedir duas ou três coisas na mesma frase. Se houver dúvida, ela pergunta antes de fazer. Pergunta o que tens hoje, numa sexta, ou esta semana: abre-se o relatório e ela explica-o. Lembra-se das últimas falas, e um pedido novo não repete o anterior. «Continua a falar comigo» deixa-o à escuta sem clicar. «Pára» acaba. «Volta atrás» anula o último pedido. «Bom dia» diz-te a hora, o que vem a seguir e as tarefas de hoje. «O que tenho a seguir» diz o próximo evento. «Lembra-me daqui a 20 minutos de…» ou «lembra-me às 18h de…» avisa-te em voz alta, com o site aberto. Dez minutos antes de cada evento também avisa; «desliga os avisos» cala isso. Também responde a perguntas e dá conselhos sobre o dia. No computador, ela ouve a gravação do que disseste e não só a transcrição. A voz Séria é de Portugal e é gratuita. Enquanto fala, o microfone está fechado.</p>

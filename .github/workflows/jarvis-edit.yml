@@ -1,5 +1,5 @@
-name: Jarvis altera o site
-run-name: Jarvis ${{ inputs.id }}
+name: Sina altera o site
+run-name: Sina ${{ inputs.id }}
 
 on:
   workflow_dispatch:
@@ -9,11 +9,11 @@ on:
         required: true
         type: string
       id:
-        description: Identificador do pedido (o ramo fica jarvis/<id>)
+        description: Identificador do pedido (o ramo fica sina/<id>)
         required: true
         type: string
       desfazer:
-        description: Commit de uma alteração do Jarvis a desfazer
+        description: Commit de uma alteração da Sina a desfazer
         required: false
         type: string
         default: ""
@@ -43,7 +43,7 @@ jobs:
 
       - run: npm install --no-audit --no-fund
 
-      - name: Jarvis prepara, faz o build e testa
+      - name: Sina prepara, faz o build e testa
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PEDIDO: ${{ inputs.pedido }}
@@ -51,7 +51,7 @@ jobs:
           DESFAZER: ${{ inputs.desfazer }}
         run: node scripts/jarvis-edit.mjs
 
-      - name: Enviar para o ramo jarvis/<id> (ainda não publica)
+      - name: Enviar para o ramo sina/<id> (ainda não publica)
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
@@ -62,4 +62,4 @@ jobs:
             echo "Identificador inválido."
             exit 1
           fi
-          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "HEAD:refs/heads/jarvis/${JARVIS_ID}"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "HEAD:refs/heads/sina/${JARVIS_ID}"

@@ -495,8 +495,12 @@ export function voiceUndoAsked(text) {
   return /volta atras|voltar atras|nao era isso|desfaz isso|desfaz a ultima|desfaz o ultimo/.test(s);
 }
 
-var WAKE_WORD = "jarvis|jarviz|jarves|jarvas|jarbis|jarbas|javis|jervis|djarvis|giarvis|charvis";
+var WAKE_SINA = "sina|cina|zina|syna|sinna";
+var WAKE_OLD = "jarvis|jarviz|jarves|jarvas|jarbis|jarbas|javis|jervis|djarvis|giarvis|charvis";
+var WAKE_WORD = WAKE_SINA + "|" + WAKE_OLD;
 var WAKE_RE = new RegExp("\\b(?:" + WAKE_WORD + ")\\b");
+var SINA_RE = new RegExp("^(?:" + WAKE_SINA + ")$");
+var WAKE_GREETING = /^(?:ola|ei|hey|oh|bom dia|boa tarde|boa noite)$/;
 
 /** Minúsculas sem acentos, com o mesmo comprimento, para cortar o texto original na mesma posição. */
 function foldSameLength(raw) {
@@ -507,8 +511,9 @@ function foldSameLength(raw) {
 }
 
 /**
- * Separa «Jarvis» do pedido que vem a seguir. Só conta até à terceira palavra da frase,
- * para não acordar com conversa que fala do Jarvis.
+ * Separa «Sina» do pedido que vem a seguir. «Sina» é uma palavra comum, por isso só conta
+ * no início ou a seguir a uma saudação. O nome antigo continua a valer, até à terceira palavra,
+ * para não acordar com conversa que só fala dela.
  */
 export function wakeSplit(text) {
   var raw = String(text || "");
@@ -516,7 +521,9 @@ export function wakeSplit(text) {
   if (!hit) return null;
   var at = hit.index + hit[1].length;
   var before = fold(raw.slice(0, at));
-  if (before && before.split(" ").length > 3) return null;
+  if (SINA_RE.test(hit[2])) {
+    if (before && !WAKE_GREETING.test(before)) return null;
+  } else if (before && before.split(" ").length > 3) return null;
   var request = raw.slice(at + hit[2].length).replace(/^[\s,.!?;:\u2013\u2014-]+/, "").trim();
   if (!request && /^(?:bom dia|boa tarde|boa noite)$/.test(before)) request = before.charAt(0).toUpperCase() + before.slice(1);
   return { before: before, request: request };
@@ -852,7 +859,7 @@ export function soundsAlike(heard, right) {
  * aprendem sempre; «não é X, é Y» só quando X e Y soam parecido.
  */
 export function planWordFix(text) {
-  var said = String(text || "").replace(/^\s*jarvis[\s,.:;!]+/i, "").trim();
+  var said = String(text || "").replace(/^\s*(?:jarvis|sina|cina|zina)[\s,.:;!]+/i, "").trim();
   var words = function(value) { return value.split(" ").length <= 4; };
   var forget = said.match(/^(?:esquece|apaga|esqueça)\s+(?:a\s+)?(?:palavra|corre[cç][aã]o(?:\s+de)?)\s+(.+)$/i);
   if (forget) {

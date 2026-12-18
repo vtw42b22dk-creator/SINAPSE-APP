@@ -5,6 +5,7 @@ import { findRun, lastSiteChange, newSiteId, readCompare, siteAnswer } from "../
 test("o «sim» e o «não» falados avançam ou cancelam a alteração ao site", function() {
   assert.equal(siteAnswer("sim"), "yes");
   assert.equal(siteAnswer("Sim, publica."), "yes");
+  assert.equal(siteAnswer("Sina, confirmo"), "yes");
   assert.equal(siteAnswer("Jarvis, confirmo"), "yes");
   assert.equal(siteAnswer("pode ser"), "yes");
   assert.equal(siteAnswer("não"), "no");
@@ -17,13 +18,15 @@ test("o «sim» e o «não» falados avançam ou cancelam a alteração ao site"
 
 test("o resultado do ramo distingue alteração pronta, falha explicada e ramo vazio", function() {
   var ready = readCompare({
-    commits: [{ sha: "abc", commit: { message: "Jarvis: O botão fica verde.\n\nPedido: põe o botão verde" } }],
+    commits: [{ sha: "abc", commit: { message: "Sina: O botão fica verde.\n\nPedido: põe o botão verde" } }],
     files: [{ filename: "src/pages/Tasks.jsx", status: "modified", additions: 1, deletions: 1, patch: "@@ -1 +1 @@\n-a\n+b" }],
   }, "success");
   assert.equal(ready.ok, true);
   assert.equal(ready.summary, "O botão fica verde.");
   assert.deepEqual(ready.files[0], { name: "src/pages/Tasks.jsx", status: "modified", add: 1, del: 1, patch: "@@ -1 +1 @@\n-a\n+b" });
-  var failed = readCompare({ commits: [{ sha: "d", commit: { message: "Jarvis falhou: Falta o segredo GEMINI_API_KEY no GitHub.\n\nPedido: x" } }], files: [] }, "failure");
+  var failed = readCompare({ commits: [{ sha: "d", commit: { message: "Sina falhou: Falta o segredo GEMINI_API_KEY no GitHub.\n\nPedido: x" } }], files: [] }, "failure");
+  var old = readCompare({ commits: [{ sha: "e", commit: { message: "Jarvis: O título ficou maior." } }], files: [{ filename: "src/a.jsx", additions: 1, deletions: 0, patch: "+a" }] }, "success");
+  assert.equal(old.summary, "O título ficou maior.");
   assert.deepEqual(failed, { ok: false, reason: "Falta o segredo GEMINI_API_KEY no GitHub." });
   assert.equal(readCompare(null, "failure").ok, false);
   assert.equal(readCompare({ commits: [], files: [] }, "success").reason, "O ramo não trouxe nenhuma alteração.");
@@ -40,7 +43,8 @@ test("desfazer escolhe a última alteração publicada que ainda não foi desfei
   assert.deepEqual(lastSiteChange(commits), { sha: "d1", summary: "Botão verde" });
   assert.equal(lastSiteChange([commits[1], commits[3]]), null);
   assert.equal(lastSiteChange([]), null);
-  assert.deepEqual(findRun({ workflow_runs: [{ id: 1, display_title: "Jarvis j-a" }, { id: 2, display_title: "Jarvis j-b" }] }, "j-b"), { id: 2, display_title: "Jarvis j-b" });
+  assert.deepEqual(findRun({ workflow_runs: [{ id: 1, display_title: "Sina j-a" }, { id: 2, display_title: "Sina j-b" }] }, "j-b"), { id: 2, display_title: "Sina j-b" });
+  assert.equal(findRun({ workflow_runs: [{ id: 3, display_title: "Jarvis j-c" }] }, "j-c").id, 3);
 });
 
 test("«desfaz a última alteração do site» não anula o último pedido de dados", async function() {

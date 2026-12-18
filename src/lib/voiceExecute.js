@@ -2105,10 +2105,10 @@ function velocidadeVoz(args) {
 
 function ouvirJarvis(args) {
   var on = args.ligado !== false && !/^(false|nao|desliga)/.test(fold(args.ligado));
-  if (on && !wakeSupported()) return fail("Só consigo ficar à escuta de «Jarvis» no computador, com o Chrome.");
+  if (on && !wakeSupported()) return fail("Só consigo ficar à escuta de «Sina» no computador, com o Chrome.");
   setWakeOn(on);
-  if (on) return done("Fico à escuta. Diz «Jarvis» e o pedido.", [], { speech: "Fico à escuta, Martim. Basta dizer Jarvis." });
-  return done("Deixei de ouvir «Jarvis». Usa o 0sina.", [], { speech: "Deixei de ouvir. Quando precisares, escreve 0sina." });
+  if (on) return done("Fico à escuta. Diz «Sina» e o pedido.", [], { speech: "Fico à escuta, Martim. Basta dizer Sina." });
+  return done("Deixei de ouvir «Sina». Usa o 0sina.", [], { speech: "Deixei de ouvir. Quando precisares, escreve 0sina." });
 }
 
 function organizarDia(args) {
@@ -2477,7 +2477,7 @@ export async function buildVoiceContext() {
       }).join("; "));
     }
     lines.push("Avisos antes dos eventos: " + (alertsOn() ? "ligados" : "desligados") + ".");
-    lines.push("Velocidade da voz: " + speedLabel(voiceSpeed()) + ". À escuta de «Jarvis»: " + (wakeOn() ? "sim" : "não") + ".");
+    lines.push("Velocidade da voz: " + speedLabel(voiceSpeed()) + ". À escuta de «Sina»: " + (wakeOn() ? "sim" : "não") + ".");
     if (siteJob()) lines.push("Alteração ao site: " + siteStatusLine());
   } catch (e) {}
   return lines.join("\n");

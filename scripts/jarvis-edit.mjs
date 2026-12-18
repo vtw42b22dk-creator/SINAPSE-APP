@@ -1,8 +1,8 @@
 /**
- * Corre no GitHub Actions (workflow «Jarvis altera o site»). Lê o pedido do Martim, deixa o Gemini
+ * Corre no GitHub Actions (workflow «Sina altera o site»). Lê o pedido do Martim, deixa o Gemini
  * escolher os ficheiros e propor trocas exatas, aplica-as, faz o build e corre os testes.
  * Se algo falhar, devolve o erro ao Gemini até três vezes. Acaba sempre com um commit:
- * «Jarvis: …» com a alteração, ou «Jarvis falhou: …» vazio com o motivo. O ramo só chega
+ * «Sina: …» com a alteração, ou «Sina falhou: …» vazio com o motivo. O ramo só chega
  * ao site quando o Martim confirma na app.
  */
 import { execFileSync, spawnSync } from "node:child_process";
@@ -83,7 +83,7 @@ function check(touched, original) {
 }
 
 function identity() {
-  git(["config", "user.name", "Jarvis"]);
+  git(["config", "user.name", "Sina"]);
   git(["config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"]);
 }
 
@@ -91,16 +91,16 @@ function finishFailed(reason) {
   try { git(["checkout", "--", "."]); } catch { /* nada para repor */ }
   try { git(["clean", "-fdq", "--", "src", "public"]); } catch { /* nada para limpar */ }
   identity();
-  git(["commit", "--allow-empty", "-m", "Jarvis falhou: " + oneLine(reason, 300) + "\n\nPedido: " + PEDIDO]);
-  console.log("::error title=Jarvis::" + oneLine(reason, 300));
+  git(["commit", "--allow-empty", "-m", "Sina falhou: " + oneLine(reason, 300) + "\n\nPedido: " + PEDIDO]);
+  console.log("::error title=Sina::" + oneLine(reason, 300));
   process.exitCode = 1;
 }
 
 function finishOk(summary, extra) {
   identity();
   git(["add", "-A", "--", "src", "public", "index.html"]);
-  git(["commit", "-m", "Jarvis: " + oneLine(summary, 160) + "\n\n" + (extra || "Pedido: " + PEDIDO)]);
-  console.log("::notice title=Jarvis::" + oneLine(summary, 300));
+  git(["commit", "-m", "Sina: " + oneLine(summary, 160) + "\n\n" + (extra || "Pedido: " + PEDIDO)]);
+  console.log("::notice title=Sina::" + oneLine(summary, 300));
 }
 
 async function gemini(system, prompt) {
@@ -151,7 +151,7 @@ async function gemini(system, prompt) {
 }
 
 var RULES = [
-  "És o Jarvis e estás a alterar o código do próprio site SINAPSE, a pedido do Martim.",
+  "És a Sina e estás a alterar o código do próprio site SINAPSE, a pedido do Martim.",
   "O site é React 19 com Vite, em JavaScript (sem TypeScript), HashRouter, PWA no GitHub Pages, dados no Supabase.",
   "Páginas em src/pages, componentes em src/components, lógica em src/lib, estilos globais em src/styles/global.css; muitos componentes têm o CSS numa lista de strings no topo do ficheiro.",
   "A navegação lateral e as rotas estão em src/components/AppShell.jsx e src/App.jsx.",

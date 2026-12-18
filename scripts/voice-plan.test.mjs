@@ -112,6 +112,7 @@ test("um pedido de ação não é apanhado pelo relatório", function() {
 
 test("o dia a dia responde logo, sem esperar pelo Gemini", function() {
   assert.deepEqual(planVoice("bom dia"), [{ name: "bom_dia", args: {} }]);
+  assert.deepEqual(planVoice("Boa noite, Sina"), [{ name: "bom_dia", args: {} }]);
   assert.deepEqual(planVoice("Boa noite, Jarvis"), [{ name: "bom_dia", args: {} }]);
   assert.deepEqual(planVoice("como está o meu dia"), [{ name: "bom_dia", args: {} }]);
   assert.deepEqual(planVoice("que horas são?"), [{ name: "horas", args: {} }]);
@@ -140,28 +141,34 @@ test("lembra-me daqui a pouco marca um lembrete com os minutos certos", function
   assert.equal(normTime("18h30"), "18:30");
 });
 
-test("«Jarvis» separa-se do pedido e conversa sobre o Jarvis não acorda", function() {
+test("«Sina» separa-se do pedido e conversa que só a menciona não acorda", function() {
+  assert.deepEqual(wakeSplit("Sina, que horas são?"), { before: "", request: "que horas são?" });
+  assert.deepEqual(wakeSplit("Cina abre o calendário"), { before: "", request: "abre o calendário" });
+  assert.deepEqual(wakeSplit("olá Sina"), { before: "ola", request: "" });
+  assert.deepEqual(wakeSplit("Bom dia Sina"), { before: "bom dia", request: "Bom dia" });
+  assert.equal(wakeSplit("é a minha sina"), null);
+  assert.equal(wakeSplit("abre a sinapse"), null);
+  assert.equal(wakeSplit("ok Sina abre o calendário"), null);
   assert.deepEqual(wakeSplit("Jarvis, que horas são?"), { before: "", request: "que horas são?" });
   assert.deepEqual(wakeSplit("ok Járvis abre o calendário"), { before: "ok", request: "abre o calendário" });
   assert.deepEqual(wakeSplit("jarbas"), { before: "", request: "" });
-  assert.deepEqual(wakeSplit("olá Jarvis"), { before: "ola", request: "" });
-  assert.deepEqual(wakeSplit("Bom dia Jarvis"), { before: "bom dia", request: "Bom dia" });
   assert.equal(wakeSplit("eu vi o filme do Jarvis ontem"), null);
   assert.equal(wakeSplit("já vês que horas são"), null);
   assert.equal(wakeSplit("o jarvisinho"), null);
   assert.equal(voiceKeepAsked("fica à escuta"), true);
-  assert.equal(voiceKeepAsked("fica à escuta do Jarvis"), false);
+  assert.equal(voiceKeepAsked("fica à escuta da Sina"), false);
 });
 
-test("a velocidade da voz e a escuta de «Jarvis» mudam-se a falar", function() {
+test("a velocidade da voz e a escuta de «Sina» mudam-se a falar", function() {
   assert.deepEqual(planVoice("fala mais depressa"), [{ name: "velocidade_voz", args: { mudanca: "mais" } }]);
   assert.deepEqual(planVoice("podes falar um bocado mais rápido"), [{ name: "velocidade_voz", args: { mudanca: "mais" } }]);
   assert.deepEqual(planVoice("mais devagar"), [{ name: "velocidade_voz", args: { mudanca: "menos" } }]);
   assert.deepEqual(planVoice("baixa a velocidade da voz"), [{ name: "velocidade_voz", args: { mudanca: "menos" } }]);
   assert.deepEqual(planVoice("volta à velocidade normal"), [{ name: "velocidade_voz", args: { mudanca: "normal" } }]);
+  assert.deepEqual(planVoice("desliga a Sina"), [{ name: "ouvir_jarvis", args: { ligado: false } }]);
+  assert.deepEqual(planVoice("para de ouvir a sina"), [{ name: "ouvir_jarvis", args: { ligado: false } }]);
+  assert.deepEqual(planVoice("liga a Sina"), [{ name: "ouvir_jarvis", args: { ligado: true } }]);
   assert.deepEqual(planVoice("desliga o Jarvis"), [{ name: "ouvir_jarvis", args: { ligado: false } }]);
-  assert.deepEqual(planVoice("para de ouvir o jarvis"), [{ name: "ouvir_jarvis", args: { ligado: false } }]);
-  assert.deepEqual(planVoice("liga o Jarvis"), [{ name: "ouvir_jarvis", args: { ligado: true } }]);
   assert.deepEqual(planVoice("desliga os avisos"), [{ name: "avisos_agenda", args: { ligado: false } }]);
   ["cria uma tarefa para correr mais rápido", "tenho de ser rápido amanhã", "fala-me rapidamente do dia"].forEach(function(said) {
     var names = (planVoice(said) || []).map(function(call) { return call.name; });
@@ -215,6 +222,7 @@ test("organizar o dia abre o menu só com a frase de abrir", function() {
 
 test("as respostas curtas ao menu resolvem-se sem a IA", function() {
   assert.deepEqual(planAnswer("Sim.", 3), { action: "sim" });
+  assert.deepEqual(planAnswer("mete tudo, Sina", 3), { action: "sim" });
   assert.deepEqual(planAnswer("mete tudo, Jarvis", 3), { action: "sim" });
   assert.deepEqual(planAnswer("sim, cria isso tudo", 3), { action: "sim" });
   assert.deepEqual(planAnswer("não", 3), { action: "nao" });
@@ -292,7 +300,7 @@ test("a fala longa sai em duas partes: a primeira frase logo, o resto ao mesmo t
 test("«não é massagem, é mensagem» aprende sem precisar da IA, mas «não é hoje, é amanhã» não", async function() {
   var match = await import("../src/lib/voiceMatch.js");
   assert.deepEqual(match.planWordFix("não é massagem, é mensagem"), [{ name: "aprender_palavra", args: { ouvido: "massagem", certo: "mensagem" } }]);
-  assert.deepEqual(match.planWordFix("Jarvis, não é «Cloto», é «Clotilde»."), [{ name: "aprender_palavra", args: { ouvido: "Cloto", certo: "Clotilde" } }]);
+  assert.deepEqual(match.planWordFix("Sina, não é «Cloto», é «Clotilde»."), [{ name: "aprender_palavra", args: { ouvido: "Cloto", certo: "Clotilde" } }]);
   assert.equal(match.planWordFix("não é hoje, é amanhã"), null);
   assert.equal(match.planWordFix("não é às 15, é às 16"), null);
   assert.equal(match.planWordFix("não é o Tiago, é a Marta"), null);
