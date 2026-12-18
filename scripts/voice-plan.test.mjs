@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bestMatch, fuzzyNameMatch, normalizeSpeech, normTime, planVoice, pushVoiceMemory, splitSpeech, steerVoice, voiceContinues, voiceKeepAsked, voiceOrganizeDump, voicePlanAsked, wakeSplit } from "../src/lib/voiceMatch.js";
+import { bestMatch, fuzzyNameMatch, normalizeSpeech, normTime, organizeSetupCalls, planVoice, pushVoiceMemory, splitSpeech, steerVoice, voiceContinues, voiceKeepAsked, voiceOrganizeDump, voicePlanAsked, wakeSplit } from "../src/lib/voiceMatch.js";
 import { countLine, normalizePlanItems, planAnswer, planMeta } from "../src/lib/voicePlan.js";
 
 test("concluir a inbox e o hoje e depois apagar o concluído são duas ações", function() {
@@ -209,6 +209,14 @@ test("a memória fica nas últimas quatro trocas", function() {
   assert.equal(memory.length, 8);
   assert.equal(memory[0].text, "pedido 2");
   assert.equal(memory[7].text, "feito 5");
+});
+
+test("organizar com limpar concluídas antes faz a limpeza em massa primeiro", function() {
+  assert.deepEqual(
+    organizeSetupCalls("quero que apagues as tarefas concluídas antes de começar a organizar o meu dia"),
+    [{ name: "limpar_tarefas", args: { coluna: "done" } }],
+  );
+  assert.equal(voiceOrganizeDump("quero que apagues as tarefas concluídas antes de começar a organizar o meu dia"), true);
 });
 
 test("organizar entre hoje e amanhã não abre o dia de amanhã no relatório", function() {

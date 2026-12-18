@@ -4,8 +4,8 @@ import { useNavigate } from "react-router-dom";
 import { toolsByGroup } from "../lib/voiceCatalog";
 import { feedVoiceCode } from "../lib/voiceCode";
 import { audioFromBlob, elevenKey, extraVoices, fetchElevenVoices, fetchPortugalVoices, hasGeminiKey, interpretPlan, interpretVoice, isElevenVoice, isLocalVoice, localVoiceUri, savedElevenVoice, saveGeminiKey, saveVoiceName, speakPhrase, VOICE_CHOICES, voiceName } from "../lib/voiceGemini";
-import { lisbonNow, normalizeSpeech, planWordFix, pushVoiceMemory, splitSpeech, voiceKeepAsked, voiceOrganizeDump, voicePlanAsked, voiceStopAsked, voiceUndoAsked, wakeSplit, wordFixes } from "../lib/voiceMatch";
-import { commitPlan, forgetLearnedWord, learnLearnedWord, loadFlatEvents } from "../lib/voiceExecute";
+import { lisbonNow, normalizeSpeech, organizeSetupCalls, planWordFix, pushVoiceMemory, splitSpeech, voiceKeepAsked, voiceOrganizeDump, voicePlanAsked, voiceStopAsked, voiceUndoAsked, wakeSplit, wordFixes } from "../lib/voiceMatch";
+import { commitPlan, executeVoiceCalls, forgetLearnedWord, learnLearnedWord, loadFlatEvents } from "../lib/voiceExecute";
 import { countLine, PLAN_LABEL, planAnswer, planMeta } from "../lib/voicePlan";
 import { alertLine, alertsOn, eventAlerts, loadAlerted, markAlerted, reminderLine, takeDueReminders } from "../lib/voiceDay";
 import { loadWords, saveVoiceSpeed, setWakeOn, SPEED_MAX, SPEED_MIN, SPEED_STEP, speedLabel, voiceSpeed, wakeOn, wakeSupported } from "../lib/voicePrefs";
@@ -19,6 +19,8 @@ import VoiceBars from "./VoiceBars";
 var BRIDGE = "http://127.0.0.1:47321/voz?take=1";
 var ROLL_MS = 30000;
 var WAKE_WAIT_MS = 8000;
+var WAKE_PRE_MS = 3000;
+var WAKE_RING_MAX = 16;
 var PLAN_OFF = { on: false, items: [], fala: "", busy: false };
 
 /** No telemóvel o reconhecimento de voz e a gravação disputam o microfone. */
@@ -561,6 +563,36 @@ export default function VoiceCommand() {
     });
   }
 
+  function beginOrganize(said, heard) {
+    var setup = organizeSetupCalls(said);
+    function open() {
+      openPlan([], "");
+      dialogueRef.current = [];
+      handlePlan(said, heard);
+    }
+    if (!setup.length) {
+      open();
+      return;
+    }
+    phaseRef.current = "think";
+    setPhase("think");
+    setText(said);
+    captureVoiceState().then(function(before) {
+      return executeVoiceCalls(setup).then(function(result) {
+        return captureVoiceState().then(function(after) {
+          rememberVoiceUndo(before, after);
+          return result;
+        }).catch(function() { return result; });
+      });
+    }).then(function(result) {
+      if (result && result.message) pushToast(result.message, !result.ok);
+      open();
+    }).catch(function() {
+      pushToast("Não consegui fazer o que pediste antes de organizar.", true);
+      open();
+    });
+  }
+
   function handlePlan(said, heard) {
     var current = planRef.current.items || [];
     var answer = planAnswer(said, current.length);
@@ -818,7 +850,8 @@ export default function VoiceCommand() {
   }
 
   /** O token não fica dono do stream: quem o abriu decide quando o fecha. */
-  function recorderOn(stream) {
+  function recorderOn(stream, opts) {
+    var wakeRing = opts && opts.wakeRing;
     var mime = captureMime();
     var rec;
     try {
@@ -826,9 +859,11 @@ export default function VoiceCommand() {
     } catch {
       return null;
     }
-    var token = { chunks: [], rec: rec, stream: null, mime: rec.mimeType || mime || "audio/webm", at: Date.now() };
+    var token = { chunks: [], preChunks: null, rec: rec, stream: null, mime: rec.mimeType || mime || "audio/webm", at: Date.now() };
     rec.ondataavailable = function(event) {
-      if (event.data && event.data.size) token.chunks.push(event.data);
+      if (!event.data || !event.data.size) return;
+      token.chunks.push(event.data);
+      if (wakeRing) while (token.chunks.length > WAKE_RING_MAX) token.chunks.shift();
     };
     try { rec.start(250); } catch { return null; }
     return token;
@@ -866,7 +901,8 @@ export default function VoiceCommand() {
         if (settled) return;
         settled = true;
         if (token.stream) token.stream.getTracks().forEach(function(track) { track.stop(); });
-        resolve(keep && token.chunks.length ? new Blob(token.chunks, { type: token.mime || "audio/webm" }) : null);
+        var blobs = token.preChunks ? token.preChunks.concat(token.chunks) : token.chunks;
+        resolve(keep && blobs.length ? new Blob(blobs, { type: token.mime || "audio/webm" }) : null);
       }
       var rec = token.rec;
       if (!rec || rec.state === "inactive") {
@@ -1004,9 +1040,7 @@ export default function VoiceCommand() {
         setPhase("idle");
         return;
       }
-      openPlan([], "");
-      dialogueRef.current = [];
-      handlePlan(said, heard);
+      beginOrganize(said, heard);
       return;
     }
     if (voiceKeepAsked(said)) {
@@ -1160,7 +1194,7 @@ export default function VoiceCommand() {
     if (box && box.token && Date.now() - box.token.at < ROLL_MS) return;
     if (box && box.stream) {
       var old = box.token;
-      box.token = recorderOn(box.stream);
+      box.token = recorderOn(box.stream, { wakeRing: true });
       if (old) closeCapture(old, false);
       return;
     }
@@ -1173,7 +1207,7 @@ export default function VoiceCommand() {
       }
       fresh.pending = false;
       fresh.stream = stream;
-      fresh.token = recorderOn(stream);
+      fresh.token = recorderOn(stream, { wakeRing: true });
     }).catch(function() {
       fresh.pending = false;
       fresh.failed = true;
@@ -1232,32 +1266,56 @@ export default function VoiceCommand() {
     rec.onend = function() { micEnded(rec); };
     var box = wakeCapRef.current;
     wakeCapRef.current = null;
-    var usable = woke && box && box.token && box.stream && Date.now() - box.token.at >= 2000;
+    var usable = woke && box && box.token && box.stream;
     if (usable) {
+      var pre = box.token.chunks.slice();
       dropCapture();
-      box.token.stream = box.stream;
-      captureRef.current = box.token;
-      meterAttach(box.stream);
+      var token = recorderOn(box.stream);
+      if (token) {
+        token.preChunks = pre;
+        token.stream = box.stream;
+        captureRef.current = token;
+        meterAttach(box.stream);
+      } else {
+        closeRoll(box);
+        usable = false;
+      }
     } else {
       closeRoll(box);
     }
     return usable;
   }
 
-  function wakeUp(session, from, request) {
+  function speechPrelude(results, from) {
+    if (!results || from <= 0) return "";
+    var parts = [];
+    var start = Math.max(0, from - 4);
+    var j;
+    for (j = start; j < from; j++) {
+      if (!results[j] || !results[j].isFinal) continue;
+      var line = (results[j][0] && results[j][0].transcript) || "";
+      line = line.trim();
+      if (line) parts.push(line);
+    }
+    return normalizeSpeech(parts.join(" ")).trim();
+  }
+
+  function wakeUp(session, from, request, results) {
+    var prelude = speechPrelude(results, from);
+    var seed = (prelude && request ? prelude + " " + request : prelude || request || "").trim();
     var usable = claimWake(session, from, true, true);
-    if (!usable && !request) startCapture();
+    if (!usable && !seed) startCapture();
     ensureAudio();
     replyModeRef.current = true;
     quickRef.current = true;
-    finalRef.current = "";
-    liveRef.current = "";
+    finalRef.current = seed;
+    liveRef.current = seed;
     retriesRef.current = 0;
     clearTimeout(silenceRef.current);
     setHelp(false);
     phaseRef.current = "listen";
     setPhase("listen");
-    setText("");
+    setText(seed);
     chime();
     silenceRef.current = setTimeout(function() {
       if (phaseRef.current !== "listen" || !quickRef.current) return;
@@ -1285,7 +1343,7 @@ export default function VoiceCommand() {
           for (k = 0; !hit && k < event.results[i].length; k++) hit = wakeSplit(event.results[i][k].transcript);
         }
         if (!hit || wakeRef.current !== session) return;
-        wakeUp(session, i - 1, hit.request);
+        wakeUp(session, i - 1, hit.request, event.results);
       }
       wakeHeard(session, event.results);
     };
@@ -1768,7 +1826,7 @@ export default function VoiceCommand() {
                 onClick={toggleWake}
               >{canWake ? (wake ? "Ligado" : "Desligado") : "Só no computador, com o Chrome"}</button>
             </div>
-            <p>Com «Sina» ligado, diz «Sina» e o pedido, por exemplo «Sina, o que tenho a seguir?», sem escrever nada. Envia quando paras de falar. Só ouve no computador, com o site aberto e à vista. Enquanto está ligado, o Chrome mostra o microfone ativo e o que ouve passa pelo reconhecimento de voz do Google. «Desliga a Sina» desliga. Se ainda disseres Jarvis, também ouço. «Fala mais depressa», «mais devagar» ou «velocidade normal» mudam a velocidade.</p>
+            <p>Com «Sina» ligado, diz «Sina» e o pedido, por exemplo «Sina, o que tenho a seguir?», sem escrever nada. Envia quando paras de falar. O microfone guarda uns segundos antes de ouvires «Sina», para não perder o início se já estiveres a falar. Só ouve no computador, com o site aberto e à vista. Enquanto está ligado, o Chrome mostra o microfone ativo e o que ouve passa pelo reconhecimento de voz do Google. «Desliga a Sina» desliga. Se ainda disseres Jarvis, também ouço. «Fala mais depressa», «mais devagar» ou «velocidade normal» mudam a velocidade.</p>
             <p>Para organizar o dia, diz «Sina, vamos organizar o dia» e despeja tudo como te vier: mensagens a mandar, lembretes, coisas a fazer, um sonho ou uma ideia da noite. Ela junta tudo, corrige o que ouviu mal e mostra um menu: diz «sim» para criar, «só as tarefas», «tira a segunda», ou acrescenta e corrige à vontade. Carrega numa linha para a desmarcar. Se disseres várias coisas soltas de seguida, ela abre o menu sozinha. «Volta atrás» desfaz tudo o que o menu criou.</p>
             <p>Ele sabe em que ecrã estás, se tens um foco a decorrer e o que vem a seguir, e usa isso para perceber melhor. Se ouvir mal uma palavra, diz «não é massagem, é mensagem», «quando digo Cloto quero dizer Clotilde» ou «corrige vinta para Vinted» e ele aprende: daí em diante troca sempre, no computador e no telemóvel, porque fica guardado na tua conta. Depois de cada pedido aparece por cima o que ele ouviu: «Corrigir» deixa-te emendar o texto, guarda as palavras trocadas e refaz o pedido. Também podes juntar palavras aqui em baixo.</p>
             {learned.length ? (

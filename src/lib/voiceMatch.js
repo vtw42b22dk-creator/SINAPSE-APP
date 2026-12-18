@@ -572,7 +572,7 @@ function openColumns(raw) {
 }
 
 function splitSteps(text) {
-  return fold(text).split(/\s+\be depois\b|\s+\bdepois\b|\s+\be a seguir\b|\s+\ba seguir\b|\s+\be entao\b/).map(function(part) {
+  return fold(text).split(/\s+\be depois\b|\s+\bdepois\b|\s+\be a seguir\b|\s+\ba seguir\b|\s+\be entao\b|\s+\be\s+(?:depois\s+)?organiz\w*/).map(function(part) {
     return part.trim();
   }).filter(Boolean);
 }
@@ -582,7 +582,7 @@ function startsComplete(text) {
 }
 
 function startsWipe(text) {
-  return /^(?:podes |quero |vais |podias )?(?:apaga|apagar|limpa|limpar|esvazia|esvaziar|deita fora)/.test(text);
+  return /^(?:podes |quero(?:\s+que)?\s+|vais |podias )?(?:me\s+)?(?:apaga|apagar|apagues|apague|limpa|limpar|limpes|limpe|esvazia|esvaziar|deita fora)/.test(text);
 }
 
 function bulkWords(text) {
@@ -590,7 +590,10 @@ function bulkWords(text) {
 }
 
 function planLead(text) {
-  return String(text || "").replace(/^(?:ok\s+)?(?:entao\s+)?(?:primeiro\s+)?(?:(?:podes|podias)\s+)?/i, "").trim();
+  return String(text || "")
+    .replace(/^(?:ok\s+)?(?:entao\s+)?(?:primeiro\s+)?(?:(?:podes|podias)\s+)?/i, "")
+    .replace(/^quero\s+que\s+/i, "")
+    .trim();
 }
 
 function planStep(text) {
@@ -607,7 +610,7 @@ function planStep(text) {
     if (!cols.length) return null;
     return [{ name: "concluir_lista", args: { colunas: cols.join(",") } }];
   }
-  if (startsWipe(text) && !startsComplete(text) && (bulkWords(text) || /^(?:podes |quero )?(?:limpa|limpar|esvazia|esvaziar|apaga|apagar) (?:a |as |o |os )?(?:inbox|concluidas|concluido|concluir|feitos|feitas|feito)$/.test(text))) {
+  if (startsWipe(text) && !startsComplete(text) && (bulkWords(text) || /\bconclu|\bfeitos?\b|\bfeitas?\b/.test(text) || /^(?:podes |quero(?:\s+que)?\s+)?(?:limpa|limpar|esvazia|esvaziar|apaga|apagar) (?:a |as |o |os )?(?:tarefas?\s+)?(?:inbox|concluidas|concluido|concluir|feitos|feitas|feito)$/.test(text))) {
     var targets = listColumns(text);
     var calls = [];
     if (targets.indexOf("inbox") >= 0) calls.push({ name: "limpar_tarefas", args: { coluna: "inbox" } });
@@ -627,9 +630,38 @@ export function voicePlanAsked(text) {
 }
 
 /** Frase longa a organizar o dia (várias coisas + «tenho que»), não um pedido de relatório. */
+/** O que foi pedido antes de «organizar o dia» (limpar concluídas, concluir inbox, etc.). */
+function organizePreludeText(text) {
+  var raw = String(text || "").trim();
+  if (!raw || !/\borganiz\w*\b/i.test(raw)) return "";
+  var m = /\bantes de(?:\s+comecar)?(?:\s+a)?\s+organiz\w*/i.exec(raw);
+  if (m && m.index > 0) return raw.slice(0, m.index).trim();
+  m = /\b(?:e\s+)?organiz\w*(?:\s+(?:o|me(?:u)?))?\s+(?:meu\s+)?dia\b/i.exec(raw);
+  if (m && m.index > 4) return raw.slice(0, m.index).replace(/\s+e\s*$/i, "").trim();
+  return "";
+}
+
+/** Ações em massa que devem correr antes do menu de organização. */
+export function organizeSetupCalls(text) {
+  var prelude = organizePreludeText(text);
+  if (!prelude) return [];
+  var steps = splitSteps(planLead(prelude));
+  if (!steps.length) steps = [planLead(prelude)];
+  var calls = [];
+  var i;
+  for (i = 0; i < steps.length; i++) {
+    var part = planStep(steps[i]);
+    if (!part) break;
+    calls = calls.concat(part);
+  }
+  return calls;
+}
+
 export function voiceOrganizeDump(text) {
   var s = fold(text);
-  if (!s || s.split(" ").length < 10 || !/\borganiz\w*\b/.test(s)) return false;
+  if (!s || !/\borganiz\w*\b/.test(s)) return false;
+  if (organizeSetupCalls(text).length) return true;
+  if (s.split(" ").length < 10) return false;
   var chores = (s.match(/\b(?:tenho|temos|tem)\s+que\b/g) || []).length;
   if (chores >= 2) return true;
   if (/\bprimeiro\s+podes\b/.test(s)) return true;
