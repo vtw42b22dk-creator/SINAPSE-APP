@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { toolsByGroup } from "../lib/voiceCatalog";
 import { feedVoiceCode } from "../lib/voiceCode";
 import { audioFromBlob, elevenKey, extraVoices, fetchElevenVoices, fetchPortugalVoices, hasGeminiKey, interpretPlan, interpretVoice, isElevenVoice, isLocalVoice, localVoiceUri, savedElevenVoice, saveGeminiKey, saveVoiceName, speakPhrase, VOICE_CHOICES, voiceName } from "../lib/voiceGemini";
-import { lisbonNow, normalizeSpeech, planWordFix, pushVoiceMemory, splitSpeech, voiceKeepAsked, voicePlanAsked, voiceStopAsked, voiceUndoAsked, wakeSplit, wordFixes } from "../lib/voiceMatch";
+import { lisbonNow, normalizeSpeech, planWordFix, pushVoiceMemory, splitSpeech, voiceKeepAsked, voiceOrganizeDump, voicePlanAsked, voiceStopAsked, voiceUndoAsked, wakeSplit, wordFixes } from "../lib/voiceMatch";
 import { commitPlan, forgetLearnedWord, learnLearnedWord, loadFlatEvents } from "../lib/voiceExecute";
 import { countLine, PLAN_LABEL, planAnswer, planMeta } from "../lib/voicePlan";
 import { alertLine, alertsOn, eventAlerts, loadAlerted, markAlerted, reminderLine, takeDueReminders } from "../lib/voiceDay";
@@ -995,6 +995,18 @@ export default function VoiceCommand() {
       openPlan([], "");
       dialogueRef.current = [];
       speakThenListen("Vamos a isso, Martim. Diz tudo o que tens, como te vier: mensagens, lembretes, ideias. Eu junto e organizo.");
+      return;
+    }
+    if (voiceOrganizeDump(said)) {
+      if (!hasGeminiKey()) {
+        setText(said);
+        setAskKey(true);
+        setPhase("idle");
+        return;
+      }
+      openPlan([], "");
+      dialogueRef.current = [];
+      handlePlan(said, heard);
       return;
     }
     if (voiceKeepAsked(said)) {

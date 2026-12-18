@@ -589,7 +589,12 @@ function bulkWords(text) {
   return /\b(?:todas|todos|tudo)\b/.test(text);
 }
 
+function planLead(text) {
+  return String(text || "").replace(/^(?:ok\s+)?(?:entao\s+)?(?:primeiro\s+)?(?:(?:podes|podias)\s+)?/i, "").trim();
+}
+
 function planStep(text) {
+  text = planLead(text);
   var cut = text.search(/\b(?:e\s+)?(?:apaga|apagar|limpa|limpar|esvazia|esvaziar)\b/);
   if (startsComplete(text) && cut > 0) {
     var head = planStep(text.slice(0, cut).trim());
@@ -621,6 +626,17 @@ export function voicePlanAsked(text) {
   return /organiz\w* (?:o |me o |o meu )?dia|organizar (?:as )?(?:ideias|coisas)|organizar a cabeca|modo (?:de )?(?:ideias|organizar)|despejar (?:a cabeca|tudo|ideias)|tenho (?:varias|muitas) coisas|vou dizer (?:tudo|varias coisas)|planear o dia|planeia (?:me )?o dia/.test(s);
 }
 
+/** Frase longa a organizar o dia (várias coisas + «tenho que»), não um pedido de relatório. */
+export function voiceOrganizeDump(text) {
+  var s = fold(text);
+  if (!s || s.split(" ").length < 10 || !/\borganiz\w*\b/.test(s)) return false;
+  var chores = (s.match(/\b(?:tenho|temos|tem)\s+que\b/g) || []).length;
+  if (chores >= 2) return true;
+  if (/\bprimeiro\s+podes\b/.test(s)) return true;
+  if (/\bentre\s+hoje\s+e\s+amanha\b/.test(s)) return true;
+  return false;
+}
+
 function planOpen(text) {
   var s = fold(text);
   if (/^(?:podes |quero )?(?:abre|abrir|mostra|vai para) (?:me )?(?:a |o )?vinted$/.test(s)) {
@@ -636,6 +652,7 @@ var ACTION_START = /^(?:podes |quero que |quero |vais |preciso que |consegues |p
 function planBrief(text) {
   var s = fold(text);
   if (!s) return null;
+  if (/\borganiz\w*\b/.test(s) || voiceOrganizeDump(text)) return null;
   if (/^(?:e |entao )?(?:para a |pra a |para |pra |nesta |na |da |esta |a )?semana(?: toda)?$/.test(s)) {
     return [{ name: "o_que_tenho_hoje", args: { periodo: "semana" } }];
   }
@@ -643,20 +660,20 @@ function planBrief(text) {
     return [{ name: "o_que_tenho_hoje", args: { periodo: "hoje" } }];
   }
   if (ACTION_START.test(s)) return null;
-  var asks = /o que(?: e que)?(?: eu)? tenho|(?:^|\s)que e que(?: eu)? tenho|o que vou|analise d|resumo d|relatorio/.test(s);
-  if (!asks) return null;
+  var reportAsk = /\bo que(?: e que)?(?: eu)? tenho(?:\s+que)?\s+(?:para\s+)?(?:fazer|na agenda)|\bo que(?: e que)?(?: eu)? tenho\s+(?:hoje|amanha|esta semana|na\s+\w+)|\bque e que(?: eu)? tenho(?:\s+que)?\s+(?:para\s+)?fazer|\bo que vou\b|\banalise d|\bresumo d|\brelatorio\b/;
+  if (!reportAsk.test(s)) return null;
   if (/a seguir|agora\b|proxim/.test(s)) return null;
   if (/wishlist|desejo|gasto|foco|vinted|projeto/.test(s)) return null;
   if (/\bnota\b/.test(s) && !/tarefa|fazer|semana|hoje|agenda|segunda|terca|quarta|quinta|sexta|sabado|domingo|amanha/.test(s)) return null;
   var names = ["segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo", "amanha", "ontem"];
   var i;
   for (i = 0; i < names.length; i++) {
-    if (new RegExp("\\b" + names[i] + "\\b").test(s)) {
-      return [{ name: "o_que_tenho_hoje", args: { periodo: "dia", dia: names[i] } }];
-    }
+    if (!new RegExp("\\b" + names[i] + "\\b").test(s)) continue;
+    if (new RegExp("\\b" + names[i] + "\\s+tenho\\s+que\\b").test(s)) continue;
+    return [{ name: "o_que_tenho_hoje", args: { periodo: "dia", dia: names[i] } }];
   }
   if (/\bsemana\b/.test(s)) return [{ name: "o_que_tenho_hoje", args: { periodo: "semana" } }];
-  if (/\bhoje\b|\bdia\b|fazer|agenda/.test(s)) return [{ name: "o_que_tenho_hoje", args: { periodo: "hoje" } }];
+  if (/\bhoje\b|\bdia\b|\bagenda\b/.test(s)) return [{ name: "o_que_tenho_hoje", args: { periodo: "hoje" } }];
   return null;
 }
 
