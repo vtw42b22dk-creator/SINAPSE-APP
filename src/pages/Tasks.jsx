@@ -109,13 +109,6 @@ var TASKS_CSS = [
   ".tk-sub>button.on{background:#E6E6E9;border-color:#E6E6E9;color:#070708}",
   ".tk-sub>span{color:#A0A0A8;line-height:1.4}",
   ".tk-sub.on>span{color:#6E6E76;text-decoration:line-through}",
-  ".tk-draft-subs{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}",
-  ".tk-draft-sub{display:flex;align-items:center;gap:8px;min-width:0}",
-  ".tk-draft-sub span{flex:1;min-width:0;color:#EDEDEF;font-size:14px;line-height:1.4;overflow-wrap:anywhere}",
-  ".tk-draft-sub button{flex-shrink:0;border:none;background:transparent;color:#6E6E76;cursor:pointer;font-size:16px;line-height:1;padding:4px}",
-  ".tk-sub-add{display:flex;align-items:center;gap:10px;margin-top:8px}",
-  ".tk-sub-add .tk-in{flex:1;min-width:0}",
-  ".tk-sub-go{flex-shrink:0;border:none;border-bottom:1px solid rgba(255,255,255,.2);background:transparent;color:#EDEDEF;font-family:'Manrope',sans-serif;font-size:13px;cursor:pointer;padding:8px 2px}",
   ".tk-meta{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:11px;font-family:'Manrope',sans-serif;font-size:10px;letter-spacing:.6px}",
   ".tk-dot{display:inline-block;width:5px;height:5px;margin-right:6px;vertical-align:middle}",
   ".tk-due{color:#6E6E76}",
@@ -295,8 +288,6 @@ export default function Tasks() {
   var focusS = useState(false);
   var focusToday = focusS[0], setFocusToday = focusS[1];
   var draftS = useState({ title: "", notes: "", priority: "med", due: "", tags: "", column: "inbox", subtasks: [], horizon: false });
-  var subDraftS = useState("");
-  var subDraft = subDraftS[0], setSubDraft = subDraftS[1];
   var draft = draftS[0], setDraft = draftS[1];
   var editIdS = useState(null);
   var editId = editIdS[0], setEditId = editIdS[1];
@@ -545,7 +536,6 @@ export default function Tasks() {
 
   var resetDraft = useCallback(function() {
     setDraft({ title: "", notes: "", priority: "med", due: "", tags: "", column: "inbox", subtasks: [], horizon: false });
-    setSubDraft("");
     setEditId(null);
     setShowForm(false);
   }, []);
@@ -583,7 +573,6 @@ export default function Tasks() {
   function openComposer() {
     var horizon = zone === "long" || mobileTab === "long";
     setEditId(null);
-    setSubDraft("");
     setDraft({
       title: "",
       notes: "",
@@ -706,20 +695,6 @@ export default function Tasks() {
       if (ad !== bd) return ad - bd;
       return (po[a.priority] || 1) - (po[b.priority] || 1);
     });
-  }
-
-  function addSubtask() {
-    if (!subDraft.trim()) return;
-    setDraft(Object.assign({}, draft, {
-      subtasks: (draft.subtasks || []).concat([{ id: uid(), title: subDraft.trim(), done: false }]),
-    }));
-    setSubDraft("");
-  }
-
-  function removeSubtask(id) {
-    setDraft(Object.assign({}, draft, {
-      subtasks: (draft.subtasks || []).filter(function(s) { return s.id !== id; }),
-    }));
   }
 
   function toggleSubtask(taskId, subId) {
@@ -981,28 +956,6 @@ export default function Tasks() {
             <textarea className="tk-in ui-in" value={draft.notes} rows={2} placeholder="Notas (opcional)"
               onChange={function(e) { setDraft(Object.assign({}, draft, { notes: e.target.value })); }}
               style={{ width: "100%", padding: "12px 4px", fontSize: 16, marginTop: 12, resize: "vertical" }} />
-            <p className="tk-lbl" style={{ margin: "16px 0 0" }}>Tarefas secundárias</p>
-            {(draft.subtasks || []).length ? (
-              <ul className="tk-draft-subs">
-                {(draft.subtasks || []).map(function(st) {
-                  return (
-                    <li key={st.id} className="tk-draft-sub">
-                      <span>{st.title}</span>
-                      <button type="button" aria-label="Remover tarefa secundária" onClick={function() { removeSubtask(st.id); }}>×</button>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : null}
-            <div className="tk-sub-add">
-              <input className="tk-in ui-in" value={subDraft} placeholder="Adicionar um passo"
-                onChange={function(e) { setSubDraft(e.target.value); }}
-                onKeyDown={function(e) {
-                  if (e.key === "Enter") { e.preventDefault(); addSubtask(); }
-                }}
-                style={{ padding: "10px 4px", fontSize: 16 }} />
-              <button type="button" className="tk-sub-go" onClick={addSubtask}>Adicionar</button>
-            </div>
             </div>
             <div className="tk-sheet-foot">
             <button type="button" className="tk-sheet-go" onClick={function() { saveTask(); }}>{editId ? "Guardar" : "Adicionar"}</button>
