@@ -9,6 +9,7 @@ import { moduleColor, moduleGlow, MODULE_GLOW_CSS } from "../lib/theme";
 import { supabase } from "../lib/supabase";
 import { onSync } from "../lib/syncEvents";
 import { isCloudPullPaused } from "../lib/cloudSyncGuard";
+import { dueDayLabel, splitHojeColumn, weekAheadTasks } from "../lib/taskDue";
 
 var ACCENT = moduleColor("tasks");
 var COLUMNS = [
@@ -121,6 +122,9 @@ var TASKS_CSS = [
   ".tk-due.late{color:#C08C8C}",
   ".tk-tag{padding:0;color:#A0A0A8;letter-spacing:.3px}",
   ".tk-move{margin-top:10px;width:100%;min-height:44px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);border-radius:10px;color:#EDEDEF;font-size:14px;font-family:inherit;padding:8px 10px;color-scheme:dark}",
+  ".tk-week{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08)}",
+  ".tk-week-h{margin:0 0 10px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#8A8A94;font-family:'Manrope',sans-serif;font-weight:600}",
+  ".tk-week-meta{display:block;margin-top:4px;font-size:11px;color:#7A9EAA;letter-spacing:.02em}",
   ".tk-act{display:flex;flex-direction:column;gap:2px;opacity:0;transition:opacity var(--dur) var(--ease)}",
   ".tk-card:hover .tk-act,.tk-card:focus-within .tk-act{opacity:1}",
   ".tk-act>button{background:none;border:none;color:#6E6E76;cursor:pointer;font-size:12px;line-height:1;padding:5px 6px;transition:color var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}",
@@ -504,6 +508,22 @@ export default function Tasks() {
     });
   }
 
+  function hojeSections(todayList) {
+    var split = splitHojeColumn(todayList, tk);
+    var seen = {};
+    split.week.forEach(function(t) { seen[t.id] = true; });
+    weekAheadTasks(filtered, tk).forEach(function(t) {
+      if (t.column === "inbox" && !seen[t.id]) {
+        split.week.push(t);
+        seen[t.id] = true;
+      }
+    });
+    split.week.sort(function(a, b) {
+      return a.due < b.due ? -1 : a.due > b.due ? 1 : 0;
+    });
+    return split;
+  }
+
   function countMobileView(viewId) {
     var v = MOBILE_VIEWS.find(function(x) { return x.id === viewId; });
     if (!v) return 0;
@@ -859,6 +879,10 @@ export default function Tasks() {
         <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fit,minmax(240px,1fr))", gap: isMobile ? 18 : 16, alignItems: "start" }}>
           {visibleColumns.map(function(col, ci) {
             var list = tasksInCol(col.id);
+            var hoje = col.id === "today" ? hojeSections(list) : null;
+            var mainList = hoje ? hoje.main : list;
+            var weekList = hoje ? hoje.week : [];
+            var colCount = mainList.length + weekList.length;
             return (
               <div key={col.id} className="task-col tk-col" style={{ animationDelay: ci * 0.06 + "s" }}
                 onDragOver={function(e) { e.preventDefault(); }}
@@ -867,7 +891,7 @@ export default function Tasks() {
                   <div className="tk-col-title">
                     <span style={{ fontSize: fs(isMobile, 13, 15), color: "#6E6E76", lineHeight: 1 }}>{col.icon}</span>
                     <span style={{ fontSize: fs(isMobile, 13, 15), fontFamily: "'Manrope',sans-serif", color: "#EDEDEF", fontWeight: 500, letterSpacing: 0.3 }}>{col.label}</span>
-                    <span className="tk-count">{list.length}</span>
+                    <span className="tk-count">{colCount}</span>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 10, marginLeft: "auto" }}>
                     {(col.id === "inbox" || col.id === "done") && list.length > 0 ? (
@@ -879,15 +903,28 @@ export default function Tasks() {
                   </div>
                 </div>
                 <div data-stagger style={{ display: "flex", flexDirection: "column", gap: 10, minHeight: 80 }}>
-                  {list.length === 0 ? (
+                  {mainList.length === 0 && !weekList.length ? (
                     <p className="tk-empty">
                       {isMobile ? "Ainda não há tarefas aqui." : "Arrasta tarefas para aqui"}
                     </p>
-                  ) : list.map(function(t) {
+                  ) : mainList.map(function(t) {
                     return (
                       <TaskCard key={t.id} task={t} col={col.id} isMobile={isMobile} lockDrag={touchCreate} onEdit={startEdit} onDelete={deleteTask} onToggle={toggleDone} onMove={moveTask} onToggleSubtask={function(sid) { toggleSubtask(t.id, sid); }} />
                     );
                   })}
+                  {weekList.length ? (
+                    <div className="tk-week">
+                      <p className="tk-week-h">Esta semana</p>
+                      {weekList.map(function(t) {
+                        return (
+                          <div key={t.id}>
+                            <TaskCard task={t} col={t.column} isMobile={isMobile} lockDrag={touchCreate} onEdit={startEdit} onDelete={deleteTask} onToggle={toggleDone} onMove={moveTask} onToggleSubtask={function(sid) { toggleSubtask(t.id, sid); }} />
+                            <span className="tk-week-meta">{dueDayLabel(t.due, tk)}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : null}
                 </div>
               </div>
             );

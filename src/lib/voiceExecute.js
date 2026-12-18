@@ -11,6 +11,7 @@ import * as synapseStore from "./synapseStore";
 import * as projectModuleStore from "./projectModuleStore";
 import * as vintedStore from "./vintedStore";
 import { buildBrief } from "./voiceBrief";
+import { columnForDue } from "./taskDue.js";
 import { addReminder, alertsOn, ALERT_MINUTES, dayGlance, loadReminders, nextUp, reminderAt, reminderWhen, saveReminders, setAlertsOn, spokenClock } from "./voiceDay";
 import { forgetWord, learnWord, loadWords, nextSpeed, wordEntries, saveVoiceSpeed, setWakeOn, SPEED_MAX, SPEED_MIN, speedLabel, voiceSpeed, wakeOn, wakeSupported } from "./voicePrefs";
 import { countLine, normalizePlanItems } from "./voicePlan";
@@ -225,6 +226,8 @@ async function criarTarefa(args) {
   var column = normColumn(args.coluna) || "inbox";
   var priority = normPriority(args.prioridade) || "med";
   var due = dayOf(args.prazo, "") || null;
+  var today = todayIso();
+  column = columnForDue(column, due, today);
   return withTasks(async function(tasks) {
     var row = tasksStore.touchTask(tasksStore.newInboxTask(title, args.notas || ""), {
       priority: priority,
@@ -2176,9 +2179,12 @@ async function planItem(item) {
     var title = planText(item.titulo);
     return criarNota({ blocos: "titulo: " + title + "; texto: " + (planText(item.detalhe) || title), espaco: item.caderno || "Ideias" });
   }
+  var duePlan = item.prazo ? dayOf(item.prazo, "") || null : null;
+  var colPlan = item.coluna || (item.tipo === "mensagem" ? "today" : "inbox");
+  colPlan = columnForDue(colPlan, duePlan, todayIso());
   return criarTarefa({
     titulo: item.titulo,
-    coluna: item.coluna || (item.tipo === "mensagem" ? "today" : "inbox"),
+    coluna: colPlan,
     prazo: item.prazo || undefined,
     notas: item.detalhe,
   });

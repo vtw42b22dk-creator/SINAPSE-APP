@@ -29,7 +29,7 @@ function tool(group, name, description, example, properties, required) {
 
 export var VOICE_TOOLS = [
   tool("Tarefas", "criar_tarefa",
-    "Cria uma tarefa na tabela tasks. Colunas: inbox, today, done, long (horizonte), longdone.",
+    "Cria uma tarefa. Colunas: inbox, today, done, long, longdone. Prazo num dia desta semana (não hoje) mete em today com essa data — aparece em Hoje, secção «Esta semana».",
     "cria uma tarefa comprar leite para hoje, prioridade alta",
     {
       titulo: str("Título da tarefa"),

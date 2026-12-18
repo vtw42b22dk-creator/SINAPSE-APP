@@ -1,11 +1,14 @@
 /* eslint-disable no-unused-vars, no-empty */
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import * as calendarStore from "../lib/calendarStore";
+import * as tasksStore from "../lib/tasksStore";
+import { dueDayLabel, indexTasksByDue, tasksWithDueOn } from "../lib/taskDue";
+import { useCloudSync } from "../lib/useCloudSync";
 import { MICRO_CSS, attachSwipe } from "../lib/microUi";
 import { PageLoader } from "../components/PageLoader";
 import { HubBack, HUB_BACK_CSS } from "../components/HubBack";
 import { moduleColor, moduleGlow, MODULE_GLOW_CSS } from "../lib/theme";
-import { useCloudSync } from "../lib/useCloudSync";
 import { carryOver, dayGap, eventEnd, layoutAllDaySpans, shiftDayKey, spanMinutes } from "../lib/calendarSpans";
 import { isCloudPullPaused } from "../lib/cloudSyncGuard";
 import { onSync } from "../lib/syncEvents";
@@ -184,7 +187,21 @@ var CHRO_CSS = [
   ".ch-month-cell.is-on{background:color-mix(in srgb,var(--mc) 14%,transparent);border-color:color-mix(in srgb,var(--mc) 35%,transparent)}",
   ".ch-month-cell.is-on.is-today{background:color-mix(in srgb,var(--mc) 22%,transparent)}",
   ".ch-month-cell.is-on.is-today .ch-month-n{color:var(--mc)}",
-  ".ch-month-n{font-size:14px;line-height:1;width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:50%;font-family:'Syne',sans-serif;font-weight:700}",
+  ".ch-month-top{display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%}",
+  ".ch-month-n{font-size:14px;line-height:1;width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:50%;font-family:'Syne',sans-serif;font-weight:700;flex-shrink:0}",
+  ".ch-day-tasks{width:22px;height:22px;padding:0;border:none;border-radius:8px;background:rgba(127,186,150,.18);color:#9FD4B5;font-size:12px;line-height:1;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center}",
+  ".ch-day-tasks:hover{background:rgba(127,186,150,.32);color:#fff}",
+  ".ch-wk-strip-head{display:flex;align-items:center;justify-content:center;gap:5px;width:100%}",
+  ".ch-rail-row{display:flex;align-items:center;gap:4px}",
+  ".ch-task-sheet-bg{position:fixed;inset:0;z-index:80;background:rgba(4,4,8,.55);display:flex;align-items:flex-end;justify-content:center;padding:16px}",
+  ".ch-task-sheet{width:min(420px,100%);max-height:70vh;overflow:auto;border-radius:24px 24px 20px 20px;padding:18px 18px 14px;background:linear-gradient(168deg,rgba(255,255,255,.14),rgba(8,8,14,.72));border:1px solid rgba(255,255,255,.12)}",
+  ".ch-task-sheet h3{margin:0;font-family:'Syne',sans-serif;font-size:20px}",
+  ".ch-task-sheet p{margin:6px 0 14px;font-size:13px;color:#A0A0A8}",
+  ".ch-task-row{width:100%;text-align:left;padding:10px 12px;margin:0 0 6px;border:1px solid rgba(255,255,255,.08);border-radius:14px;background:rgba(255,255,255,.04);color:#EDEDEF;font-family:'Manrope',sans-serif;cursor:pointer}",
+  ".ch-task-row strong{display:block;font-size:15px;font-weight:560}",
+  ".ch-task-row span{font-size:12px;color:#9FD4B5;margin-top:4px;display:block}",
+  ".ch-task-actions{display:flex;gap:8px;margin-top:12px}",
+  ".ch-task-actions button{flex:1;padding:10px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#EDEDEF;font-family:'Manrope',sans-serif;cursor:pointer}",
   ".ch-month-cell.is-today .ch-month-n{background:var(--mc);color:#0C0C0E}",
   ".ch-month-cell.is-on.is-today .ch-month-n{background:var(--mc);color:#0C0C0E}",
   ".ch-month-dots{display:flex;gap:3px;height:4px;align-items:center;min-height:4px}",
@@ -939,7 +956,10 @@ function WeekStrip(props) {
             onClick={function() { onCellClick(k); }}
             onDoubleClick={function(e) { e.preventDefault(); openFocused(k); }}>
             <span className="ch-wk-strip-dow">{WEEKDAYS[i]}</span>
-            <span className="ch-wk-strip-num">{p.d}</span>
+            <span className="ch-wk-strip-head">
+              <span className="ch-wk-strip-num">{p.d}</span>
+              <DayTaskBtn count={(props.tasksByDue[k] || []).length} onOpen={function() { props.onTasksDay(k); }} />
+            </span>
             <span className="ch-wk-load"><i style={{ width: Math.round(load / maxLoad * 100) + "%", opacity: load ? 1 : 0.12 }} /></span>
           </button>
         );
@@ -1124,7 +1144,7 @@ function WeekPlanner(props) {
       <div ref={scrollRef} className={"ch-wk-scroll" + (props.isMobile ? " ch-wk-scroll-h" : "")}>
         <div className={"ch-wk-board" + (props.isMobile ? " ch-wk-board--mob" : "")}>
           <div className="ch-wk-pin">
-          <WeekStrip weekDays={weekDays} selected={props.selected} todayKey={props.todayKey} events={props.events} onSelectDay={props.onSelectDay} onFocusDay={props.onFocusDay} />
+          <WeekStrip weekDays={weekDays} selected={props.selected} todayKey={props.todayKey} events={props.events} tasksByDue={props.tasksByDue} onTasksDay={props.onTasksDay} onSelectDay={props.onSelectDay} onFocusDay={props.onFocusDay} />
           {hasAllDay ? (
             <div className="ch-wk-allday" style={{ gridTemplateRows: "repeat(" + allDayLayout.lanes + ", 30px)" }}>
               <span className="ch-wk-allday-lbl" style={{ gridColumn: 1, gridRow: "1 / -1" }}>todo</span>
@@ -1238,6 +1258,47 @@ function WeekPlanner(props) {
   );
 }
 
+function DayTaskBtn(props) {
+  var n = props.count || 0;
+  if (!n) return null;
+  return (
+    <button type="button" className="ch-day-tasks ui-tap" title={n + " tarefa(s) com prazo neste dia"}
+      aria-label={"Ver " + n + " tarefas"}
+      onClick={function(e) {
+        e.stopPropagation();
+        e.preventDefault();
+        if (props.onOpen) props.onOpen();
+      }}>
+      ☑
+    </button>
+  );
+}
+
+function DayTasksSheet(props) {
+  if (!props.open) return null;
+  var label = dueDayLabel(props.dayKey, props.todayKey);
+  return (
+    <div className="ch-task-sheet-bg" onClick={props.onClose}>
+      <div className="ch-task-sheet" role="dialog" aria-modal="true" onClick={function(e) { e.stopPropagation(); }}>
+        <h3>Tarefas · {label}</h3>
+        <p>Prazo neste dia. Os eventos do calendário ficam na grelha.</p>
+        {(props.tasks || []).map(function(t) {
+          return (
+            <button key={t.id} type="button" className="ch-task-row ui-tap" onClick={props.onOpenTasks}>
+              <strong>{t.title || "Sem título"}</strong>
+              <span>{t.column === "today" ? "Hoje" : t.column === "inbox" ? "Inbox" : t.column}</span>
+            </button>
+          );
+        })}
+        <div className="ch-task-actions">
+          <button type="button" className="ui-tap" onClick={props.onOpenTasks}>Abrir Tarefas</button>
+          <button type="button" className="ui-tap" onClick={props.onClose}>Fechar</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function MonthBoard(props) {
   var cells = useMemo(function() { return monthDayKeys(props.view); }, [props.view]);
   var compact = !!props.compactDots;
@@ -1258,7 +1319,10 @@ function MonthBoard(props) {
               className={"ch-month-cell" + (cell.outside ? " is-out" : "") + (isOn ? " is-on" : "") + (isToday ? " is-today" : "")}
               onClick={function() { props.onSelectDay(k, cell); }}
               onKeyDown={function(e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); props.onSelectDay(k, cell); } }}>
-              <span className="ch-month-n">{cell.d}</span>
+              <div className="ch-month-top">
+                <span className="ch-month-n">{cell.d}</span>
+                <DayTaskBtn count={(props.tasksByDue[k] || []).length} onOpen={function() { props.onTasksDay(k); }} />
+              </div>
               {compact ? (
                 <span className="ch-month-dots">
                   {evs.slice(0, 3).map(function(ev, j) {
@@ -1311,7 +1375,10 @@ function MonthRail(props) {
             className={"ch-rail-day ui-tap" + (isOn ? " is-on" : "") + (isToday ? " is-today" : "") + (hasEv ? " has-ev" : "")}
             onClick={function() { props.onSelectDay(k, cell); }}>
             <span className="ch-rail-dow">{dow}</span>
-            <span className="ch-rail-n">{cell.d}</span>
+            <span className="ch-rail-row">
+              <span className="ch-rail-n">{cell.d}</span>
+              <DayTaskBtn count={(props.tasksByDue[k] || []).length} onOpen={function() { props.onTasksDay(k); }} />
+            </span>
             <span className="ch-rail-dot" />
           </button>
         );
@@ -1504,6 +1571,7 @@ function freshTodayParts() {
 }
 
 export default function Calendar() {
+  var navigate = useNavigate();
   var vwS = useState(typeof window !== "undefined" ? window.innerWidth : 1024);
   var isMobile = vwS[0] < 720;
   var isTouch = hasTouchPrimary();
@@ -1519,6 +1587,10 @@ export default function Calendar() {
   var selected = selS[0], setSelected = selS[1];
   var evS = useState({});
   var events = evS[0], setEvents = evS[1];
+  var taskS = useState([]);
+  var tasks = taskS[0], setTasks = taskS[1];
+  var taskDayS = useState(null);
+  var taskDayKey = taskDayS[0], setTaskDayKey = taskDayS[1];
   var loadedS = useState(false);
   var loaded = loadedS[0], setLoaded = loadedS[1];
   var modeS = useState(function() {
@@ -1542,16 +1614,56 @@ export default function Calendar() {
 
   var weekDays = useMemo(function() { return weekKeys(selected); }, [selected]);
   var shown = useMemo(function() { return carryOver(events); }, [events]);
+  var tasksByDue = useMemo(function() { return indexTasksByDue(tasks); }, [tasks]);
+  var taskSheetList = useMemo(function() {
+    return taskDayKey ? tasksWithDueOn(tasks, taskDayKey) : [];
+  }, [tasks, taskDayKey]);
   var selParsed = parseKey(selected);
   var dayDate = new Date(selParsed.y, selParsed.m, selParsed.d);
 
   useEffect(function() {
-    calendarStore.loadEvents().then(function(data) {
+    Promise.all([
+      calendarStore.loadEvents(),
+      tasksStore.loadTasksLocal().catch(function() { return []; }),
+    ]).then(function(ready) {
       skipSaveRef.current = true;
-      setEvents(data);
+      setEvents(ready[0]);
+      setTasks(ready[1] || []);
       setLoaded(true);
     });
   }, []);
+
+  useCloudSync({
+    tables: ["tasks"],
+    intervalMs: 5000,
+    shouldSkip: function() { return !loaded || isCloudPullPaused("tasks"); },
+    onPull: function() {
+      return tasksStore.loadTasksLocal().then(function(data) { setTasks(data || []); });
+    },
+  });
+
+  useEffect(function() {
+    if (!loaded) return;
+    return onSync(function(detail) {
+      if (!detail || !detail.forceLocal) return;
+      var table = detail.table;
+      if (table && table !== "*" && table !== "tasks") return;
+      tasksStore.loadTasksLocal().then(function(data) { setTasks(data || []); });
+    });
+  }, [loaded]);
+
+  function openTasksDay(k) {
+    if ((tasksByDue[k] || []).length) setTaskDayKey(k);
+  }
+
+  function closeTasksDay() {
+    setTaskDayKey(null);
+  }
+
+  function goTasksModule() {
+    closeTasksDay();
+    navigate("/tasks");
+  }
 
   useCloudSync({
     tables: ["calendar_events"],
@@ -1936,7 +2048,7 @@ export default function Calendar() {
       </header>
 
       {mode === "line" ? (
-        <MonthRail view={view} selected={selected} todayKey={todayKey} events={shown} onSelectDay={selectDay} />
+        <MonthRail view={view} selected={selected} todayKey={todayKey} events={shown} tasksByDue={tasksByDue} onTasksDay={openTasksDay} onSelectDay={selectDay} />
       ) : null}
 
       <div className="ch-body">
@@ -1944,22 +2056,22 @@ export default function Calendar() {
           {mode === "month" ? (
             isMobile ? (
               <div className="ch-month-org">
-                <MonthBoard view={view} selected={selected} todayKey={todayKey} events={shown} onSelectDay={selectDay} compactDots />
+                <MonthBoard view={view} selected={selected} todayKey={todayKey} events={shown} tasksByDue={tasksByDue} onTasksDay={openTasksDay} onSelectDay={selectDay} compactDots />
                 <p className="ch-ag-daylbl">{dayDate.toLocaleDateString("pt-PT", { weekday: "long", day: "numeric" })}</p>
                 <MobileAgenda dayKey={selected} events={shown} onEventClick={openEdit} onAdd={function() { openCreate(); }} />
               </div>
             ) : (
-              <MonthBoard view={view} selected={selected} todayKey={todayKey} events={shown} onSelectDay={selectDay} onEventClick={openEdit} />
+              <MonthBoard view={view} selected={selected} todayKey={todayKey} events={shown} tasksByDue={tasksByDue} onTasksDay={openTasksDay} onSelectDay={selectDay} onEventClick={openEdit} />
             )
           ) : mode === "week" && !isMobile && focusDay ? (
             <div className="ch-dayfocus">
-              <WeekStrip plain weekDays={weekDays} selected={focusDay} todayKey={todayKey} events={shown} onSelectDay={selectDay} onFocusDay={openDayFocus} />
+              <WeekStrip plain weekDays={weekDays} selected={focusDay} todayKey={todayKey} events={shown} tasksByDue={tasksByDue} onTasksDay={openTasksDay} onSelectDay={selectDay} onFocusDay={openDayFocus} />
               <DayHalves dayKey={focusDay} todayKey={todayKey} events={shown} editId={sheet && sheet.isEdit ? sheet.draft.id : null}
                 scrollNow={scrollNow} directPaint={isPad} readOnly={false}
                 onEventClick={openEdit} onSlotClick={onSlotClick} onSlotRange={onSlotRange} onMove={moveEvent} />
             </div>
           ) : mode === "week" && !isMobile ? (
-            <WeekPlanner weekDays={weekDays} selected={selected} todayKey={todayKey} events={shown}
+            <WeekPlanner weekDays={weekDays} selected={selected} todayKey={todayKey} events={shown} tasksByDue={tasksByDue} onTasksDay={openTasksDay}
               isMobile={isMobile} directPaint={isPad} scrollNow={scrollNow} editId={sheet && sheet.isEdit ? sheet.draft.id : null}
               readOnly={false} onSelectDay={selectDay} onFocusDay={openDayFocus} onEventClick={openEdit} onSlotClick={onSlotClick} onSlotRange={onSlotRange} onMove={moveEvent} />
           ) : isMobile ? (
@@ -1975,6 +2087,8 @@ export default function Calendar() {
       {isMobile || isTouch ? (
         <button type="button" className="ch-fab ui-tap" onClick={function() { openCreate(); }} aria-label="Novo evento">+</button>
       ) : null}
+
+      <DayTasksSheet open={!!taskDayKey} dayKey={taskDayKey || todayKey} todayKey={todayKey} tasks={taskSheetList} onClose={closeTasksDay} onOpenTasks={goTasksModule} />
 
       {sheet ? (
         <EventSheet

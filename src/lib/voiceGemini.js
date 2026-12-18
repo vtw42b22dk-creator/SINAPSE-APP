@@ -175,7 +175,7 @@ function systemPrompt(context, pending) {
     "Se ele corrigir uma palavra («não é massagem, é mensagem», «quando digo Cloto é a Clotilde»), chama aprender_palavra e, se o pedido anterior ficou mal por isso, refaz também o pedido certo.",
     "Ordens claras («cria», «marca», «lembra-me») fazem-se logo. Três ou mais coisas soltas ditas de seguida, sem ordem clara para cada uma («tenho de mandar mensagem ao…, lembra-me de…, esta noite sonhei…»), ou «vamos organizar o dia», vão só para organizar_dia, com todos os itens já corrigidos. Não as cries diretamente.",
     "Escolhe uma ou mais ferramentas para cumprir o pedido. Não inventes ids: usa o título dito, ou o id só se estiver no contexto.",
-    "Converte datas relativas para YYYY-MM-DD e horas para HH:MM com base no agora indicado.",
+    "Converte datas relativas para YYYY-MM-DD e horas para HH:MM com base no agora indicado. Tarefa com prazo num dia desta semana (não hoje): criar_tarefa com coluna today e prazo nesse dia.",
     "Ouve a frase toda. Se tiver duas ou três ações, chama uma ferramenta por ação, pela ordem em que foram ditas, no mesmo turno. Não pares na primeira e não juntes ações diferentes numa ferramenta só.",
     "Concluir muda a tarefa para a lista de concluídas. Apagar elimina. Nunca apagues quando pediram para concluir, nem concluas quando pediram para apagar.",
     "«Todas as tarefas» de uma ou mais listas é uma chamada a concluir_lista. Inbox e hoje, juntas, são colunas inbox,today. A seguir, se pedirem para apagar o que ficar em concluídas, chama limpar_tarefas com done. Não chames concluir_tarefa tarefa a tarefa.",
@@ -548,7 +548,7 @@ function planPrompt(context, items) {
     "Se pedirem concluir ou apagar listas inteiras (concluídas, inbox, etc.) antes de organizar o dia, isso já foi feito localmente: não voltes a pôr no plano. Organiza só o que vem depois (tarefas, mensagens, lembretes, notas). Não abras relatórios nem o calendário.",
     "Se vier áudio, é o que ele disse de facto; a transcrição troca palavras. Corrige pelo sentido: se uma palavra não faz sentido, usa a de som parecido que faz. «Mandar uma massagem ao Tiago» é mandar uma mensagem. «Ah», «uh», «tipo» e repetições não contam. Nomes parecidos com os do contexto são esses nomes. Quando trocares uma palavra, diz em corrigido.",
     "Cada coisa dita é um item. Mensagem a alguém é mensagem, com o assunto no detalhe. Uma hora para avisar é lembrete. Algo marcado com hora é evento. Uma memória, um sonho ou uma ideia é nota, com o texto todo bem escrito no detalhe. O resto é tarefa.",
-    "Datas e horas: hoje é " + lisbonNow().iso + ", agora são " + lisbonNow().time + ". «Às 3» à tarde é 15:00. Datas relativas viram YYYY-MM-DD.",
+    "Datas e horas: hoje é " + lisbonNow().iso + ", agora são " + lisbonNow().time + ". «Às 3» à tarde é 15:00. Datas relativas viram YYYY-MM-DD. Prazo num dia desta semana que não é hoje: coluna today e prazo nesse dia (aparece na secção «Esta semana» em Hoje).",
     items && items.length
       ? "Já propuseste isto, e a nova fala responde ao plano: pode confirmar, acrescentar, mudar ou tirar. Devolve a lista inteira atualizada, pela mesma ordem, com o que for novo no fim. Mantém os desmarcados como estão, a não ser que ele os mencione.\n" + planLines(items)
       : "Ainda não há plano. Se não houver nada concreto, devolve itens vazios e a fala pede-lhe para dizer o que tem.",
