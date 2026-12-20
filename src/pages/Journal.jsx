@@ -12,6 +12,7 @@ import { RECOVERY_EVENT, shouldSkipCloudSync } from "../lib/recoveryFlags";
 import { moduleColor, moduleGlow, PALETTE } from "../lib/theme";
 import * as prefsStore from "../lib/prefsStore";
 import { GLASS_CSS } from "../lib/glassUi";
+import { COMPACT_BP } from "../lib/mobileUi";
 
 var ACCENT = moduleColor("journal");
 var COLORS = PALETTE;
@@ -268,7 +269,7 @@ var JR_CSS = [
   ".gn-summary.is-full .gn-sheet{min-height:calc(100% - 8px);width:min(820px,100%)}",
 
   /* ---------- responsive ---------- */
-  "@media(max-width:720px){",
+  "@media(max-width:1099px){",
   ".nt-head{padding:max(12px,env(safe-area-inset-top)) 12px 12px;flex-wrap:wrap}",
   ".nt-tools{flex-basis:100%;justify-content:stretch}",
   ".nt-search,.nt-new{flex:1}",
@@ -563,7 +564,7 @@ function downloadResumo(html, title) {
 export default function Journal() {
   var vwS = useState(window.innerWidth);
   var viewportW = vwS[0], setViewportW = vwS[1];
-  var isMobile = viewportW < 720;
+  var isMobile = viewportW < COMPACT_BP;
   var spS = useState([]);
   var spaces = spS[0], setSpaces = spS[1];
   var blS = useState([]);
@@ -902,7 +903,7 @@ export default function Journal() {
     function onResize() {
       var w = window.innerWidth;
       setViewportW(w);
-      if (w >= 720) setMobileNoteOpen(false);
+      if (w >= COMPACT_BP) setMobileNoteOpen(false);
     }
     window.addEventListener("resize", onResize);
     return function() { window.removeEventListener("resize", onResize); };

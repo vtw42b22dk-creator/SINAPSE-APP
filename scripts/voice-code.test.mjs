@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { feedVoiceCode, VOICE_CODE_GAP_MS } from "../src/lib/voiceCode.js";
+import { feedVoiceCode, typingInField, VOICE_CODE_GAP_MS } from "../src/lib/voiceCode.js";
 
 function type(keys, gap) {
   var state = { buf: "", last: 0 };
@@ -46,4 +46,17 @@ test("teclas com Ctrl não contam", function() {
   var state = feedVoiceCode({ buf: "", last: 0 }, { key: "0", code: "Digit0", ctrlKey: true }, 1000);
   assert.equal(state.buf, "");
   assert.equal(state.consumed, false);
+});
+
+test("um 0 sozinho não fecha a sequência — o atalho só dispara em 0sina", function() {
+  var state = feedVoiceCode({ buf: "", last: 0 }, { key: "0", code: "Digit0" }, 1000);
+  assert.equal(state.matched, false);
+  assert.equal(state.buf, "0");
+});
+
+test("campos de texto não disparam o atalho", function() {
+  assert.equal(typingInField({ target: { tagName: "INPUT", isContentEditable: false } }), true);
+  assert.equal(typingInField({ target: { tagName: "TEXTAREA", isContentEditable: false } }), true);
+  assert.equal(typingInField({ target: { tagName: "DIV", isContentEditable: true } }), true);
+  assert.equal(typingInField({ target: { tagName: "BODY", isContentEditable: false } }), false);
 });

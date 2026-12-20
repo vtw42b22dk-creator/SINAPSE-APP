@@ -9,6 +9,7 @@ import { isCloudPullPaused } from "../lib/cloudSyncGuard";
 import { onSync } from "../lib/syncEvents";
 import { RECOVERY_EVENT, shouldSkipCloudSync } from "../lib/recoveryFlags";
 import { moduleColor, moduleGlow, MODULE_GLOW_CSS, PALETTE } from "../lib/theme";
+import { COMPACT_BP } from "../lib/mobileUi";
 
 var ACCENT = moduleColor("wishlist");
 var GROUP_COLORS = PALETTE;
@@ -93,7 +94,7 @@ var WL_CSS = [
   ".wl-item:hover .wl-del,.wl-item:focus-within .wl-del{opacity:1}",
   ".wl-del:hover{color:#C08C8C}",
   ".wl-empty{margin:0;padding:48px 0;text-align:left;font-size:14px;line-height:1.6;color:#6E6E76;font-family:'Manrope',sans-serif;font-weight:300}",
-  "@media(max-width:719px){",
+  "@media(max-width:1099px){",
   ".wl-head-in{padding:12px}.wl-shell{grid-template-columns:1fr;gap:24px;padding:20px 16px 88px}",
   ".wl-rail{position:static;flex-direction:row;flex-wrap:wrap;gap:8px 16px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.06)}",
   ".wl-rail-lbl{width:100%}.wl-grp-wrap{width:auto}.wl-grp{padding:8px 0}.wl-new-grp{width:100%}",
@@ -105,7 +106,7 @@ var WL_CSS = [
 export default function Wishlist() {
   var vwS = useState(window.innerWidth);
   var viewportW = vwS[0], setViewportW = vwS[1];
-  var isMobile = viewportW < 720;
+  var isMobile = viewportW < COMPACT_BP;
   var groupsS = useState([]);
   var groups = groupsS[0], setGroups = groupsS[1];
   var itemsS = useState([]);

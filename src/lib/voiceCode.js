@@ -3,6 +3,19 @@
 export var VOICE_CODE = "0sina";
 export var VOICE_CODE_GAP_MS = 4000;
 
+/** Campos onde o 0 (e o resto) têm de ir para o texto, não para o atalho. */
+export function typingInField(event) {
+  var el = event && event.target;
+  if (!el) return false;
+  if (el.isContentEditable) return true;
+  var tag = (el.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "textarea" || tag === "select") return true;
+  if (el.closest) {
+    if (el.closest("input,textarea,select,[contenteditable=''],[contenteditable='true'],[contenteditable=true],.vx-key,.vx-fix")) return true;
+  }
+  return false;
+}
+
 export function voiceCodeChar(event) {
   if (!event || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return "";
   if (event.code === "Digit0" || event.code === "Numpad0") return "0";

@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext";
 import { HomeIcon, NAV_EVENT, navActive, visibleModules } from "../lib/navModules.jsx";
+import { COMPACT_BP } from "../lib/mobileUi";
 import { VINTED_SECTIONS, vintedSectionFromPath } from "../lib/vintedNav";
 
 var ShellContext = createContext(null);
@@ -111,7 +112,7 @@ export default function AppShell(props) {
   var modsS = useState(visibleModules);
   var mods = modsS[0], setMods = modsS[1];
   var vwS = useState(typeof window !== "undefined" ? window.innerWidth : 1200);
-  var isMobile = vwS[0] < 720;
+  var isMobile = vwS[0] < COMPACT_BP;
   var colS = useState(loadCollapsed);
   var collapsed = colS[0], setCollapsed = colS[1];
   var projectNavRef = useRef(null);
@@ -527,7 +528,7 @@ var SHELL_CSS = [
   "#root .sh-side .sh-sub-link{border-radius:14px!important}",
   "#root .sh-side .sh-sub-rm,#root .sh-side .sh-collapse{border-radius:999px!important}",
 
-  "@media(max-width:719px){",
+  "@media(max-width:1099px){",
   ".shell{--sh-dock:96px;position:relative;inset:auto;flex-direction:column;padding:0;overflow:clip}",
   ".shell-stage{z-index:1;flex:1 1 auto;min-height:0;height:auto;border-radius:0;overflow-x:hidden;overflow-y:auto}",
   ".sh-dock{position:relative;z-index:30;pointer-events:auto;isolation:isolate;flex:0 0 auto;align-self:stretch;width:auto;min-width:0;display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;margin:8px 12px max(12px,env(safe-area-inset-bottom));min-height:56px;border-radius:999px;padding:6px 10px;background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05) 42%,rgba(8,8,14,.55));border:1px solid transparent;backdrop-filter:blur(48px) saturate(1.9);-webkit-backdrop-filter:blur(48px) saturate(1.9);overflow:hidden}",
@@ -565,5 +566,10 @@ var SHELL_CSS = [
   ".ch-head,.tk-head,.pj-top,.pw-head,.wl-head,.nt-head,.gn-header,.vin-inner{padding-top:calc(env(safe-area-inset-top) + 28px)!important}",
   ".shell .pw-head{padding-left:12px!important}",
   ".shell .pw-side{bottom:var(--sh-dock,96px)!important}",
+  "}",
+  "@media(min-width:720px) and (max-width:1099px){",
+  ".sh-track{width:min(100%,560px)!important}",
+  ".sh-dock{margin:10px 16px max(14px,env(safe-area-inset-bottom))}",
+  ".shell-stage{border-radius:22px 22px 0 0}",
   "}",
 ].join("");

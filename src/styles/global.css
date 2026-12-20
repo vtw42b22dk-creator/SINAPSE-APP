@@ -1321,7 +1321,7 @@ textarea::placeholder {
   max-width: 220px !important;
 }
 
-@media (max-width: 719px) {
+@media (max-width: 1099px) {
   #root .pj-search,
   #root .tk-search-row,
   #root .nt-tools {

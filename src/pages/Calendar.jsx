@@ -12,7 +12,7 @@ import { moduleColor, moduleGlow, MODULE_GLOW_CSS } from "../lib/theme";
 import { carryOver, dayGap, eventEnd, layoutAllDaySpans, shiftDayKey, spanMinutes } from "../lib/calendarSpans";
 import { isCloudPullPaused } from "../lib/cloudSyncGuard";
 import { onSync } from "../lib/syncEvents";
-import { hasTouchPrimary } from "../lib/mobileUi";
+import { COMPACT_BP, hasTouchPrimary } from "../lib/mobileUi";
 
 var ACCENT = moduleColor("calendar");
 var WEEKDAYS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
@@ -222,6 +222,7 @@ var CHRO_CSS = [
   ".ch-in{width:100%;box-sizing:border-box;background:transparent;border:none;border-bottom:1px solid rgba(255,255,255,.14);color:#EDE8DF;padding:12px 2px;font-size:16px;font-family:inherit;outline:none}",
   ".ch-in:focus{border-bottom-color:var(--mc)}",
   ".ch-row2{display:grid;grid-template-columns:1fr 1fr;gap:16px}",
+  "@media(max-width:1099px){.ch-row2{grid-template-columns:1fr}}",
   ".ch-colors{display:flex;gap:12px;flex-wrap:wrap}",
   ".ch-color{width:26px;height:26px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}",
   ".ch-color:hover{transform:scale(1.12)}",
@@ -258,7 +259,7 @@ var CHRO_CSS = [
   ".ch-fab{position:fixed;z-index:50;right:20px;bottom:max(20px,env(safe-area-inset-bottom));width:56px;height:56px;border:none;border-radius:50%;background:var(--mc);color:#0C0C0E;font-size:28px;font-weight:400;line-height:1;cursor:pointer}",
   ".ch-fab:hover{transform:scale(1.06)}",
   ".ch-fab:active{transform:scale(.94)}",
-  "@media(max-width:719px){.ch-head{padding:12px 14px 10px;padding-top:max(12px,env(safe-area-inset-top));gap:10px}.ch-brand h1{font-size:22px}.ch-head-top{flex-direction:column;align-items:stretch;gap:10px}.ch-head-tools{width:100%;justify-content:space-between}.ch-mode{flex:1;text-align:center;padding:9px 10px;font-size:13px}.ch-modes{flex:1}.ch-rail{padding:8px 10px 10px}.ch-month-cell{min-height:48px;align-items:center;justify-content:center;padding:6px 2px;border-radius:12px}.ch-month-n{font-size:14px}.ch-ag-title{font-size:15.5px}.ch-month{padding:8px 10px 24px}.ch-month-grid{gap:4px}}",
+  "@media(max-width:1099px){.ch-head{padding:12px 14px 10px;padding-top:max(12px,env(safe-area-inset-top));gap:10px}.ch-brand h1{font-size:22px}.ch-head-top{flex-direction:column;align-items:stretch;gap:10px}.ch-head-tools{width:100%;justify-content:space-between}.ch-mode{flex:1;text-align:center;padding:9px 10px;font-size:13px}.ch-modes{flex:1}.ch-rail{padding:8px 10px 10px}.ch-month-cell{min-height:48px;align-items:center;justify-content:center;padding:6px 2px;border-radius:12px}.ch-month-n{font-size:14px}.ch-ag-title{font-size:15.5px}.ch-month{padding:8px 10px 24px}.ch-month-grid{gap:4px}}",
   "@media(pointer:coarse){",
   ".ch-nav-btn{width:44px;height:44px;font-size:20px}",
   ".ch-new{min-height:44px;font-size:14px;padding:10px 14px}",
@@ -1573,7 +1574,7 @@ function freshTodayParts() {
 export default function Calendar() {
   var navigate = useNavigate();
   var vwS = useState(typeof window !== "undefined" ? window.innerWidth : 1024);
-  var isMobile = vwS[0] < 720;
+  var isMobile = vwS[0] < COMPACT_BP;
   var isTouch = hasTouchPrimary();
   var todayS = useState(freshTodayParts);
   var todayKey = todayS[0].key;
@@ -1594,7 +1595,7 @@ export default function Calendar() {
   var loadedS = useState(false);
   var loaded = loadedS[0], setLoaded = loadedS[1];
   var modeS = useState(function() {
-    return (typeof window !== "undefined" && window.innerWidth < 720) ? "month" : "week";
+    return (typeof window !== "undefined" && window.innerWidth < COMPACT_BP) ? "month" : "week";
   });
   var mode = modeS[0], setMode = modeS[1];
   var focusS = useState(null);

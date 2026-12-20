@@ -14,6 +14,7 @@ import { useCloudSync } from "../lib/useCloudSync";
 import { pauseCloudPull, isCloudPullPaused } from "../lib/cloudSyncGuard";
 import { onSync } from "../lib/syncEvents";
 import { useProjectNav } from "../components/AppShell";
+import { COMPACT_BP } from "../lib/mobileUi";
 
 var ACCENT = moduleColor("projects");
 
@@ -75,7 +76,7 @@ var SIDEBAR_CSS = [
   ".pw-main-in{flex:1;min-width:0;min-height:0;overflow:hidden;pointer-events:auto}",
   ".pw-bk{position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:40;animation:appearIn var(--dur) var(--ease)}",
   "@media(hover:hover){.pw-hbtn:hover{background:#1A1A1D;color:#EDEDEF;border-color:rgba(255,255,255,0.14)}.pw-link:hover,.pw-add-btn:hover{color:#EDEDEF;background:#1A1A1D}}",
-  "@media(max-width:719px){.pw{height:100dvh;max-height:100dvh}.pw-head{height:auto;min-height:58px;padding:6px 12px 6px 56px!important;z-index:60;gap:8px}.pw-hbtn{height:44px;min-width:44px;padding:0 14px;font-size:15px}.pw-shell{position:relative;min-height:0}.pw-side{position:fixed;top:58px;left:0;bottom:0;z-index:50;width:min(86vw,280px);box-shadow:16px 0 60px rgba(0,0,0,0.5);pointer-events:auto;visibility:visible;transform:none}.pw-side.pw-side--closed,.pw-side--closed{width:0!important;min-width:0;padding:0;border:none;box-shadow:none;overflow:hidden;pointer-events:none!important;visibility:hidden;transform:translate3d(-110%,0,0)}.pw-side--mini{width:min(86vw,280px);padding:16px 12px;align-items:stretch}.pw-side--mini .pw-lbl,.pw-side--mini .pw-sec,.pw-side--mini .pw-pcard-meta,.pw-side--mini .pw-foot,.pw-side--mini .pw-add-lbl,.pw-side--mini .pw-add-list{display:block}.pw-side--mini .pw-rm{display:inline-flex}.pw-side--mini .pw-add-btn{width:100%;justify-content:flex-start;padding:13px 14px;min-height:48px}.pw-side--mini .pw-pcard{padding:14px 12px;border:1px solid rgba(255,255,255,0.07);background:#141416;justify-content:flex-start}.pw-link{padding:13px 14px;min-height:48px}.pw-side--mini .pw-link{justify-content:flex-start;padding:13px 14px;width:100%;margin:0 0 4px;font-size:14px!important}.pw-lbl{font-size:13px!important}.pw-rm{width:32px;height:32px;font-size:18px}.pw-head-title{font-size:15px!important}.pw-bk{top:58px;z-index:45}.pw-main-in{overflow-y:auto;-webkit-overflow-scrolling:touch}}",
+  "@media(max-width:1099px){.pw{height:100dvh;max-height:100dvh}.pw-head{height:auto;min-height:58px;padding:6px 12px 6px 56px!important;z-index:60;gap:8px}.pw-hbtn{height:44px;min-width:44px;padding:0 14px;font-size:15px}.pw-shell{position:relative;min-height:0}.pw-side{position:fixed;top:58px;left:0;bottom:0;z-index:50;width:min(86vw,280px);box-shadow:16px 0 60px rgba(0,0,0,0.5);pointer-events:auto;visibility:visible;transform:none}.pw-side.pw-side--closed,.pw-side--closed{width:0!important;min-width:0;padding:0;border:none;box-shadow:none;overflow:hidden;pointer-events:none!important;visibility:hidden;transform:translate3d(-110%,0,0)}.pw-side--mini{width:min(86vw,280px);padding:16px 12px;align-items:stretch}.pw-side--mini .pw-lbl,.pw-side--mini .pw-sec,.pw-side--mini .pw-pcard-meta,.pw-side--mini .pw-foot,.pw-side--mini .pw-add-lbl,.pw-side--mini .pw-add-list{display:block}.pw-side--mini .pw-rm{display:inline-flex}.pw-side--mini .pw-add-btn{width:100%;justify-content:flex-start;padding:13px 14px;min-height:48px}.pw-side--mini .pw-pcard{padding:14px 12px;border:1px solid rgba(255,255,255,0.07);background:#141416;justify-content:flex-start}.pw-link{padding:13px 14px;min-height:48px}.pw-side--mini .pw-link{justify-content:flex-start;padding:13px 14px;width:100%;margin:0 0 4px;font-size:14px!important}.pw-lbl{font-size:13px!important}.pw-rm{width:32px;height:32px;font-size:18px}.pw-head-title{font-size:15px!important}.pw-bk{top:58px;z-index:45}.pw-main-in{overflow-y:auto;-webkit-overflow-scrolling:touch}}",
 ].join("");
 
 var LAST_MODULE_KEY = "sinapse-project-module-v1";
@@ -121,12 +122,12 @@ export default function ProjectWorkspace() {
   var projects = projectsS[0], setProjects = projectsS[1];
   var loadedS = useState(false);
   var loaded = loadedS[0], setLoaded = loadedS[1];
-  var sidebarS = useState(function() { return window.innerWidth >= 720; });
+  var sidebarS = useState(function() { return window.innerWidth >= COMPACT_BP; });
   var sidebarOpen = sidebarS[0], setSidebarOpen = sidebarS[1];
   var navCollapsedS = useState(false);
   var navCollapsed = navCollapsedS[0], setNavCollapsed = navCollapsedS[1];
   var vwS = useState(window.innerWidth);
-  var isMobile = vwS[0] < 720;
+  var isMobile = vwS[0] < COMPACT_BP;
   var addOpenS = useState(false);
   var addOpen = addOpenS[0], setAddOpen = addOpenS[1];
 

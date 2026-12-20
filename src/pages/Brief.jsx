@@ -40,7 +40,7 @@ var CSS = [
   ".br-late p{margin:10px 0 8px;font-size:15.5px}",
   ".br-late small{display:block;margin-top:2px;color:" + COLORS.faint + ";font-size:12px}",
   ".br-foot{margin:16px 4px 0;color:" + COLORS.muted + ";font-size:14px;line-height:1.5}",
-  "@media(max-width:719px){.br{padding:22px 14px 120px}.br-day{grid-template-columns:78px 1fr;padding:13px 12px}.br-when b{font-size:15px}.br-ev{grid-template-columns:4.6rem 1fr}.br-ev strong{font-size:15.5px}}",
+  "@media(max-width:1099px){.br{padding:22px 14px 120px}.br-day{grid-template-columns:78px 1fr;padding:13px 12px}.br-when b{font-size:15px}.br-ev{grid-template-columns:4.6rem 1fr}.br-ev strong{font-size:15.5px}}",
 ].join("");
 
 function readReport() {
