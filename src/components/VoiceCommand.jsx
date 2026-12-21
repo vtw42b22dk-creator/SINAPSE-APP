@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { toolsByGroup } from "../lib/voiceCatalog";
-import { feedVoiceCode } from "../lib/voiceCode";
+import { feedVoiceCode, typingInField } from "../lib/voiceCode";
 import { audioFromBlob, elevenKey, extraVoices, fetchElevenVoices, fetchPortugalVoices, hasGeminiKey, interpretPlan, interpretVoice, isElevenVoice, isLocalVoice, localVoiceUri, savedElevenVoice, saveGeminiKey, saveVoiceName, speakPhrase, VOICE_CHOICES, voiceName } from "../lib/voiceGemini";
 import { lisbonNow, normalizeSpeech, organizeSetupCalls, planWordFix, pushVoiceMemory, splitSpeech, voiceKeepAsked, voiceOrganizeDump, voicePlanAsked, voiceStopAsked, voiceUndoAsked, wakeSplit, wordFixes } from "../lib/voiceMatch";
 import { commitPlan, executeVoiceCalls, forgetLearnedWord, learnLearnedWord, loadFlatEvents } from "../lib/voiceExecute";
@@ -42,7 +42,7 @@ function captureMime() {
 var CSS = [
   ".vx-anchor{position:fixed;z-index:80;left:50%;bottom:28px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;width:min(440px,calc(100vw - 28px));pointer-events:none}",
   ".vx-anchor>*{pointer-events:auto}",
-  "@media(max-width:719px){.vx-anchor{bottom:calc(108px + env(safe-area-inset-bottom))}}",
+  "@media(max-width:1199px){.vx-anchor{bottom:calc(108px + env(safe-area-inset-bottom));width:min(440px,calc(100vw - 20px))}.vx-sheet,.vx-plan{max-height:min(52vh,480px)}}",
   ".vx-toasts{position:fixed;z-index:81;top:18px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;width:min(460px,calc(100vw - 28px))}",
   ".vx-toast{margin:0;padding:12px 14px;border-radius:18px;background:linear-gradient(168deg,rgba(255,255,255,.16),rgba(8,8,14,.55));border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 16px 40px rgba(0,0,0,.35);backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6);color:#F4F2EF;font-family:'Manrope',sans-serif;font-size:13.5px;line-height:1.45}",
   ".vx-toast.is-bad{border-color:rgba(200,145,145,.55)}",
@@ -1519,17 +1519,16 @@ export default function VoiceCommand() {
         stopRef.current(false);
         return;
       }
-      var target = event.target;
-      if (target && target.closest && target.closest(".vx-key")) return;
+      var inField = typingInField(event);
       var next = feedVoiceCode(codeRef.current, event, Date.now());
       codeRef.current = { buf: next.buf, last: next.last };
-      if (!next.consumed) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (next.matched) {
-        ensureAudio();
-        toggleRef.current();
+      if (!next.matched) return;
+      if (!inField) {
+        event.preventDefault();
+        event.stopPropagation();
       }
+      ensureAudio();
+      toggleRef.current();
     }
     window.addEventListener("keydown", onKeyDown, true);
     return function() {
@@ -1723,13 +1722,14 @@ export default function VoiceCommand() {
   var canWake = wakeSupported();
   var waking = wake && canWake && phase === "idle";
   var groups = toolsByGroup();
+  var voiceLive = phase !== "idle" || plan.on || help || askKey || heardBar != null;
   var hint = phase === "think"
     ? "A interpretar…"
     : phase === "talk"
       ? (text || "A perguntar…")
       : phase === "listen"
         ? (plan.on ? "A ouvir o plano" : stayOn ? "A ouvir o próximo pedido" : "A ouvir")
-        : waking ? "Diz «Sina» ou escreve 0sina" : "0sina";
+        : waking ? "A ouvir «Sina»" : "Sina";
   var planToday = lisbonNow().iso;
   var planPicked = plan.items.filter(function(item) { return item.on !== false; }).length;
 
@@ -2011,19 +2011,21 @@ export default function VoiceCommand() {
             </div>
           </form>
         ) : null}
-        <div className={"vx-pill" + (phase === "listen" ? " is-on" : "") + (phase === "talk" ? " is-talk" : "") + (waking ? " is-wake" : "")}>
-          <span className="vx-dot" aria-hidden="true" />
-          {phase === "listen" ? (
-            <>
-              <VoiceBars meter={levelRef} />
-              <span className="vx-sr" aria-live="polite">{hint}</span>
-            </>
-          ) : (
-            <span className={"vx-live" + (phase === "talk" || phase === "think" ? "" : " is-dim")} aria-live="polite">{hint}</span>
-          )}
-          <button type="button" className="vx-btn" aria-label="Lista de comandos" onClick={function() { setLearned(loadWords()); setHelp(function(open) { return !open; }); }}>?</button>
-          <button type="button" className="vx-mic" aria-label={phase === "listen" ? "Parar e enviar" : "Falar"} onClick={onMic}>●</button>
-        </div>
+        {voiceLive ? (
+          <div className={"vx-pill" + (phase === "listen" ? " is-on" : "") + (phase === "talk" ? " is-talk" : "") + (waking ? " is-wake" : "")}>
+            <span className="vx-dot" aria-hidden="true" />
+            {phase === "listen" ? (
+              <>
+                <VoiceBars meter={levelRef} />
+                <span className="vx-sr" aria-live="polite">{hint}</span>
+              </>
+            ) : (
+              <span className={"vx-live" + (phase === "talk" || phase === "think" ? "" : " is-dim")} aria-live="polite">{hint}</span>
+            )}
+            <button type="button" className="vx-btn" aria-label="Lista de comandos" onClick={function() { setLearned(loadWords()); setHelp(function(open) { return !open; }); }}>?</button>
+            <button type="button" className="vx-mic" aria-label={phase === "listen" ? "Parar e enviar" : "Falar"} onClick={onMic}>●</button>
+          </div>
+        ) : null}
       </div>
     </div>,
     document.body

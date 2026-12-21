@@ -12,6 +12,7 @@ import { GLASS_CSS, glowFilter, segThumbStyle } from "../lib/glassUi";
 import { useCloudSync } from "../lib/useCloudSync";
 import { isCloudPullPaused } from "../lib/cloudSyncGuard";
 import { onSync } from "../lib/syncEvents";
+import { COMPACT_BP } from "../lib/mobileUi";
 
 var ACCENT = moduleColor("focus");
 var CYAN = ACCENT;
@@ -224,7 +225,7 @@ var FX_CSS = [
   ".fs-phase-flash--break{background:radial-gradient(circle at 50% 40%,rgba(196,165,124,.14),transparent 65%)}",
 
   /* ---------- responsive ---------- */
-  "@media(max-width:720px){",
+  "@media(max-width:1199px){",
   ".fs-headwrap{padding:max(8px,env(safe-area-inset-top)) 8px 6px}",
   ".fs-head{flex-wrap:wrap;gap:8px;padding:8px 10px;align-items:center}",
   ".fs-headtitle{flex:1 1 calc(100% - 120px);min-width:0;order:0}",
@@ -278,6 +279,7 @@ var FX_CSS = [
   ".fs-idea{padding:14px 44px 14px 16px;font-size:14px}",
   ".fs-task{padding:14px 12px;gap:12px}",
   "}",
+  "@media(min-width:720px) and (max-width:1199px){.fs-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}",
   "@media(max-width:380px){",
   ".fs-navitem span{display:none}",
   ".fs-navitem{height:48px}",
@@ -802,7 +804,7 @@ export default function Focus() {
   var phaseFlash = phaseFlashS[0], setPhaseFlash = phaseFlashS[1];
   var prevPhaseRef = useRef(focusTimer.getState().phase);
   var vwS = useState(typeof window !== "undefined" ? window.innerWidth : 1200);
-  var isMobile = vwS[0] < 720;
+  var isMobile = vwS[0] < COMPACT_BP;
 
   var today = focusStore.dayKey();
   var accent = activeProject ? activeProject.color : CYAN;

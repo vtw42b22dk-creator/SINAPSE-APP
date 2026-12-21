@@ -15,6 +15,7 @@ import {
   shiftMonthKey,
 } from "../lib/financeSequences";
 import { onSync } from "../lib/syncEvents";
+import { COMPACT_BP, PHONE_BP } from "../lib/mobileUi";
 
 var MODULE_ACCENT = moduleColor("finance");
 var EXPENSE_ACCENT = "#C08C8C";
@@ -34,7 +35,7 @@ var FIN_CSS = [
   ".fin-seq p{margin:6px 0 0;font-size:12px;color:#6E6E76}",
   ".fin-line{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:13px}",
   ".fin-line:last-child{border-bottom:none}",
-  "@media(max-width:719px){.fin-btn{min-height:44px;font-size:12px}.fin-seq{min-height:72px}}",
+  "@media(max-width:1199px){.fin-btn{min-height:44px;font-size:12px}.fin-seq{min-height:72px}}",
 ].join("");
 
 function eur(v) {
@@ -77,7 +78,8 @@ export default function Finance() {
   var navigate = useNavigate();
   var vwS = useState(window.innerWidth);
   var viewportW = vwS[0], setViewportW = vwS[1];
-  var isMobile = viewportW < 720;
+  var isMobile = viewportW < COMPACT_BP;
+  var isPhone = viewportW < PHONE_BP;
   var viewS = useState("move");
   var view = viewS[0], setView = viewS[1];
   var seqS = useState("geral");
@@ -176,7 +178,7 @@ export default function Finance() {
           )}
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: isMobile ? 0 : 28, marginBottom: 28 }}>
+        <div style={{ display: "grid", gridTemplateColumns: isPhone ? "1fr" : "1fr 1fr", gap: isPhone ? 0 : 28, marginBottom: 28 }}>
           {(stats.sequences || []).map(function(s) {
             var on = seq === s.id;
             return (
@@ -201,7 +203,7 @@ export default function Finance() {
               kind={tab}
               sequence={seq}
               accent={accent}
-              isMobile={isMobile}
+              isMobile={isPhone}
               label={tab === "income" ? "Registar recurso" : "Registar gasto"}
               loader={<PageLoader accent={accent} lines={4} />}
               onDataChange={refreshData}
@@ -210,7 +212,7 @@ export default function Finance() {
         )}
 
         {view === "report" && (
-          <Report stats={stats} month={month} setMonth={setMonth} isMobile={isMobile} />
+          <Report stats={stats} month={month} setMonth={setMonth} isMobile={isMobile} isPhone={isPhone} />
         )}
       </main>
     </div>
@@ -230,7 +232,7 @@ function Report(props) {
         <button type="button" className="fin-btn" onClick={function() { setMonth(shiftMonthKey(month, 1)); }} style={tabBtn(false, "#A0A0A8")}>›</button>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: props.isMobile ? "1fr" : "1fr 1fr 1fr", gap: 18, marginBottom: 28 }}>
+      <div style={{ display: "grid", gridTemplateColumns: props.isPhone ? "1fr" : "1fr 1fr 1fr", gap: 18, marginBottom: 28 }}>
         <div>
           <p className="fin-lbl">Ganhei</p>
           <p className="fin-num" style={{ margin: "8px 0 0", fontSize: 26, fontWeight: 600, color: INCOME_ACCENT }}>{eur(stats.monthEarned)}</p>

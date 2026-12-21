@@ -20,6 +20,7 @@ import {
   NAV_EVENT,
 } from "../lib/navModules.jsx";
 import { loadNotesLock, patchPrefs } from "../lib/prefsStore";
+import { PHONE_BP } from "../lib/mobileUi";
 
 var HUB_CSS = [
   MICRO_CSS,
@@ -102,11 +103,22 @@ var HUB_CSS = [
   ".hub-foot{margin-top:48px;padding-top:20px;border-top:1px solid rgba(255,255,255,.06);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}",
   ".hub-foot p{margin:0;font-size:12px;color:" + COLORS.faint + ";font-family:'Manrope',sans-serif;letter-spacing:.4px}",
   "@media(hover:hover) and (pointer:fine){.hub-tog{cursor:grab}.hub-tog.is-dragging{opacity:.42}.hub-tog.is-over{background:rgba(255,255,255,.04)}}",
-  "@media(max-width:1100px) and (min-width:720px){.hub-stats,.hub-stats.has-resale{grid-template-columns:repeat(2,minmax(0,1fr))}.hub-grid{grid-template-columns:1fr}}",
+  "@media(max-width:1199px){",
+  ".hub-inner{padding:calc(env(safe-area-inset-top) + 28px) 22px 40px}",
+  ".shell-stage .hub-scroll .hub-inner .hub-top{padding-left:0!important;padding-right:0!important}",
+  ".hub-top{margin-bottom:28px;gap:18px;flex-wrap:wrap}",
+  ".hub-stats,.hub-stats.has-resale{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}",
+  ".hub-grid{grid-template-columns:1fr;gap:22px}",
+  ".hub-row{min-width:0}",
+  ".hub-foot{flex-wrap:wrap}",
+  ".hub-set-lead{max-width:none}",
+  "}",
+  "@media(min-width:720px) and (max-width:1199px){",
+  ".hub-grid{grid-template-columns:1fr 1fr;gap:22px}",
+  "}",
   "@media(max-width:719px){",
   ".hub-inner{padding:calc(env(safe-area-inset-top) + 36px) 16px 28px}",
-  ".shell-stage .hub-scroll .hub-inner .hub-top{padding-left:0!important;padding-right:0!important}",
-  ".hub-top{margin-bottom:22px;gap:18px;align-items:stretch;flex-direction:column}",
+  ".hub-top{margin-bottom:22px;align-items:stretch;flex-direction:column}",
   ".hub-kicker{margin-bottom:10px}",
   ".hub-hello-wrap{container-type:inline-size;margin-top:14px}",
   "#root .hub-hello-wrap .hub-hello{font-size:clamp(40px,12.4cqi,104px);letter-spacing:-.06em;line-height:.86}",
@@ -415,7 +427,7 @@ export default function Hub() {
   var loc = useLocation();
   var auth = useAuth();
   var vwS = useState(window.innerWidth);
-  var isMobile = vwS[0] < 720;
+  var isMobile = vwS[0] < PHONE_BP;
   var screen = /view=settings/.test(loc.search || "") ? "settings" : "hub";
 
   useEffect(function() {

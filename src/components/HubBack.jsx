@@ -8,7 +8,7 @@ export var HUB_BACK_CSS = [
   ".hub-back:hover{color:#EDEDEF;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22)}",
   ".hub-back:active{transform:scale(.96)}",
   ".hub-back-ic{width:12px;height:12px;display:block}",
-  "@media(max-width:719px){.hub-back{position:relative;z-index:3;pointer-events:auto;min-height:42px;padding:9px 14px 9px 12px;font-size:12px}",
+  "@media(max-width:1199px){.hub-back{position:relative;z-index:3;pointer-events:auto;min-height:42px;padding:9px 14px 9px 12px;font-size:12px}",
   ".hub-back-ic{width:13px;height:13px}}",
 ].join("");
 
