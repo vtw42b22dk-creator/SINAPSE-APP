@@ -6,6 +6,7 @@ import { MICRO_CSS, trackSpotlight } from "../lib/microUi";
 import { GLASS_CSS } from "../lib/glassUi";
 import { moduleGlow, COLORS } from "../lib/theme";
 import { useVintedPonte } from "../lib/useVintedPonte";
+import { contarPropostas, filtrarConversasAtivas } from "../lib/vintedConversas";
 import {
   VINTED_ACCENT,
   VINTED_SECTIONS,
@@ -175,7 +176,7 @@ export default function Vinted() {
               onGo={function(id) { navigate(id === "overview" ? "/vinted" : "/vinted/" + id); }}
             />
           ) : secao === "mensagens" ? (
-            <Mensagens ponte={ponte} msgs={msgs} isMobile={isMobile} />
+            <Mensagens ponte={ponte} msgs={msgs} anuncios={payload.anuncios} isMobile={isMobile} />
           ) : secao === "venda" ? (
             <Venda ponte={ponte} payload={payload} isMobile={isMobile} />
           ) : secao === "analise" ? (
@@ -262,6 +263,9 @@ function Mensagens(props) {
   var qrS = useState({ titulo: "", texto: "", i: -1, edTitulo: "", edTexto: "" });
   var qr = qrS[0], setQr = qrS[1];
   var ponte = props.ponte;
+  var textoBot = msgs.texto || msgs.padrao || msgs.textoPadrao || msgs.template || "";
+  var conversas = filtrarConversasAtivas(msgs.porResponder || [], props.anuncios, textoBot);
+  var propostas = contarPropostas(conversas);
   var tabs = [["conversas", "Conversas"], ["vendedor", "Modo vendedor"], ["fixar", "Fixar"], ["respostas", "Respostas"]];
   if (isMobile) tabs = tabs.filter(function(it) { return it[0] !== "fixar"; });
 
@@ -284,8 +288,9 @@ function Mensagens(props) {
       </div>
 
       {sub === "conversas" ? (
-        <Card titulo="Por responder" lead={(msgs.porResponder || []).length + " · " + (msgs.propostas || 0) + " propostas"}>
-          <Lista itens={msgs.porResponder || []} agora={ponte.agora} conversa />
+        <Card titulo="Respostas" lead={conversas.length + " em sapatilhas ativas · " + propostas + " propostas"}>
+          <p className="vin-note">Só quem respondeu à mensagem do bot, em anúncios ainda activos. Ocultos, inactivos, vendidos e o padrão sozinho ficam de fora.</p>
+          <Lista itens={conversas} agora={ponte.agora} conversa vazio="Nenhuma resposta em sapatilhas ativas." />
           <div className="vin-actions" style={{ justifyContent: "flex-start", margin: "8px 0 12px" }}>
             <button type="button" className="vin-glass-btn ui-tap" disabled={ponte.busy} onClick={function() { ponte.pedir("mesa"); }}>Análise de mensagens</button>
             <button type="button" className="vin-glass-btn soft ui-tap" disabled={ponte.busy} onClick={function() { ponte.pedir("dar-lida"); }}>Marcar como lidas</button>
@@ -298,7 +303,7 @@ function Mensagens(props) {
         <Card titulo="Modo vendedor" lead={msgs.vivo ? "A correr agora" : "Parado"}>
           <Switch
             nome="Modo vendedor"
-            detalhe={ponte.pendente ? "A aplicar no computador…" : (msgs.vendedor ? "A página de notificações monitoriza favoritos." : "Parado — não envia a quem põe favorito.")}
+            detalhe={ponte.pendente ? "A aplicar no computador…" : (msgs.vendedor ? "Monitoriza favoritos. Só envia se a conversa ainda estiver vazia." : "Parado — não envia a quem põe favorito.")}
             ligado={Boolean(msgs.vendedor)}
             onClick={function() { ponte.pedir("modo-vendedor", { ligado: !msgs.vendedor }); }}
           />
@@ -868,7 +873,7 @@ function Switch(props) {
 
 function Lista(props) {
   var itens = props.itens || [];
-  if (!itens.length) return <p className="vin-empty">Nada para mostrar.</p>;
+  if (!itens.length) return <p className="vin-empty">{props.vazio || "Nada para mostrar."}</p>;
   return (
     <div>
       {itens.map(function(e, i) {

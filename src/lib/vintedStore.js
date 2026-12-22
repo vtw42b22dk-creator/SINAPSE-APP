@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { getUser } from "./cloudStore";
+import { extrasDeAcao } from "./vintedConversas";
 
 function textoErro(error) {
   if (!error) return "";
@@ -65,11 +66,15 @@ export async function pedirComando(tipo, payload) {
   var user = await getUser();
   if (!user) throw new Error("Entra na conta primeiro.");
   var id = "cmd" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  var corpoPayload = payload || {};
+  if (tipo === "acao" && corpoPayload.acao) {
+    corpoPayload = extrasDeAcao(corpoPayload.acao, corpoPayload);
+  }
   var corpo = {
     id: id,
     user_id: user.id,
     tipo: tipo,
-    payload: payload || {},
+    payload: corpoPayload,
     estado: "pedido",
   };
   var res = await supabase.from("vinted_comandos").insert(corpo);
