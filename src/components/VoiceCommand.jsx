@@ -42,7 +42,7 @@ function captureMime() {
 var CSS = [
   ".vx-anchor{position:fixed;z-index:80;left:50%;bottom:28px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;width:min(440px,calc(100vw - 28px));pointer-events:none}",
   ".vx-anchor>*{pointer-events:auto}",
-  "@media(max-width:1099px){.vx-anchor{bottom:calc(108px + env(safe-area-inset-bottom))}}",
+  "@media(max-width:1199px){.vx-anchor{bottom:calc(108px + env(safe-area-inset-bottom));width:min(440px,calc(100vw - 20px))}.vx-sheet,.vx-plan{max-height:min(52vh,480px)}}",
   ".vx-toasts{position:fixed;z-index:81;top:18px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;width:min(460px,calc(100vw - 28px))}",
   ".vx-toast{margin:0;padding:12px 14px;border-radius:18px;background:linear-gradient(168deg,rgba(255,255,255,.16),rgba(8,8,14,.55));border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 16px 40px rgba(0,0,0,.35);backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6);color:#F4F2EF;font-family:'Manrope',sans-serif;font-size:13.5px;line-height:1.45}",
   ".vx-toast.is-bad{border-color:rgba(200,145,145,.55)}",
@@ -96,8 +96,6 @@ var CSS = [
   ".vx-btn{appearance:none;border:none;background:rgba(255,255,255,.08);color:#F4F2EF;width:36px;height:36px;border-radius:50%;cursor:pointer;font-family:'Manrope',sans-serif;font-size:13px;flex:0 0 auto}",
   ".vx-btn:hover{background:rgba(255,255,255,.16)}",
   ".vx-mic{width:40px;height:40px;border-radius:50%;border:none;cursor:pointer;background:#F4F2EF;color:#121216;font-size:16px;flex:0 0 auto}",
-  ".vx-idle-mic{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.22);cursor:pointer;background:linear-gradient(168deg,rgba(255,255,255,.2),rgba(8,8,14,.7));color:#F4F2EF;font-size:15px;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 12px 28px rgba(0,0,0,.38);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);opacity:.82}",
-  ".vx-idle-mic:hover{opacity:1}",
   ".vx-pill.is-on .vx-mic{background:#7FBA96}",
   ".vx-sheet{width:100%;max-height:min(62vh,520px);overflow:auto;padding:16px 16px 8px;border-radius:22px;background:linear-gradient(168deg,rgba(255,255,255,.14),rgba(8,8,14,.72));border:1px solid rgba(255,255,255,.14);box-shadow:0 18px 50px rgba(0,0,0,.4);backdrop-filter:blur(28px);color:#F4F2EF;font-family:'Manrope',sans-serif}",
   ".vx-sheet h2{margin:0 0 6px;font-family:'Syne',sans-serif;font-size:18px;font-weight:650}",
@@ -1521,15 +1519,14 @@ export default function VoiceCommand() {
         stopRef.current(false);
         return;
       }
-      if (typingInField(event)) {
-        codeRef.current = { buf: "", last: 0 };
-        return;
-      }
+      var inField = typingInField(event);
       var next = feedVoiceCode(codeRef.current, event, Date.now());
       codeRef.current = { buf: next.buf, last: next.last };
       if (!next.matched) return;
-      event.preventDefault();
-      event.stopPropagation();
+      if (!inField) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
       ensureAudio();
       toggleRef.current();
     }
@@ -2028,9 +2025,7 @@ export default function VoiceCommand() {
             <button type="button" className="vx-btn" aria-label="Lista de comandos" onClick={function() { setLearned(loadWords()); setHelp(function(open) { return !open; }); }}>?</button>
             <button type="button" className="vx-mic" aria-label={phase === "listen" ? "Parar e enviar" : "Falar"} onClick={onMic}>●</button>
           </div>
-        ) : (wake && canWake) ? null : (
-          <button type="button" className="vx-idle-mic" aria-label="Falar com a Sina" onClick={onMic}>●</button>
-        )}
+        ) : null}
       </div>
     </div>,
     document.body

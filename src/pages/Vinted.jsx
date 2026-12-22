@@ -6,7 +6,6 @@ import { MICRO_CSS, trackSpotlight } from "../lib/microUi";
 import { GLASS_CSS } from "../lib/glassUi";
 import { moduleGlow, COLORS } from "../lib/theme";
 import { useVintedPonte } from "../lib/useVintedPonte";
-import { COMPACT_BP } from "../lib/mobileUi";
 import {
   VINTED_ACCENT,
   VINTED_SECTIONS,
@@ -14,6 +13,7 @@ import {
   haQuanto,
   corIdade,
 } from "../lib/vintedNav";
+import { COMPACT_BP } from "../lib/mobileUi";
 
 var ACCENT = VINTED_ACCENT;
 var LETRAS = ["S", "T", "Q", "Q", "S", "S", "D"];
@@ -95,8 +95,8 @@ var VIN_CSS = [
   ".vin-cal-cell.is-today{color:var(--mc);font-weight:700}",
   ".vin-cal-lane{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:4px;min-height:22px}",
   ".vin-cal-bar{height:22px;border-radius:999px;display:flex;align-items:center;padding:0 8px;font-size:11px;font-weight:600;color:#0c0c0e;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-decoration:none;min-width:0}",
-  "@media(max-width:1100px){.vin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.vin-top{flex-direction:column}}",
-  "@media(max-width:1099px){.vin-root{overflow-x:hidden;overscroll-behavior:none;touch-action:pan-y}.vin-inner{padding:22px 16px max(96px,env(safe-area-inset-bottom));overflow-x:hidden}.vin-actions{width:100%;justify-content:stretch}.vin-glass-btn{flex:1 1 auto;min-width:0}.vin-stats{grid-template-columns:1fr 1fr;gap:10px}.vin-stat:last-child:nth-child(odd){grid-column:1/-1}.vin-week{gap:4px}.vin-day{padding:10px 0;min-width:0}.vin-day b{font-size:14px}.vin-glow{opacity:.7}}",
+  "@media(max-width:1199px){.vin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.vin-top{flex-direction:column}}",
+  "@media(max-width:1199px){.vin-root{overflow-x:hidden;overscroll-behavior:none;touch-action:pan-y}.vin-inner{padding:22px 16px max(96px,env(safe-area-inset-bottom));overflow-x:hidden}.vin-actions{width:100%;justify-content:stretch}.vin-glass-btn{flex:1 1 auto;min-width:0}.vin-stats{grid-template-columns:1fr 1fr;gap:10px}.vin-stat:last-child:nth-child(odd){grid-column:1/-1}.vin-week{gap:4px}.vin-day{padding:10px 0;min-width:0}.vin-day b{font-size:14px}.vin-glow{opacity:.7}}",
 ].join("");
 
 export default function Vinted() {

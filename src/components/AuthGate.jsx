@@ -217,5 +217,5 @@ var AUTH_CSS = [
   ".ag-switch{display:block;margin-top:28px;background:none;border:none;color:rgba(255,255,255,.4);font-size:13px;",
   "cursor:pointer;font-family:inherit;padding:8px 12px}",
   ".ag-switch:hover{color:#fff}",
-  "@media(max-width:1099px){.ag-wrap{justify-content:center}.ag-aside{display:none}.ag-form{align-self:center;flex:0 0 auto;margin:16px;width:min(420px,calc(100% - 32px));height:auto;padding:32px 20px 48px;border-radius:28px}}",
+  "@media(max-width:1199px){.ag-wrap{justify-content:center}.ag-aside{display:none}.ag-form{align-self:center;flex:0 0 auto;margin:16px;width:min(420px,calc(100% - 32px));height:auto;padding:32px 20px 48px;border-radius:28px}}",
 ].join("");

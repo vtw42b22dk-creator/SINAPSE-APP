@@ -11,7 +11,7 @@ export function typingInField(event) {
   var tag = (el.tagName || "").toLowerCase();
   if (tag === "input" || tag === "textarea" || tag === "select") return true;
   if (el.closest) {
-    if (el.closest("input,textarea,select,[contenteditable=''],[contenteditable='true'],[contenteditable=true],.vx-key,.vx-fix")) return true;
+    if (el.closest("input,textarea,select,[contenteditable=''],[contenteditable='true'],[contenteditable=true],.vx-key,.vx-fix,.gn-ed,.gn-sheet,.nt-editor")) return true;
   }
   return false;
 }
@@ -32,9 +32,9 @@ export function stepVoiceCode(buf, ch, gapMs) {
   var next = base + ch;
   if (VOICE_CODE.indexOf(next) === 0) {
     var matched = next === VOICE_CODE;
-    return { buf: matched ? "" : next, matched: matched, consumed: true };
+    return { buf: matched ? "" : next, matched: matched, consumed: matched };
   }
-  if (ch === "0") return { buf: "0", matched: false, consumed: true };
+  if (ch === "0") return { buf: "0", matched: false, consumed: false };
   return { buf: "", matched: false, consumed: false };
 }
 

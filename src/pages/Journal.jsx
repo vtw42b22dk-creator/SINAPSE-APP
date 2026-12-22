@@ -12,7 +12,7 @@ import { RECOVERY_EVENT, shouldSkipCloudSync } from "../lib/recoveryFlags";
 import { moduleColor, moduleGlow, PALETTE } from "../lib/theme";
 import * as prefsStore from "../lib/prefsStore";
 import { GLASS_CSS } from "../lib/glassUi";
-import { COMPACT_BP } from "../lib/mobileUi";
+import { PHONE_BP } from "../lib/mobileUi";
 
 var ACCENT = moduleColor("journal");
 var COLORS = PALETTE;
@@ -269,13 +269,13 @@ var JR_CSS = [
   ".gn-summary.is-full .gn-sheet{min-height:calc(100% - 8px);width:min(820px,100%)}",
 
   /* ---------- responsive ---------- */
-  "@media(max-width:1099px){",
+  "@media(max-width:1199px){",
   ".nt-head{padding:max(12px,env(safe-area-inset-top)) 12px 12px;flex-wrap:wrap}",
   ".nt-tools{flex-basis:100%;justify-content:stretch}",
-  ".nt-search,.nt-new{flex:1}",
+  ".nt-search,.nt-new{flex:1;min-width:0}",
   ".nt-vault-row input{font-size:16px}",
   ".nt-search{width:auto}",
-  ".nt-new input{width:auto;flex:1}",
+  ".nt-new input{width:auto;flex:1;min-width:0}",
   ".nt-rail{padding:8px 12px;gap:6px}",
   ".nt-split{grid-template-columns:1fr}",
   ".nt-list{border-right:none;padding:8px 8px 88px}",
@@ -325,6 +325,11 @@ var JR_CSS = [
   ".gn-docactions{margin-left:0;width:100%}",
   ".gn-docactions .gn-docbtn{flex:1}",
   ".gn-summary.is-full{padding:max(10px,env(safe-area-inset-top)) 10px max(12px,env(safe-area-inset-bottom))}",
+  "@media(min-width:720px) and (max-width:1199px){",
+  ".nt-split{grid-template-columns:minmax(220px,280px) minmax(0,1fr)}",
+  ".nt-list{border-right:1px solid rgba(255,255,255,.08);padding:10px 8px 24px}",
+  ".nt-editor{padding:22px 22px 64px}",
+  "}",
   "}",
   "@media(pointer:coarse){",
   ".gn-hbtn{min-height:44px}",
@@ -564,7 +569,7 @@ function downloadResumo(html, title) {
 export default function Journal() {
   var vwS = useState(window.innerWidth);
   var viewportW = vwS[0], setViewportW = vwS[1];
-  var isMobile = viewportW < COMPACT_BP;
+  var isMobile = viewportW < PHONE_BP;
   var spS = useState([]);
   var spaces = spS[0], setSpaces = spS[1];
   var blS = useState([]);
@@ -903,7 +908,7 @@ export default function Journal() {
     function onResize() {
       var w = window.innerWidth;
       setViewportW(w);
-      if (w >= COMPACT_BP) setMobileNoteOpen(false);
+      if (w >= PHONE_BP) setMobileNoteOpen(false);
     }
     window.addEventListener("resize", onResize);
     return function() { window.removeEventListener("resize", onResize); };

@@ -1321,7 +1321,11 @@ textarea::placeholder {
   max-width: 220px !important;
 }
 
-@media (max-width: 1099px) {
+@media (max-width: 1199px) {
+  #root .pj-top {
+    flex-wrap: nowrap !important;
+  }
+
   #root .pj-search,
   #root .tk-search-row,
   #root .nt-tools {
@@ -1332,6 +1336,10 @@ textarea::placeholder {
     order: 4 !important;
   }
 
+  #root .pj-search {
+    order: 2 !important;
+  }
+
   #root .page-search,
   #root .nt-search,
   #root .pj-search input,
@@ -1339,5 +1347,40 @@ textarea::placeholder {
     width: 100% !important;
     max-width: none !important;
     min-width: 0 !important;
+  }
+
+  #root .nt-tools {
+    flex-wrap: wrap !important;
+    align-items: stretch !important;
+  }
+
+  #root .nt-new {
+    flex: 1 1 160px !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  #root .nt-new input {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    width: auto !important;
+  }
+
+  #root .nt-new-btn {
+    flex: 0 0 44px !important;
+    width: 44px !important;
+    min-width: 44px !important;
+  }
+}
+
+@media (max-width: 719px) {
+  #root .nt-tools {
+    flex-direction: column !important;
+  }
+
+  #root .nt-search,
+  #root .nt-new {
+    width: 100% !important;
+    flex: 1 1 auto !important;
   }
 }

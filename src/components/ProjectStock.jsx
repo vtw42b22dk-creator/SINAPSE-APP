@@ -74,7 +74,7 @@ var STOCK_CSS = [
   ".ps-sheet .row{display:flex;flex-direction:column;gap:10px}",
   ".ps-sheet .acts{display:flex;gap:8px;margin-top:14px}",
   ".ps-more{margin:12px 0 0;font-size:11px;color:#6E6E76;background:none;border:none;cursor:pointer;font-family:'Manrope',sans-serif}",
-  "@media(max-width:1099px){",
+  "@media(max-width:1199px){",
   ".ps-add{grid-template-columns:1fr 1fr}.ps-add .pm-btn{grid-column:1/-1;justify-content:center;min-height:44px}",
   ".ps-stats{grid-template-columns:1fr 1fr;gap:6px}",
   ".ps-week .ps-stats{grid-template-columns:1fr 1fr}",
@@ -85,7 +85,7 @@ var STOCK_CSS = [
   ".ps-expect{min-height:28px;font-size:11px}",
   ".ps-sheet-bk{padding:0}.ps-sheet{border-radius:18px 18px 0 0;padding:18px 16px 22px}",
   "}",
-  "@media(min-width:1100px){.ps-sheet-bk{align-items:center}.ps-sheet{border-radius:16px}}",
+  "@media(min-width:1200px){.ps-sheet-bk{align-items:center}.ps-sheet{border-radius:16px}}",
 ].join("");
 
 function parseMoney(raw) {

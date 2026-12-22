@@ -94,13 +94,18 @@ var WL_CSS = [
   ".wl-item:hover .wl-del,.wl-item:focus-within .wl-del{opacity:1}",
   ".wl-del:hover{color:#C08C8C}",
   ".wl-empty{margin:0;padding:48px 0;text-align:left;font-size:14px;line-height:1.6;color:#6E6E76;font-family:'Manrope',sans-serif;font-weight:300}",
-  "@media(max-width:1099px){",
+  "@media(max-width:1199px){",
   ".wl-head-in{padding:12px}.wl-shell{grid-template-columns:1fr;gap:24px;padding:20px 16px 88px}",
   ".wl-rail{position:static;flex-direction:row;flex-wrap:wrap;gap:8px 16px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.06)}",
   ".wl-rail-lbl{width:100%}.wl-grp-wrap{width:auto}.wl-grp{padding:8px 0}.wl-new-grp{width:100%}",
   ".wl-compose-row{grid-template-columns:1fr}.wl-item{padding-left:14px}.wl-del{opacity:1!important;min-width:44px;min-height:44px;font-size:22px}",
   ".wl-grp-x{opacity:1!important;min-width:40px;min-height:40px}",
   ".wl-hero-name{font-size:32px}.wl-in,.wl-h1{font-size:16px!important}}",
+  "@media(min-width:720px) and (max-width:1199px){",
+  ".wl-shell{grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:28px;padding:24px 20px 88px}",
+  ".wl-rail{flex-direction:column;flex-wrap:nowrap;border-bottom:none}",
+  ".wl-rail-lbl,.wl-new-grp{width:100%}.wl-grp-wrap{width:100%}",
+  "}",
 ].join("");
 
 export default function Wishlist() {

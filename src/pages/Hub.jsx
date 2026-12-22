@@ -20,7 +20,7 @@ import {
   NAV_EVENT,
 } from "../lib/navModules.jsx";
 import { loadNotesLock, patchPrefs } from "../lib/prefsStore";
-import { COMPACT_BP } from "../lib/mobileUi";
+import { PHONE_BP } from "../lib/mobileUi";
 
 var HUB_CSS = [
   MICRO_CSS,
@@ -103,7 +103,7 @@ var HUB_CSS = [
   ".hub-foot{margin-top:48px;padding-top:20px;border-top:1px solid rgba(255,255,255,.06);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}",
   ".hub-foot p{margin:0;font-size:12px;color:" + COLORS.faint + ";font-family:'Manrope',sans-serif;letter-spacing:.4px}",
   "@media(hover:hover) and (pointer:fine){.hub-tog{cursor:grab}.hub-tog.is-dragging{opacity:.42}.hub-tog.is-over{background:rgba(255,255,255,.04)}}",
-  "@media(max-width:1099px){",
+  "@media(max-width:1199px){",
   ".hub-inner{padding:calc(env(safe-area-inset-top) + 28px) 22px 40px}",
   ".shell-stage .hub-scroll .hub-inner .hub-top{padding-left:0!important;padding-right:0!important}",
   ".hub-top{margin-bottom:28px;gap:18px;flex-wrap:wrap}",
@@ -112,6 +112,9 @@ var HUB_CSS = [
   ".hub-row{min-width:0}",
   ".hub-foot{flex-wrap:wrap}",
   ".hub-set-lead{max-width:none}",
+  "}",
+  "@media(min-width:720px) and (max-width:1199px){",
+  ".hub-grid{grid-template-columns:1fr 1fr;gap:22px}",
   "}",
   "@media(max-width:719px){",
   ".hub-inner{padding:calc(env(safe-area-inset-top) + 36px) 16px 28px}",
@@ -125,17 +128,18 @@ var HUB_CSS = [
   ".hub-date{margin:0;font-size:13px}",
   ".hub-ring{display:none}",
   ".hub-board{padding-top:22px}",
-  ".hub-stats,.hub-stats.has-resale{gap:10px;margin-bottom:12px}",
+  ".hub-stats,.hub-stats.has-resale{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}",
   ".hub-stat{padding:16px 12px;border-radius:16px;text-align:center;aspect-ratio:1;align-items:center;justify-content:center}",
   ".hub-stat b{font-size:34px}",
   ".hub-stat i{margin-top:8px;font-size:10.5px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-  ".hub-grid{gap:20px}",
+  ".hub-grid{grid-template-columns:1fr;gap:20px}",
   ".hub-panel h2{margin-bottom:8px;font-size:13px}",
   ".hub-row{padding:14px 0;min-height:48px;align-items:center}",
+  ".hub-row-t{min-width:0}",
   ".hub-foot{margin-top:28px;padding-top:16px;align-items:flex-start}",
   ".hub-tog{grid-template-columns:28px minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px 0}",
   ".hub-switch{grid-column:auto;justify-self:end;min-height:44px;padding:8px 0}",
-  ".hub-set-lead{margin-bottom:20px}",
+  ".hub-set-lead{margin-bottom:20px;max-width:none}",
   ".hub-set-link{min-height:56px;padding:16px 0}",
   "}",
 ].join("");
@@ -423,7 +427,7 @@ export default function Hub() {
   var loc = useLocation();
   var auth = useAuth();
   var vwS = useState(window.innerWidth);
-  var isMobile = vwS[0] < COMPACT_BP;
+  var isMobile = vwS[0] < PHONE_BP;
   var screen = /view=settings/.test(loc.search || "") ? "settings" : "hub";
 
   useEffect(function() {

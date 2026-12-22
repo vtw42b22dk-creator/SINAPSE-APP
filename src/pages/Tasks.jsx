@@ -3,7 +3,7 @@ import { useAuth } from "../lib/AuthContext";
 import * as taskStore from "../lib/tasksStore";
 import { PageLoader } from "../components/PageLoader";
 import { HubBack, HUB_BACK_CSS } from "../components/HubBack";
-import { COMPACT_BP, fs, hasTouchPrimary } from "../lib/mobileUi";
+import { fs, hasTouchPrimary, COMPACT_BP } from "../lib/mobileUi";
 import { MICRO_CSS } from "../lib/microUi";
 import { moduleColor, moduleGlow, MODULE_GLOW_CSS } from "../lib/theme";
 import { supabase } from "../lib/supabase";
@@ -163,8 +163,8 @@ var TASKS_CSS = [
   ".tk-chip.is-on{color:#fff;background:rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 1px rgba(0,0,0,.3)}",
   ".tk-sheet-go{width:100%;min-height:50px;margin-top:16px;border:none;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 1px rgba(0,0,0,.35);font-family:'Manrope',sans-serif;font-size:15px;font-weight:700;cursor:pointer;backdrop-filter:blur(20px)}",
   ".tk-sheet-cancel{width:100%;min-height:44px;margin-top:6px;border:none;background:transparent;color:rgba(255,255,255,.6);font-size:14px;cursor:pointer}",
-  "@media(max-width:1099px){.tk-sheet-bg{padding:16px}.tk-sheet{width:min(440px,100%);max-height:88vh;padding:18px 0 10px}.tk-sheet-scroll{padding:0 16px}.tk-sheet-foot{padding:4px 16px 0}}",
-  "@media(max-width:1099px){",
+  "@media(max-width:1199px){.tk-sheet-bg{padding:16px}.tk-sheet{width:min(440px,100%);max-height:88vh;padding:18px 0 10px}.tk-sheet-scroll{padding:0 16px}.tk-sheet-foot{padding:4px 16px 0}}",
+  "@media(max-width:1199px){",
   ".tk-head{padding:12px;padding-top:max(12px,env(safe-area-inset-top))}",
   ".tk-head-inner{flex-direction:column;align-items:stretch}",
   ".tk-check{width:20px;height:20px;margin-top:2px;border-width:1.5px;font-size:11px;flex-shrink:0}",

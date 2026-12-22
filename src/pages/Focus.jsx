@@ -225,7 +225,7 @@ var FX_CSS = [
   ".fs-phase-flash--break{background:radial-gradient(circle at 50% 40%,rgba(196,165,124,.14),transparent 65%)}",
 
   /* ---------- responsive ---------- */
-  "@media(max-width:1099px){",
+  "@media(max-width:1199px){",
   ".fs-headwrap{padding:max(8px,env(safe-area-inset-top)) 8px 6px}",
   ".fs-head{flex-wrap:wrap;gap:8px;padding:8px 10px;align-items:center}",
   ".fs-headtitle{flex:1 1 calc(100% - 120px);min-width:0;order:0}",
@@ -279,7 +279,7 @@ var FX_CSS = [
   ".fs-idea{padding:14px 44px 14px 16px;font-size:14px}",
   ".fs-task{padding:14px 12px;gap:12px}",
   "}",
-  "@media(min-width:720px) and (max-width:1099px){.fs-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}",
+  "@media(min-width:720px) and (max-width:1199px){.fs-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}",
   "@media(max-width:380px){",
   ".fs-navitem span{display:none}",
   ".fs-navitem{height:48px}",

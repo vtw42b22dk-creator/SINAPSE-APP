@@ -48,10 +48,17 @@ test("teclas com Ctrl não contam", function() {
   assert.equal(state.consumed, false);
 });
 
-test("um 0 sozinho não fecha a sequência — o atalho só dispara em 0sina", function() {
+test("um 0 sozinho não fecha a sequência e não é consumido", function() {
   var state = feedVoiceCode({ buf: "", last: 0 }, { key: "0", code: "Digit0" }, 1000);
   assert.equal(state.matched, false);
+  assert.equal(state.consumed, false);
   assert.equal(state.buf, "0");
+});
+
+test("só a sequência completa é consumida", function() {
+  var mid = type("0sin");
+  assert.equal(mid.consumed, false);
+  assert.equal(type("0sina").consumed, true);
 });
 
 test("campos de texto não disparam o atalho", function() {
