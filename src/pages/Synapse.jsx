@@ -89,8 +89,8 @@ function useDevice() {
     window.addEventListener("resize", h);
     return function() { window.removeEventListener("resize", h); };
   }, []);
-  if (w < 600) return "mobile";
-  if (w < 1100) return "tablet";
+  if (w < 720) return "mobile";
+  if (w < 1200) return "tablet";
   return "desktop";
 }
 
