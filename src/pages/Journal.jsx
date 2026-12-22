@@ -80,15 +80,17 @@ var JR_CSS = [
   ".nt-kdot i{display:block;width:2px;height:2px;border-radius:50%;background:#C8C2B8}",
   ".nt-kdot:hover{opacity:1}",
   ".nt-cat-rename{flex:1;min-width:0}",
-  ".nt-dot.is-secret{box-shadow:0 0 0 1px rgba(255,255,255,.45)}",
   ".nt-addcat{margin:8px 4px 0}",
-  ".nt-vault{margin:16px 6px 0;padding-top:12px;border-top:1px solid rgba(255,255,255,.07)}",
-  ".nt-vault-l{margin:0 0 8px;font-family:'Manrope',sans-serif;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:#7A756C}",
-  ".nt-vault-l b{font-weight:500;letter-spacing:0;text-transform:none;margin-left:6px}",
+  ".nt-lock{width:16px;height:16px;color:#C8C2B8;flex-shrink:0;display:block}",
+  ".nt-note.is-locked{align-items:center;min-height:28px}",
+  ".nt-gate{max-width:380px;padding-top:8px}",
+  ".nt-gate-l{margin:0 0 8px;font-family:'Manrope',sans-serif;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:#7A756C}",
+  ".nt-gate-p{margin:0 0 18px;font-size:14px;line-height:1.5;color:#A0988C}",
   ".nt-vault-row{display:flex;align-items:center;gap:8px}",
   ".nt-vault-row input{flex:1;min-width:0;background:transparent;border:none;border-bottom:1px solid rgba(255,255,255,.16);color:#EDE8DF;padding:8px 2px;font-family:'Manrope',sans-serif;font-size:13px;outline:none}",
   ".nt-vault-row input:focus{border-bottom-color:var(--mc)}",
-  ".nt-vault-go,.nt-vault-lock{border:none;background:transparent;color:var(--mc);cursor:pointer;font-family:'Manrope',sans-serif;font-size:12px;padding:6px 0;white-space:nowrap}",
+  ".nt-vault-go{border:none;background:transparent;color:var(--mc);cursor:pointer;font-family:'Manrope',sans-serif;font-size:12px;padding:6px 0;white-space:nowrap}",
+  ".nt-vault-go:disabled{opacity:.4;cursor:default}",
   ".nt-vault-err{margin:6px 0 0;font-size:11px;color:#C08C8C}",
   ".nt-empty{margin:28px 12px;font-size:13px;line-height:1.55;color:#7A756C}",
   ".nt-row{display:flex;align-items:flex-start;gap:6px;padding:10px 8px;border-bottom:1px solid rgba(255,255,255,.05)}",
@@ -432,6 +434,14 @@ function handleJournalCopy(e) {
 
 /* --------------------------------- ícones --------------------------------- */
 
+function IconLock() {
+  return (
+    <svg className="nt-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="5" y="11" width="14" height="9" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </svg>
+  );
+}
 function IconTitle(props) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" {...props}>
@@ -590,12 +600,14 @@ export default function Journal() {
   var menu = menuS[0], setMenu = menuS[1];
   var catMenuS = useState(null);
   var catMenu = catMenuS[0], setCatMenu = catMenuS[1];
-  var vaultOpenS = useState(false);
-  var vaultOpen = vaultOpenS[0], setVaultOpen = vaultOpenS[1];
-  var vaultDraftS = useState("");
-  var vaultDraft = vaultDraftS[0], setVaultDraft = vaultDraftS[1];
-  var vaultErrorS = useState("");
-  var vaultError = vaultErrorS[0], setVaultError = vaultErrorS[1];
+  var unlockedIdS = useState(null);
+  var unlockedId = unlockedIdS[0], setUnlockedId = unlockedIdS[1];
+  var gateDraftS = useState("");
+  var gateDraft = gateDraftS[0], setGateDraft = gateDraftS[1];
+  var gateErrorS = useState("");
+  var gateError = gateErrorS[0], setGateError = gateErrorS[1];
+  var gateIntentS = useState("");
+  var gateIntent = gateIntentS[0], setGateIntent = gateIntentS[1];
   var notesLockS = useState("eeeeee");
   var notesLock = notesLockS[0], setNotesLock = notesLockS[1];
   var lockReadyS = useState(false);
@@ -1023,7 +1035,7 @@ export default function Journal() {
   }
 
   var activeSpace = spaces.find(function(s) { return s.id === active; }) || spaces[0];
-  var activeLocked = !!(activeSpace && noteIsHidden(activeSpace) && !vaultOpen);
+  var activeLocked = !!(activeSpace && noteIsHidden(activeSpace) && unlockedId !== activeSpace.id);
   var color = activeLocked ? UNGROUPED_COLOR : colorForSpace(activeSpace);
   var activeBlocks = useMemo(function() {
     return blocks.filter(function(b) { return b.space_id === active; }).sort(function(a, b) { return a.order_index - b.order_index; });
@@ -1056,7 +1068,7 @@ export default function Journal() {
 
   function visibleGroupNotes(list) {
     return (list || []).filter(function(space) {
-      if (noteIsHidden(space) && !vaultOpen) return false;
+      if (noteIsHidden(space)) return true;
       return noteMatchesQuery(space);
     });
   }
@@ -1131,7 +1143,8 @@ export default function Journal() {
 
   async function removeSpace(space) {
     if (!space) return;
-    if (!window.confirm("Eliminar a nota \"" + space.title + "\" e todo o seu conteúdo?")) return;
+    var hiddenNote = !!(noteBlocks.hidden && noteBlocks.hidden[space.id] && unlockedId !== space.id);
+    if (!window.confirm(hiddenNote ? "Eliminar esta nota oculta e todo o seu conteúdo?" : "Eliminar a nota \"" + space.title + "\" e todo o seu conteúdo?")) return;
     commitNoteLayout(function(prev) {
       var assign = Object.assign({}, prev.assign || {});
       var hidden = Object.assign({}, prev.hidden || {});
@@ -1290,6 +1303,10 @@ export default function Journal() {
   }
 
   function setNoteHidden(spaceId, hidden) {
+    if (hidden) {
+      setUnlockedId(function(cur) { return cur === spaceId ? null : cur; });
+      if (renameId === spaceId) setRenameId(null);
+    }
     commitNoteLayout(function(prev) {
       var map = Object.assign({}, prev.hidden || {});
       if (hidden) map[spaceId] = 1;
@@ -1306,7 +1323,40 @@ export default function Journal() {
     });
   }
 
+  function beginGate(spaceId, intent) {
+    if (unlockedId !== spaceId) setUnlockedId(null);
+    setGateIntent(intent || "");
+    setGateDraft("");
+    setGateError("");
+    setActive(spaceId);
+    if (isMobile) setMobileNoteOpen(true);
+  }
+
+  function acceptGate() {
+    var id = active;
+    var intent = gateIntent;
+    setUnlockedId(id);
+    setGateDraft("");
+    setGateError("");
+    setGateIntent("");
+    if (intent === "show") setNoteHidden(id, false);
+    if (intent === "rename") {
+      var space = spaces.find(function(s) { return s.id === id; });
+      if (space) {
+        setRenameVal(space.title || "");
+        setRenameId(space.id);
+      }
+    }
+  }
+
   function openNote(spaceId) {
+    var space = spaces.find(function(s) { return s.id === spaceId; });
+    if (space && noteIsHidden(space) && unlockedId !== spaceId) {
+      beginGate(spaceId, "");
+      return;
+    }
+    if (unlockedId && unlockedId !== spaceId) setUnlockedId(null);
+    setGateIntent("");
     setActive(spaceId);
     if (isMobile) setMobileNoteOpen(true);
   }
@@ -1321,7 +1371,7 @@ export default function Journal() {
       <div key={s.id} className={"nt-row" + (on && (!isMobile || mobileNoteOpen) ? " is-on" : "")} style={{ "--nc": paint }}>
         {renaming ? (
           <div className="nt-note">
-            <span className={"nt-dot" + (secret ? " is-secret" : "")} style={{ background: paint }} />
+            <span className="nt-dot" style={{ background: paint }} />
             <input
               className="nt-rename"
               autoFocus
@@ -1340,7 +1390,8 @@ export default function Journal() {
         ) : (
           <button
             type="button"
-            className="nt-note"
+            className={"nt-note" + (secret ? " is-locked" : "")}
+            aria-label={secret ? "Nota oculta" : undefined}
             onClick={function() {
               if (skipClickRef.current) { skipClickRef.current = false; return; }
               openNote(s.id);
@@ -1393,11 +1444,15 @@ export default function Journal() {
               pressPosRef.current = null;
             }}
           >
-            <span className={"nt-dot" + (secret ? " is-secret" : "")} style={{ background: paint }} />
-            <span className="nt-note-body">
-              <span className="nt-note-t">{s.title}</span>
-              {snippet ? <span className="nt-note-s">{snippet}</span> : null}
-            </span>
+            {secret ? <IconLock /> : (
+              <>
+                <span className="nt-dot" style={{ background: paint }} />
+                <span className="nt-note-body">
+                  <span className="nt-note-t">{s.title}</span>
+                  {snippet ? <span className="nt-note-s">{snippet}</span> : null}
+                </span>
+              </>
+            )}
           </button>
         )}
       </div>
@@ -1417,10 +1472,6 @@ export default function Journal() {
       window.removeEventListener("scroll", onScroll, true);
     };
   }, [menu, catMenu]);
-
-  useEffect(function() {
-    if (activeLocked && isMobile) setMobileNoteOpen(false);
-  }, [activeLocked, isMobile]);
 
   function format(cmd, value) {
     document.execCommand(cmd, false, value || null);
@@ -1484,7 +1535,7 @@ export default function Journal() {
       <header className="nt-head">
         <div className="nt-brand">
           {isMobile && mobileNoteOpen ? (
-            <HubBack label="Notas" onClick={function() { setMobileNoteOpen(false); }} />
+            <HubBack label="Notas" onClick={function() { setMobileNoteOpen(false); setUnlockedId(null); setGateIntent(""); }} />
           ) : null}
           <h1>{isMobile && mobileNoteOpen && activeSpace && !activeLocked ? activeSpace.title : "Notas"}</h1>
           {isMobile && mobileNoteOpen ? null : <span className="nt-count">{spaces.length}</span>}
@@ -1540,37 +1591,26 @@ export default function Journal() {
                 ) : (
                   <button type="button" className="nt-chip nt-chip-add nt-addcat" onClick={addNoteBlock}>+ Categoria</button>
                 )}
-                {spaces.some(noteIsHidden) ? (
-                  <div className="nt-vault">
-                    {vaultOpen ? (
-                      <button type="button" className="nt-vault-lock" onClick={function() { setVaultOpen(false); setVaultDraft(""); setVaultError(""); }}>Trancar ocultas</button>
-                    ) : (
-                      <form onSubmit={function(e) {
-                        e.preventDefault();
-                        if (!lockReady) return;
-                        if ((vaultDraft || "").trim() === notesLock) {
-                          setVaultOpen(true);
-                          setVaultDraft("");
-                          setVaultError("");
-                        } else setVaultError("Palavra-passe errada.");
-                      }}>
-                        <p className="nt-vault-l">Ocultas <b>{spaces.filter(noteIsHidden).length}</b></p>
-                        <div className="nt-vault-row">
-                          <input type="password" autoComplete="off" value={vaultDraft} placeholder="Palavra-passe" onChange={function(e) { setVaultDraft(e.target.value); if (vaultError) setVaultError(""); }} />
-                          <button type="submit" className="nt-vault-go" disabled={!lockReady}>Abrir</button>
-                        </div>
-                        {vaultError ? <p className="nt-vault-err">{vaultError}</p> : null}
-                      </form>
-                    )}
-                  </div>
-                ) : null}
               </aside>
             ) : null}
 
             {(!isMobile || mobileNoteOpen) ? (
               <section className="nt-editor" data-scrollable>
                 {activeLocked ? (
-                  <p className="nt-empty">Esta nota está oculta. A palavra-passe está na lista, em Ocultas.</p>
+                  <form className="nt-gate" onSubmit={function(e) {
+                    e.preventDefault();
+                    if (!lockReady) return;
+                    if ((gateDraft || "").trim() === notesLock) acceptGate();
+                    else setGateError("Palavra-passe errada.");
+                  }}>
+                    <p className="nt-gate-l">Nota oculta</p>
+                    <p className="nt-gate-p">Para abrir, usa a palavra-passe das definições.</p>
+                    <div className="nt-vault-row">
+                      <input type="password" autoComplete="off" autoFocus value={gateDraft} placeholder="Palavra-passe" onChange={function(e) { setGateDraft(e.target.value); if (gateError) setGateError(""); }} />
+                      <button type="submit" className="nt-vault-go" disabled={!lockReady}>Entrar</button>
+                    </div>
+                    {gateError ? <p className="nt-vault-err">{gateError}</p> : null}
+                  </form>
                 ) : !activeSpace ? (
                   <p className="nt-empty">Escolhe uma nota à esquerda, ou cria uma nova.</p>
                 ) : (
@@ -1681,9 +1721,31 @@ export default function Journal() {
                     var pos = anchor ? placeFloatingMenu(anchor.left, anchor.bottom, 228, 280, anchor) : { x: menu.x, y: menu.y };
                     setMenu(Object.assign({}, menu, { view: "move", x: pos.x, y: pos.y }));
                   }}>Mudar de categoria</button>
-                  <button type="button" onClick={function() { setNoteHidden(space.id, !secret); closeNoteMenu(); }}>{secret ? "Mostrar nota" : "Ocultar nota"}</button>
+                  <button type="button" onClick={function() {
+                    if (!secret) {
+                      setNoteHidden(space.id, true);
+                      closeNoteMenu();
+                      return;
+                    }
+                    if (unlockedId !== space.id) {
+                      beginGate(space.id, "show");
+                      closeNoteMenu();
+                      return;
+                    }
+                    setNoteHidden(space.id, false);
+                    closeNoteMenu();
+                  }}>{secret ? "Mostrar nota" : "Ocultar nota"}</button>
                   <div className="nt-menu-sep" />
-                  <button type="button" onClick={function() { setRenameVal(space.title || ""); setRenameId(space.id); closeNoteMenu(); }}>Mudar nome</button>
+                  <button type="button" onClick={function() {
+                    if (secret && unlockedId !== space.id) {
+                      beginGate(space.id, "rename");
+                      closeNoteMenu();
+                      return;
+                    }
+                    setRenameVal(space.title || "");
+                    setRenameId(space.id);
+                    closeNoteMenu();
+                  }}>Mudar nome</button>
                   <button type="button" className="is-danger" onClick={function() { closeNoteMenu(); removeSpace(space); }}>Eliminar</button>
                 </div>
               )}
