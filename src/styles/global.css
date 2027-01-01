@@ -377,6 +377,8 @@ input[type="range"] {
 
 .ui-page-body { padding: 0 32px 48px; }
 
+a.ui-line-btn, a.is-primary { text-decoration: none; }
+
 /* Folhas e modais */
 .ui-sheet-bg {
   position: fixed;

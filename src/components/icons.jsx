@@ -46,6 +46,8 @@ export function BranchIcon(p) { return <Stroke size={p.size} d="M6.500 4v9.500c0
 export function PaletteIcon(p) { return <Stroke size={p.size} d="M12 4a8 8 0 1 0 0 16c1.300 0 1.900-.9 1.700-1.900-.3-1.500.5-2.600 2-2.600H17a3 3 0 0 0 3-3C20 7.600 16.400 4 12 4zM8.500 12h.01M10.500 8.300h.01M14.800 8.500h.01" />; }
 export function FitIcon(p) { return <Stroke size={p.size} d="M4.500 9V5.500c0-.6.4-1 1-1H9M15 4.500h3.500c.6 0 1 .4 1 1V9M19.500 15v3.500c0 .6-.4 1-1 1H15M9 19.500H5.500c-.6 0-1-.4-1-1V15" />; }
 export function HelpIcon(p) { return <Stroke size={p.size} d="M9.200 9a2.900 2.900 0 0 1 5.700.7c0 2-2.900 2.300-2.900 4.300M12 17.500h.01" />; }
+export function UpIcon(p) { return <Stroke size={p.size} d="M12 19V6M6.500 11.500L12 6l5.500 5.500" />; }
+export function DownIcon(p) { return <Stroke size={p.size} d="M12 5v13M6.500 12.500L12 18l5.500-5.500" />; }
 
 /** Ícones dos módulos de um projeto, por id. */
 var MODULE_ICONS = {
