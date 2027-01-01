@@ -6,10 +6,11 @@ import { CloseIcon, EyeIcon, MoreIcon, PencilIcon, TrashIcon, UploadIcon } from 
 import { useCloudSync } from "../lib/useCloudSync";
 import { pauseCloudPull, isCloudPullPaused } from "../lib/cloudSyncGuard";
 import { onSync } from "../lib/syncEvents";
+import { readStockUi, writeStockUi } from "../lib/stockUi";
 
 var STOCK_CSS = [
   ".ps-actions{display:flex;gap:8px;flex-wrap:wrap}",
-  "#root .ps-hide.on{border-color:transparent;background:rgba(215,139,247,.16);color:#dea0fa}",
+  "#root .ps-hide.on{border-color:transparent;background:rgba(255,140,0,.16);color:#ffb561}",
   ".ps-msg{margin-bottom:14px;padding:11px 14px;border-radius:12px;background:rgba(60,190,100,.12);color:var(--pos);font-size:14px}",
   ".ps-msg.is-bad{background:rgba(240,80,110,.12);color:var(--neg)}",
   ".pm-stat .ps-expect{margin-top:9px;min-height:30px;padding:0 11px;border:1px solid var(--line-2);border-radius:999px;background:transparent;color:var(--muted);font-size:13px;cursor:pointer}",
@@ -26,12 +27,12 @@ var STOCK_CSS = [
   ".ps-row .meta{margin-top:2px;font-size:13px;color:var(--faint);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}",
   ".ps-acts{display:flex;align-items:center;gap:2px;flex-shrink:0}",
   ".ps-acts .ui-line-btn,.ps-acts .ps-sell{min-height:34px;margin-right:6px;padding:0 13px}",
-  ".ps-acts .ps-sell{border:none;border-radius:9px;background:rgba(185,220,60,.15);color:#c9e85a;font-size:13.5px;cursor:pointer}",
-  ".ps-acts .ps-sell:hover{background:rgba(185,220,60,.26)}",
+  ".ps-acts .ps-sell{border:none;border-radius:9px;background:rgba(255,140,0,.15);color:#ffb561;font-size:13.5px;cursor:pointer}",
+  ".ps-acts .ps-sell:hover{background:rgba(255,140,0,.26)}",
   ".ps-meta-v{margin-top:8px;font-size:26px;font-weight:350;letter-spacing:-.025em}",
   ".ps-meta-v small{font-size:15px;color:var(--faint);letter-spacing:0}",
   ".ps-meta-bar{height:7px;margin:14px 0 10px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}",
-  ".ps-meta-bar i{display:block;height:100%;border-radius:99px;background:var(--lime)}",
+  ".ps-meta-bar i{display:block;height:100%;border-radius:99px;background:var(--mc)}",
   ".ps-meta-ft{display:flex;align-items:center;justify-content:space-between;font-size:13.5px;color:var(--faint)}",
   ".ps-plain{min-height:32px;padding:0;border:none;background:none;color:var(--muted);font-size:13.5px;cursor:pointer}",
   ".ps-plain:hover{color:var(--text)}",
@@ -68,26 +69,6 @@ function nowMs() {
 
 function apontamentoId() {
   return "ap_" + nowMs().toString(36) + Math.random().toString(36).slice(2, 6);
-}
-
-function stockUiKey(projectId) {
-  return "sinapse-stock-ui-v1:" + projectId;
-}
-
-function readStockUi(projectId) {
-  try {
-    var raw = JSON.parse(localStorage.getItem(stockUiKey(projectId)) || "null");
-    if (!raw || typeof raw !== "object") return { hidden: false, tab: "stock" };
-    var tab = raw.tab === "vendas" || raw.tab === "invest" || raw.tab === "stock" ? raw.tab : "stock";
-    return { hidden: !!raw.hidden, tab: tab };
-  } catch (e) {
-    return { hidden: false, tab: "stock" };
-  }
-}
-
-function writeStockUi(projectId, patch) {
-  var next = Object.assign({}, readStockUi(projectId), patch);
-  try { localStorage.setItem(stockUiKey(projectId), JSON.stringify({ hidden: !!next.hidden, tab: next.tab || "stock" })); } catch (e) {}
 }
 
 function fmtShort(n) {
@@ -130,8 +111,8 @@ function ChartFrame(props) {
   return (
     <svg viewBox={"0 0 " + w + " " + h} role="img" aria-label={props.title + ": " + labels.map(function(l, i) { return l + " " + fmtShort(values[i]); }).join(", ")}>
       <defs>
-        <linearGradient id="ps-orchid" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#D78BF7" stopOpacity=".32" /><stop offset="1" stopColor="#D78BF7" stopOpacity="0" />
+        <linearGradient id="ps-area" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ff8c00" stopOpacity=".32" /><stop offset="1" stopColor="#ff8c00" stopOpacity="0" />
         </linearGradient>
       </defs>
       {[max, (max + min) / 2, min].map(function(v) {
@@ -144,14 +125,14 @@ function ChartFrame(props) {
       })}
       {kind === "line" && values.length > 0 && (
         <g>
-          <polygon points={area} fill="url(#ps-orchid)" />
-          <path d={line} fill="none" stroke="#D78BF7" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-          <circle cx={xAt(last)} cy={yAt(values[last])} r="5" fill="#D78BF7" stroke="#1b1c1f" strokeWidth="3" />
+          <polygon points={area} fill="url(#ps-area)" />
+          <path d={line} fill="none" stroke="#ff8c00" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx={xAt(last)} cy={yAt(values[last])} r="5" fill="#ff8c00" stroke="#1b1c1f" strokeWidth="3" />
         </g>
       )}
       {kind === "bar" && values.map(function(v, i) {
         var bh = Math.max(Math.abs(yAt(0) - yAt(v)), v ? 6 : 3);
-        return <rect key={i} x={xAt(i) - barW / 2} y={yAt(0) - bh} width={barW} height={bh} fill={v ? "#B9DC3C" : "rgba(255,255,255,.14)"} rx={Math.min(barW / 2, bh / 2)} />;
+        return <rect key={i} x={xAt(i) - barW / 2} y={yAt(0) - bh} width={barW} height={bh} fill={v ? "#ff8c00" : "rgba(255,255,255,.14)"} rx={Math.min(barW / 2, bh / 2)} />;
       })}
       {labels.map(function(label, i) {
         if (i % showEvery !== 0) return null;
