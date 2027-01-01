@@ -4,8 +4,7 @@
  * Verde e rosa ficam só para positivo e negativo.
  */
 
-export var ORCHID = "#D78BF7";
-export var LIME = "#B9DC3C";
+var ORCHID = "#D78BF7";
 
 export var COLORS = {
   bg: "#111214",
@@ -72,12 +71,4 @@ export function moduleFromPath(path) {
 
 export function moduleColor(id) {
   return MODULE_COLORS[id] || COLORS.accent;
-}
-
-/** Hex + alpha (0-1) em rgba, para sobreposições subtis. */
-export function alpha(hex, a) {
-  var h = String(hex).replace("#", "");
-  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
-  var n = parseInt(h, 16);
-  return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
 }

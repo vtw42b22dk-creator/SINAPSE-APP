@@ -176,14 +176,3 @@ export function shortcutUrl(kind, withQueryPlaceholder) {
   if (withQueryPlaceholder) return base + "&q=";
   return base;
 }
-
-export function financeCaptureUrl(kind, seq, title, amount) {
-  var u = quickBaseUrl()
-    + "?kind=" + encodeURIComponent(kind || "expense")
-    + "&seq=" + encodeURIComponent(seq || "geral");
-  if (title) u += "&title=" + encodeURIComponent(title);
-  if (amount != null && String(amount) !== "" && isFinite(Number(amount))) {
-    u += "&amount=" + encodeURIComponent(amount);
-  }
-  return u;
-}

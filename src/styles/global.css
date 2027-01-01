@@ -251,7 +251,7 @@ input[type="range"] {
   font-family: var(--font);
 }
 
-#root :is(.tk-head, .pj-top, .pw-head, .wl-head, .nt-head, .ch-head, .fin-head, .fs-head) {
+#root :is(.pw-head, .wl-head, .nt-head, .ch-head, .fin-head, .fs-head) {
   position: relative;
   padding: 24px 32px 18px;
   background: transparent;
@@ -259,7 +259,7 @@ input[type="range"] {
   border-radius: 0;
 }
 
-#root :is(.mod-h1, .pj-brand h1, .ch-brand h1, .nt-brand h1, .wl-h1, .vin-hello, .fs-headtitle h1, .pw-name, .qa-h) {
+#root :is(.mod-h1, .ch-brand h1, .nt-brand h1, .wl-h1) {
   margin: 0;
   font-size: 28px;
   font-weight: 400;
@@ -270,19 +270,17 @@ input[type="range"] {
 
 /* ── Cartões ────────────────────────────────────────────── */
 #root :is(
-  .vin-stat, .vin-card, .vin-day,
-  .pj-card, .pj-rowcard, .pj-hero,
-  .pm-card, .pm-hero, .pm-kpi, .pm-stat, .pm-form, .pm-tablecard,
-  .fl-card, .fin-bal,
-  .fx-stat, .fx-goal, .fx-panel, .fx-idea, .fx-task,
-  .jr-blk, .pw-pcard, .tk-card, .wl-item, .wl-compose
+  .vin-stat, .vin-card,
+  .pj-card, .pj-rowcard,
+  .pm-card, .pm-hero, .pm-kpi, .pm-stat,
+  .fl-card, .fin-bal, .tk-card, .wl-item, .wl-compose
 ) {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
 }
 
-#root :is(.tk-card, .wl-item, .vin-day, .fx-idea, .fx-task, .pm-kpi, .pm-stat) {
+#root :is(.tk-card, .wl-item, .pm-kpi, .pm-stat) {
   border-radius: 14px;
 }
 
@@ -510,29 +508,16 @@ a.ui-line-btn, a.is-primary { text-decoration: none; }
 .is-on > .ui-switch::after { transform: translateX(16px); background: var(--on-lime); }
 
 /* ── Vazios e "adicionar" ───────────────────────────────── */
-#root :is(.pj-addcard, .fx-addcard, .pj-empty, .pm-empty) {
+#root :is(.pj-addcard, .pj-empty, .pm-empty) {
   background: transparent;
   border: 1px dashed var(--line-2);
   border-radius: var(--radius-lg);
   color: var(--muted);
 }
 
-/* ── Modais, folhas e menus ─────────────────────────────── */
-#root :is(.pj-modal, .fx-modal, .cal-event-popup-panel, .ch-sheet) {
-  background: var(--pop);
-  border: 1px solid var(--line-2);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-pop);
-}
-
-#root .ch-sheet:not(.ch-sheet--desk) {
-  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-}
-
 /* ── Botões ─────────────────────────────────────────────── */
 #root :is(
-  .ui-line-btn, .hub-back, .fin-btn, .wl-btn, .fl-btn, .fl-nav, .pj-ghost, .pm-btn, .pw-hbtn,
-  .fx-hbtn, .fx-btn, .fx-tbtn, .fs-btn, .vin-glass-btn, .ch-btn, .tk-focus-btn, .ch-dup
+  .ui-line-btn, .hub-back, .fin-btn, .wl-btn, .fl-btn, .pj-ghost, .pm-btn, .pw-hbtn, .tk-focus-btn
 ) {
   display: inline-flex;
   align-items: center;
@@ -550,7 +535,7 @@ a.ui-line-btn, a.is-primary { text-decoration: none; }
   cursor: pointer;
 }
 
-#root :is(.pj-new, .tk-new-btn, .tk-save, .ch-save, .ch-fab, .ag-go, .wl-submit, .is-primary) {
+#root :is(.pj-new, .tk-new-btn, .tk-save, .ch-fab, .ag-go, .wl-submit, .is-primary) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -569,14 +554,13 @@ a.ui-line-btn, a.is-primary { text-decoration: none; }
 
 @media (hover: hover) and (pointer: fine) {
   #root :is(
-    .ui-line-btn, .hub-back, .fin-btn, .wl-btn, .fl-btn, .fl-nav, .pj-ghost, .pm-btn, .pw-hbtn,
-    .fx-hbtn, .fx-btn, .fx-tbtn, .fs-btn, .vin-glass-btn, .ch-btn, .tk-focus-btn, .ch-dup
+    .ui-line-btn, .hub-back, .fin-btn, .wl-btn, .fl-btn, .pj-ghost, .pm-btn, .pw-hbtn, .tk-focus-btn
   ):not(.is-primary):hover:not(:disabled) {
     background: rgba(255, 255, 255, 0.08);
     color: var(--text);
   }
 
-  #root :is(.pj-new, .tk-new-btn, .tk-save, .ch-save, .ch-fab, .ag-go, .wl-submit, .is-primary):hover:not(:disabled) {
+  #root :is(.pj-new, .tk-new-btn, .tk-save, .ch-fab, .ag-go, .wl-submit, .is-primary):hover:not(:disabled) {
     background: #c8ea4e;
     color: var(--on-lime);
   }
@@ -584,8 +568,8 @@ a.ui-line-btn, a.is-primary { text-decoration: none; }
 
 /* ── Campos ─────────────────────────────────────────────── */
 #root :is(
-  .tk-in, .fx-input, .fx-area, .wl-in, .fl-in, .pm-input, .pm-notes, .ch-in, .ui-in, .vin-field,
-  .fs-input, .ag-field input
+  .tk-in, .wl-in, .fl-in, .pm-input, .ch-in, .ui-in, .vin-field,
+  .fs-input
 ) {
   background-color: var(--inset);
   border: 1px solid var(--line-2);
@@ -597,8 +581,8 @@ a.ui-line-btn, a.is-primary { text-decoration: none; }
 }
 
 #root :is(
-  .tk-in, .fx-input, .fx-area, .wl-in, .fl-in, .pm-input, .pm-notes, .ch-in, .ui-in, .vin-field,
-  .fs-input, .ag-field input, .page-search, .nt-search, .pj-search input
+  .tk-in, .wl-in, .fl-in, .pm-input, .ch-in, .ui-in, .vin-field,
+  .fs-input, .page-search, .nt-search, .pj-search input
 ):focus {
   border-color: color-mix(in srgb, var(--mc) 70%, transparent);
   outline: none;
@@ -654,12 +638,11 @@ a.ui-line-btn, a.is-primary { text-decoration: none; }
 /* ── Compacto: telemóvel e tablet ───────────────────────── */
 @media (max-width: 1199px) {
   #root :is(
-    .ui-line-btn, .hub-back, .fin-btn, .wl-btn, .fl-btn, .fl-nav, .pj-ghost, .pm-btn, .pw-hbtn,
-    .fx-hbtn, .fx-btn, .fx-tbtn, .fs-btn, .vin-glass-btn, .ch-btn, .tk-focus-btn, .ch-dup,
-    .pj-new, .tk-new-btn, .tk-save, .ch-save, .ag-go, .wl-submit, .is-primary
+    .ui-line-btn, .hub-back, .fin-btn, .wl-btn, .fl-btn, .pj-ghost, .pm-btn, .pw-hbtn, .tk-focus-btn,
+    .pj-new, .tk-new-btn, .tk-save, .ag-go, .wl-submit, .is-primary
   ) { min-height: 42px; }
 
-  #root :is(.tk-head, .pj-top, .wl-head, .nt-head, .ch-head, .fs-head) {
+  #root :is(.wl-head, .nt-head, .ch-head, .fs-head) {
     padding: calc(env(safe-area-inset-top) + 20px) 22px 16px;
   }
 
@@ -687,7 +670,7 @@ a.ui-line-btn, a.is-primary { text-decoration: none; }
 
 @media (max-width: 719px) {
   .ui-head,
-  #root :is(.tk-head, .pj-top, .wl-head, .nt-head, .ch-head, .fs-head) {
+  #root :is(.wl-head, .nt-head, .ch-head, .fs-head) {
     padding: calc(env(safe-area-inset-top) + 18px) 14px 14px;
   }
   .ui-page-body { padding: 0 14px 24px; }
@@ -707,7 +690,7 @@ a.ui-line-btn, a.is-primary { text-decoration: none; }
   .ui-sheet-foot { padding-bottom: calc(env(safe-area-inset-bottom) + 14px); }
   #root .ui-sheet-foot button:not(.ui-x) { flex: 1; min-height: 48px; }
 
-  #root :is(.mod-h1, .pj-brand h1, .ch-brand h1, .nt-brand h1, .vin-hello, .fs-headtitle h1, .pw-name, .qa-h) {
+  #root :is(.mod-h1, .ch-brand h1, .nt-brand h1) {
     font-size: 25px;
   }
 

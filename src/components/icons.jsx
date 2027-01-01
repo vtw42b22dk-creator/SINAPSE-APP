@@ -25,13 +25,11 @@ export function FolderIcon(p) { return <Stroke size={p.size} d="M3.5 7.500c0-.8.
 export function PinIcon(p) { return <Stroke size={p.size} d="M9 4h6l-.8 5.5 3.3 3.500h-11l3.3-3.500L9 4zM12 13v7" />; }
 export function GridIcon(p) { return <Stroke size={p.size} d="M4.5 4.500h6v6h-6zM13.5 4.500h6v6h-6zM4.5 13.500h6v6h-6zM13.5 13.500h6v6h-6z" />; }
 export function ListIcon(p) { return <Stroke size={p.size} d="M4.5 6.500h15M4.5 12h15M4.5 17.500h15" />; }
-export function MenuIcon(p) { return <Stroke size={p.size} d="M4 7h16M4 12h16M4 17h10" />; }
 export function CopyIcon(p) { return <Stroke size={p.size} d="M9 9h10v10H9zM15 9V5H5v10h4" />; }
 export function MoreIcon(p) { return <Stroke size={p.size} w={3} d="M6 12h.01M12 12h.01M18 12h.01" />; }
 export function PlayIcon(p) { return <Stroke size={p.size} d="M8 5.500l10.5 6.500L8 18.500z" />; }
 export function PauseIcon(p) { return <Stroke size={p.size} w={2.6} d="M8.5 6v12M15.5 6v12" />; }
 export function StarIcon(p) { return <Stroke size={p.size} d="M12 4l2.5 5.1 5.5.8-4 3.9 1 5.5-5-2.6-5 2.6 1-5.5-4-3.9 5.5-.8L12 4z" />; }
-export function ExpandIcon(p) { return <Stroke size={p.size} d="M14 5h5v5M10 19H5v-5M19 5l-6 6M5 19l6-6" />; }
 export function ResetIcon(p) { return <Stroke size={p.size} d="M4.5 12a7.5 7.5 0 1 0 2.4-5.500M4.5 4.500v4h4" />; }
 export function TagIcon(p) { return <Stroke size={p.size} d="M4 11.5V5c0-.6.4-1 1-1h6.500l8.1 8.100c.5.5.5 1.3 0 1.800l-5.7 5.700c-.5.5-1.3.5-1.8 0L4 11.500zM8.3 8.300h.01" />; }
 export function ChipIcon(p) { return <Stroke size={p.size} d="M7 7h10v10H7zM10 3.500V7M14 3.500V7M10 17v3.500M14 17v3.500M3.5 10H7M3.5 14H7M17 10h3.500M17 14h3.5" />; }
