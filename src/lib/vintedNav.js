@@ -3,11 +3,11 @@ import { MODULE_COLORS } from "./theme";
 export var VINTED_ACCENT = MODULE_COLORS.vinted;
 
 export var VINTED_SECTIONS = [
-  { id: "overview", path: "/vinted", label: "Visão geral", desc: "Semana, o que mudou e o estado do bot", icon: "◈" },
-  { id: "mensagens", path: "/vinted/mensagens", label: "Mensagens", desc: "Vendedor, fixar e respostas rápidas", icon: "◎" },
-  { id: "venda", path: "/vinted/venda", label: "Modo venda", desc: "Publicar e acabar rascunhos", icon: "◇" },
-  { id: "analise", path: "/vinted/analise", label: "Análise", desc: "Idade dos anúncios e envios", icon: "▦" },
-  { id: "compra", path: "/vinted/compra", label: "Modo compra", desc: "Caça e alertas no Telegram", icon: "✦" },
+  { id: "overview", path: "/vinted", label: "Visão geral", desc: "Semana, o que mudou e o estado do bot" },
+  { id: "mensagens", path: "/vinted/mensagens", label: "Mensagens", desc: "Vendedor, fixar e respostas rápidas" },
+  { id: "venda", path: "/vinted/venda", label: "Modo venda", desc: "Publicar e acabar rascunhos" },
+  { id: "analise", path: "/vinted/analise", label: "Análise", desc: "Idade dos anúncios e envios" },
+  { id: "compra", path: "/vinted/compra", label: "Modo compra", desc: "Caça e alertas no Telegram" },
 ];
 
 export function vintedSectionFromPath(pathname) {

@@ -5,7 +5,7 @@ import * as focusStore from "../lib/focusStore";
 import * as focusTimer from "../lib/focusTimer";
 import { MODULE_ENTRY_CSS } from "../lib/pageMotion";
 import { PageLoader } from "../components/PageLoader";
-import { HubBack, HUB_BACK_CSS } from "../components/HubBack";
+import { HubBack } from "../components/HubBack";
 import { MICRO_CSS } from "../lib/microUi";
 import { moduleColor, alpha, tint } from "../lib/theme";
 import { GLASS_CSS, glowFilter, segThumbStyle } from "../lib/glassUi";
@@ -604,7 +604,7 @@ function ProjectPicker(props) {
 
   return (
     <div className="fs-root" data-scrollable style={{ "--ac": CYAN, "--glow": CYAN }}>
-      <style>{MODULE_ENTRY_CSS + HUB_BACK_CSS + FX_CSS}</style>
+      <style>{MODULE_ENTRY_CSS + FX_CSS}</style>
       <div className="fs-field" aria-hidden="true">
       </div>
       <div className="fs-headwrap">
@@ -1185,7 +1185,7 @@ export default function Focus() {
 
   return (
     <div className={"fs-root" + (timer.running ? " is-run" : "")} style={{ "--ac": accent, "--glow": phaseColor }}>
-      <style>{MODULE_ENTRY_CSS + HUB_BACK_CSS + FX_CSS}</style>
+      <style>{MODULE_ENTRY_CSS + FX_CSS}</style>
       <div className="fs-field" aria-hidden="true">
       </div>
       {phaseFlash ? <div className={"fs-phase-flash fs-phase-flash--" + phaseFlash} aria-hidden="true" /> : null}

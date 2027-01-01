@@ -43,7 +43,9 @@ function captureMime() {
 var CSS = [
   ".vx-anchor{position:fixed;z-index:130;left:50%;bottom:24px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;width:min(440px,calc(100vw - 28px));pointer-events:none}",
   ".vx-anchor>*{pointer-events:auto}",
+  "@media(min-width:1200px){.vx-anchor:not(:has(.vx-sheet,.vx-plan)){left:auto;right:28px;transform:none;width:360px}}",
   "@media(max-width:1199px){.vx-anchor{bottom:calc(108px + env(safe-area-inset-bottom));width:min(440px,calc(100vw - 20px))}.vx-sheet,.vx-plan{max-height:min(52vh,480px)}}",
+  "@media(max-width:719px){.vx-anchor:not(:has(.vx-sheet,.vx-plan)){top:calc(env(safe-area-inset-top) + 10px);bottom:auto}}",
   ".vx-toasts{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%}",
   ".vx-toast{display:flex;align-items:flex-start;gap:10px;margin:0;padding:11px 16px;border-radius:14px;background:var(--pop);border:1px solid var(--line-2);box-shadow:var(--shadow-pop);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.4;animation:appearUp var(--dur-slow) var(--ease) both}",
   ".vx-toast::before{content:'';flex:0 0 7px;height:7px;margin-top:6px;border-radius:50%;background:var(--lime)}",

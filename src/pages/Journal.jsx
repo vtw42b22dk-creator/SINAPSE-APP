@@ -3,7 +3,7 @@ import { createPortal, flushSync } from "react-dom";
 import * as journalStore from "../lib/journalStore";
 import * as attachmentsStore from "../lib/attachmentsStore";
 import { PageLoader } from "../components/PageLoader";
-import { HubBack, HUB_BACK_CSS } from "../components/HubBack";
+import { HubBack } from "../components/HubBack";
 import { MODULE_ENTRY_CSS } from "../lib/pageMotion";
 import { useCloudSync } from "../lib/useCloudSync";
 import { onSync } from "../lib/syncEvents";
@@ -1520,7 +1520,7 @@ export default function Journal() {
 
   return (
     <div className="nt-root" onCopyCapture={handleJournalCopy} style={{ "--mc": ACCENT }}>
-      <style>{MODULE_ENTRY_CSS + HUB_BACK_CSS + JR_CSS}</style>
+      <style>{MODULE_ENTRY_CSS + JR_CSS}</style>
       <div className="gn-field" aria-hidden="true">
       </div>
 

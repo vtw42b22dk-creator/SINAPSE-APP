@@ -9,7 +9,7 @@ import * as financeStore from "../lib/financeStore";
 import { DOC_RECENT_CSS } from "../lib/pageMotion";
 import { PageLoader } from "../components/PageLoader";
 import { tint } from "../lib/theme";
-import { HubBack, HUB_BACK_CSS } from "../components/HubBack";
+import { HubBack } from "../components/HubBack";
 import { onSync } from "../lib/syncEvents";
 
 var DOC_ACCEPT = "image/jpeg,image/png,image/jpg,.jpg,.jpeg,.png,.pdf,application/pdf";
@@ -1212,7 +1212,6 @@ export default function Synapse(props) {
     return (
     <div data-scrollable style={{minHeight:"100vh",background:"#111214",color:"#F3F3F5",fontFamily:"var(--font)",display:"flex",alignItems:"center",justifyContent:"center",padding:isMob?16:24,overflow:"auto"}}>
       <div style={{width:"min(920px,94vw)"}}>
-        <style>{HUB_BACK_CSS}</style>
         <div style={{ marginBottom: 22 }}><HubBack /></div>
         <p style={{fontFamily:"var(--font)",fontSize: 12,color:"#8A8A94",margin:0}}>PROJETOS DE SINAPSE</p>
         <h1 style={{fontFamily:"var(--font)",fontSize:"clamp(30px,6vw,54px)",fontWeight: 500,margin:"8px 0 18px",color:"#F3F3F5"}}>Escolhe um projeto</h1>
@@ -1252,7 +1251,6 @@ export default function Synapse(props) {
       <div data-no-canvas-zoom style={{position:"absolute",top:0,left:0,right:0,height:isMob?58:52,background:embedded?"transparent":"rgba(12,12,14,0.92)",borderBottom:embedded?"none":"1px solid rgba(255,255,255,0.07)",display:"flex",alignItems:"center",justifyContent:embedded?"flex-end":"space-between",padding:isMob?"0 10px":"0 16px",zIndex:isMob?85:20,pointerEvents:"auto"}}>
         {!embedded && (
         <div style={{display:"flex",alignItems:"center",gap:isMob?10:14}}>
-          <style>{HUB_BACK_CSS}</style>
           <HubBack />
           <button onClick={function(){setActiveProject(null);}} style={{background:"transparent",border:"none",borderBottom:"1px solid rgba(255,255,255,0.2)",color:"#A2A2AB",padding:isMob?"8px 0":"5px 0",fontSize: 12,fontFamily:"var(--font)",cursor:"pointer"}}>{isMob ? "Projetos" : "\u2190"}</button>
           <h1 style={{fontSize:isMob?14:18,fontWeight: 500,fontFamily:"var(--font)",color:"#F3F3F5",maxWidth:isMob?140:"none",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{activeProject.name}</h1>

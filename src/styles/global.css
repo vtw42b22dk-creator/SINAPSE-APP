@@ -252,16 +252,18 @@ input[type="range"] {
 }
 
 #root :is(.tk-head, .pj-top, .pw-head, .wl-head, .gn-header, .nt-head, .ch-head, .fin-head, .fs-head) {
-  background: var(--bg);
+  position: relative;
+  padding: 24px 32px 18px;
+  background: transparent;
   border: none;
   border-radius: 0;
 }
 
 #root :is(.mod-h1, .pj-brand h1, .ch-brand h1, .nt-brand h1, .wl-h1, .vin-hello, .fs-headtitle h1, .pw-name, .qa-h) {
   margin: 0;
-  font-size: 24px;
-  font-weight: 450;
-  letter-spacing: -0.02em;
+  font-size: 28px;
+  font-weight: 400;
+  letter-spacing: -0.022em;
   line-height: 1.2;
   color: var(--text);
 }
@@ -297,6 +299,214 @@ input[type="range"] {
   }
 }
 
+/* ── Peças partilhadas ──────────────────────────────────── */
+.ui-card {
+  display: block;
+  min-width: 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  color: inherit;
+  text-align: left;
+}
+
+.ui-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 23px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--muted);
+  font-style: normal;
+  font-size: 12.5px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-pill.is-pos { background: rgba(60, 190, 100, 0.15); color: var(--pos); }
+.ui-pill.is-neg { background: rgba(240, 80, 110, 0.15); color: var(--neg); }
+.ui-pill.is-warn { background: rgba(240, 183, 94, 0.14); color: var(--warn); }
+.ui-pill.is-lime { background: rgba(185, 220, 60, 0.14); color: #c3e24f; }
+.ui-pill.is-orchid { background: rgba(215, 139, 247, 0.14); color: #dea0fa; }
+
+.ui-seg {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--inset);
+}
+
+.ui-seg button {
+  min-height: 30px;
+  padding: 0 13px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ui-seg button:hover { color: var(--text); }
+.ui-seg button.is-on { background: var(--raise); color: var(--text); }
+
+/* Cabeçalho e corpo de página: a mesma margem em todo o lado */
+.ui-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 24px 32px 18px;
+}
+
+.ui-head-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+.ui-page {
+  max-width: 1320px;
+  margin: 0 auto;
+}
+
+.ui-page-body { padding: 0 32px 48px; }
+
+/* Folhas e modais */
+.ui-sheet-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(5, 5, 7, 0.62);
+  animation: appearIn var(--dur) var(--ease);
+}
+
+.ui-sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(480px, 100%);
+  max-height: min(88vh, 780px);
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-xl);
+  background: var(--pop);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  animation: appearUp var(--dur-slow) var(--ease);
+}
+
+.ui-sheet-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 16px 12px 22px;
+}
+
+.ui-sheet-hd h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 20px;
+  font-weight: 400;
+}
+
+.ui-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.ui-x:hover { background: var(--hover); color: var(--text); }
+.ui-x.is-del:hover { background: rgba(242, 119, 138, 0.14); color: var(--neg); }
+
+.ui-sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 2px 22px 18px;
+}
+
+.ui-sheet-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 22px;
+  border-top: 1px solid var(--line);
+}
+
+.ui-lbl {
+  display: block;
+  margin: 18px 0 8px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.ui-sheet-body > .ui-lbl:first-child { margin-top: 4px; }
+
+.ui-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+
+.ui-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 15px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.ui-chip:hover { color: var(--text); }
+.ui-chip.is-on { border-color: transparent; background: rgba(215, 139, 247, 0.16); color: #dea0fa; }
+
+/* Interruptor: <i class="ui-switch"> dentro do botão que o controla */
+.ui-switch {
+  position: relative;
+  flex-shrink: 0;
+  display: block;
+  width: 40px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  transition: background-color var(--dur) var(--ease);
+}
+
+.ui-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform var(--dur) var(--ease);
+}
+
+.is-on > .ui-switch { background: var(--lime); }
+.is-on > .ui-switch::after { transform: translateX(16px); background: var(--on-lime); }
+
 /* ── Vazios e "adicionar" ───────────────────────────────── */
 #root :is(.pj-addcard, .fx-addcard, .pj-empty, .pm-empty) {
   background: transparent;
@@ -322,15 +532,31 @@ input[type="range"] {
   .ui-line-btn, .hub-back, .fin-btn, .wl-btn, .fl-btn, .fl-nav, .pj-ghost, .pm-btn, .pw-hbtn,
   .fx-hbtn, .fx-btn, .fx-tbtn, .fs-btn, .vin-glass-btn, .ch-btn, .tk-focus-btn, .ch-dup
 ) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 14px;
   border: 1px solid var(--line-2);
   border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.035);
   color: var(--text);
   font-size: 13.5px;
   font-weight: 450;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
 #root :is(.pj-new, .tk-new-btn, .tk-save, .ch-save, .ch-fab, .ag-go, .wl-submit, .is-primary) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 16px;
+  white-space: nowrap;
+  cursor: pointer;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: var(--lime);
@@ -412,7 +638,6 @@ input[type="range"] {
 #root .tk-new-btn { margin-left: 0; order: 4; }
 
 /* ── Formas redondas ────────────────────────────────────── */
-#root :is(.ch-rep) { overflow: visible; }
 
 #root .pl-screen {
   flex: 1;
@@ -426,7 +651,15 @@ input[type="range"] {
 
 /* ── Compacto: telemóvel e tablet ───────────────────────── */
 @media (max-width: 1199px) {
-  #root .pj-top { flex-wrap: nowrap; }
+  #root :is(
+    .ui-line-btn, .hub-back, .fin-btn, .wl-btn, .fl-btn, .fl-nav, .pj-ghost, .pm-btn, .pw-hbtn,
+    .fx-hbtn, .fx-btn, .fx-tbtn, .fs-btn, .vin-glass-btn, .ch-btn, .tk-focus-btn, .ch-dup,
+    .pj-new, .tk-new-btn, .tk-save, .ch-save, .ag-go, .wl-submit, .is-primary
+  ) { min-height: 42px; }
+
+  #root :is(.tk-head, .pj-top, .wl-head, .gn-header, .nt-head, .ch-head, .fs-head) {
+    padding: calc(env(safe-area-inset-top) + 20px) 22px 16px;
+  }
 
   #root :is(.pj-search, .tk-search-row, .nt-tools) {
     margin-left: 0;
@@ -446,7 +679,37 @@ input[type="range"] {
   #root .nt-tools { flex-wrap: wrap; align-items: stretch; }
 }
 
+@media (max-width: 1199px) {
+  .ui-head { padding: calc(env(safe-area-inset-top) + 20px) 22px 16px; }
+  .ui-page-body { padding: 0 22px 28px; }
+}
+
 @media (max-width: 719px) {
+  .ui-head,
+  #root :is(.tk-head, .pj-top, .wl-head, .gn-header, .nt-head, .ch-head, .fs-head) {
+    padding: calc(env(safe-area-inset-top) + 18px) 14px 14px;
+  }
+  .ui-page-body { padding: 0 14px 24px; }
+  .ui-seg button { min-height: 36px; }
+  .ui-chip { min-height: 42px; }
+  .ui-x { width: 42px; height: 42px; }
+
+  .ui-sheet-bg { align-items: flex-end; padding: 0; }
+
+  .ui-sheet {
+    width: 100%;
+    max-height: 92dvh;
+    border-width: 1px 0 0;
+    border-radius: 22px 22px 0 0;
+  }
+
+  .ui-sheet-foot { padding-bottom: calc(env(safe-area-inset-bottom) + 14px); }
+  #root .ui-sheet-foot button:not(.ui-x) { flex: 1; min-height: 48px; }
+
+  #root :is(.mod-h1, .pj-brand h1, .ch-brand h1, .nt-brand h1, .vin-hello, .fs-headtitle h1, .pw-name, .qa-h) {
+    font-size: 25px;
+  }
+
   #root .nt-tools { flex-direction: column; }
 
   #root :is(.nt-search, .nt-new) { width: 100%; flex: 1 1 auto; }

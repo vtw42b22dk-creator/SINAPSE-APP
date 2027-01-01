@@ -4,6 +4,7 @@ import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext";
 import { ExitIcon, HomeIcon, NAV_EVENT, navActive, SettingsIcon, visibleModules } from "../lib/navModules.jsx";
 import { COMPACT_BP } from "../lib/mobileUi";
+import { CloseIcon, ModuleIcon } from "./icons";
 import { openSina } from "../lib/sinaEvents";
 import { VINTED_SECTIONS, vintedSectionFromPath } from "../lib/vintedNav";
 
@@ -76,6 +77,16 @@ function wheelScroll(e) {
   else if (e.deltaMode === 2) dy *= el.clientWidth;
   el.scrollLeft += dy;
   e.preventDefault();
+}
+
+function centerActive(track, selector) {
+  var active = track.querySelector(selector);
+  if (!active) return;
+  var box = active.getBoundingClientRect(), view = track.getBoundingClientRect();
+  var max = Math.max(0, track.scrollWidth - track.clientWidth);
+  var left = Math.max(0, Math.min(max, track.scrollLeft + box.left - view.left - (track.clientWidth - box.width) / 2));
+  if (Math.abs(track.scrollLeft - left) < 4) return;
+  track.scrollTo({ left: left, behavior: "smooth" });
 }
 
 function bindWheel(el) {
@@ -151,16 +162,9 @@ export default function AppShell(props) {
 
   useEffect(function() {
     if (!isMobile) return;
-    var track = trackRef.current;
-    if (!track) return;
-    var active = track.querySelector(".sh-link.is-on");
-    if (!active) return;
-    var left = active.offsetLeft - (track.clientWidth - active.offsetWidth) / 2;
-    var max = Math.max(0, track.scrollWidth - track.clientWidth);
-    if (left < 0) left = 0;
-    if (left > max) left = max;
-    if (Math.abs(track.scrollLeft - left) < 4) return;
-    track.scrollTo({ left: left, behavior: "smooth" });
+    if (trackRef.current) centerActive(trackRef.current, ".sh-link.is-on");
+    var sub = dockRef.current && dockRef.current.querySelector(".sh-subtrack");
+    if (sub) centerActive(sub, ".sh-chip.is-on");
   }, [loc.pathname, loc.search, mods, navTick, isMobile]);
 
   useLayoutEffect(function() {
@@ -253,7 +257,7 @@ export default function AppShell(props) {
                 title={sec.label}
                 aria-current={active ? "page" : undefined}
               >
-                <span className="sh-sub-ic" aria-hidden="true">{sec.icon}</span>
+                <span className="sh-sub-ic" aria-hidden="true"><ModuleIcon id={"vt-" + sec.id} size={16} /></span>
                 <span>{sec.label}</span>
               </NavLink>
             );
@@ -358,7 +362,7 @@ export default function AppShell(props) {
                           return (
                             <div key={sec.id} className={"sh-sub-row" + (active ? " is-on" : "")}>
                               <NavLink to={sec.path} end={sec.id === "overview"} className={"sh-sub-link" + (active ? " is-on" : "")} title={sec.label}>
-                                <span className="sh-sub-ic" aria-hidden="true">{sec.icon}</span>
+                                <span className="sh-sub-ic" aria-hidden="true"><ModuleIcon id={"vt-" + sec.id} size={16} /></span>
                                 {mini ? null : <span className="sh-sub-lbl">{sec.label}</span>}
                               </NavLink>
                             </div>
@@ -386,7 +390,7 @@ export default function AppShell(props) {
                                   e.stopPropagation();
                                   var nav = projectNavRef.current;
                                   if (nav && nav.disableModule) nav.disableModule(e, m.id);
-                                }}>×</button>
+                                }}><CloseIcon size={14} /></button>
                               ) : null}
                             </div>
                           );
@@ -473,8 +477,8 @@ export default function AppShell(props) {
 var SHELL_CSS = [
   ".shell{display:flex;flex-direction:row;isolation:isolate;height:100vh;height:100dvh;max-height:100dvh;width:100%;max-width:100%;background:radial-gradient(120% 70% at 78% 0%,#191a1d 0%,transparent 62%),var(--bg);color:var(--text);overflow:clip;position:relative;overscroll-behavior:none;touch-action:manipulation;box-sizing:border-box}",
   ".shell-stage{position:relative;flex:1;min-width:0;min-height:0;height:100%;max-width:100%;overflow-x:hidden;overflow-y:auto;overscroll-behavior:none;-webkit-overflow-scrolling:touch;touch-action:pan-y;isolation:isolate}",
-  ".shell-stage>.ch-root,.shell-stage>.pj-page,.shell-stage>.pw,.shell-stage>.fs-root,.shell-stage>.hub-scroll,.shell-stage>.tk-page,.shell-stage>.nt-root,.shell-stage>.vin-root{height:100%!important;max-height:100%!important;min-height:0!important}",
-  ".shell-stage>.wl-page{min-height:100%!important;height:auto!important}",
+  ".shell:has(.ui-sheet-bg,.ch-sheet-bg,.fs-modal-bg) .shell-stage{z-index:50}",
+  ".shell-stage>.ch-root,.shell-stage>.pw,.shell-stage>.fs-root,.shell-stage>.hub-scroll,.shell-stage>.nt-root,.shell-stage>.vin-root{height:100%!important;max-height:100%!important;min-height:0!important}",
 
   ".sh-side{display:flex;flex-direction:column;width:236px;flex-shrink:0;height:100%;padding:24px 16px 20px 20px;z-index:40;overflow:hidden;box-sizing:border-box}",
   ".sh-side.is-mini{width:72px;padding:24px 12px 20px;align-items:center}",
@@ -511,7 +515,8 @@ var SHELL_CSS = [
   ".sh-sub-link{display:flex;align-items:center;gap:9px;flex:1;min-width:0;min-height:36px;padding:0 10px;border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:14px;text-align:left;border-radius:8px;text-decoration:none}",
   ".sh-sub-link:hover{color:var(--text);background:var(--hover)}",
   ".sh-sub-link.is-on{color:var(--text)}",
-  ".sh-side:not(.is-mini) .sh-sub-ic{display:none}",
+  ".sh-sub-link.is-on .sh-sub-ic{color:var(--mc)}",
+  ".sh-sub-ic{display:flex;color:var(--faint)}",
   ".sh-sub-lbl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
   ".sh-side .sh-sub-rm{position:absolute;right:4px;width:26px;height:26px;border:none;border-radius:8px;background:var(--raise);color:var(--muted);cursor:pointer;font-size:15px;line-height:1;padding:0;opacity:0}",
   ".sh-sub-row:hover .sh-sub-rm,.sh-side .sh-sub-rm:focus-visible{opacity:1}",
@@ -557,11 +562,8 @@ var SHELL_CSS = [
   ".sh-dock .sh-chip.is-on{color:var(--text);background:var(--raise)}",
   ".sh-dock .sh-sub-ic{display:none}",
   ".sh-dock .sh-sub-name{flex:0 1 auto;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;color:var(--faint);padding:0 6px 0 10px}",
-  ".ch-fab,.tk-fab{bottom:calc(var(--sh-dock,112px) + 12px)!important}",
+  ".ch-fab{bottom:calc(var(--sh-dock,112px) + 12px)!important}",
   ".fs-immersive-bar{bottom:var(--sh-dock,112px)!important}",
-  ".shell .ps-sheet-bk,.shell .ch-sheet-bg,.shell .tk-sheet-bg,.shell .fs-modal-bg,.shell .pj-mbk,.shell .pw-bk{z-index:120!important;box-sizing:border-box;padding-bottom:calc(var(--sh-dock,96px) + 10px)!important}",
-  ".ch-head,.tk-head,.pj-top,.pw-head,.wl-head,.nt-head,.gn-header,.vin-inner{padding-top:calc(env(safe-area-inset-top) + 20px)!important}",
-  ".shell .pw-side{bottom:var(--sh-dock,96px)!important}",
   "}",
   "@media(min-width:720px) and (max-width:1199px){.sh-dock{align-self:center;width:min(640px,calc(100% - 32px));margin:10px 16px max(14px,env(safe-area-inset-bottom))}}",
 ].join("");

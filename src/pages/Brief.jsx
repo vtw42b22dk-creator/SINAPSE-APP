@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { HubBack, HUB_BACK_CSS } from "../components/HubBack";
+import { HubBack } from "../components/HubBack";
 import { COLORS, MODULE_COLORS } from "../lib/theme";
 
 var KEY = "sinapse-voice-report";
@@ -8,7 +8,6 @@ var CAL = MODULE_COLORS.calendar;
 var TASK = MODULE_COLORS.tasks;
 
 var CSS = [
-  HUB_BACK_CSS,
   ".br-scroll{height:100%;overflow:auto;color:" + COLORS.text + ";font-family:var(--font)}",
   ".br{max-width:760px;margin:0 auto;padding:32px 22px 128px}",
   ".br-kicker{margin:22px 0 0;font-size:12px;color:" + COLORS.faint + "}",

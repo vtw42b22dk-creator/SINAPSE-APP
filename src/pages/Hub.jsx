@@ -9,7 +9,7 @@ import UserMenu from "../components/UserMenu";
 import Activity from "../components/hub/Activity";
 import BarChart from "../components/hub/BarChart";
 import Donut from "../components/hub/Donut";
-import Segmented from "../components/hub/Segmented";
+import Segmented from "../components/Segmented";
 import { HUB_CSS } from "../components/hub/hubCss";
 import { readLocal } from "../lib/cloudStore";
 import * as tasksStore from "../lib/tasksStore";
@@ -123,7 +123,7 @@ function WeekStrip(props) {
   var days = weekDays(new Date());
   var list = sortDayEvents(byDay[sel]);
   return (
-    <section className="hb-card hub-week" aria-label="Semana">
+    <section className="ui-card hub-week" aria-label="Semana">
       <div className="hub-week-days">
         {days.map(function(d) {
           var key = dayKey(d.date);
@@ -295,7 +295,7 @@ function GrowthCard(props) {
   var items = useMemo(function() { return buckets(focus ? props.focusDaily : props.spentDaily, range); }, [focus, range, props.focusDaily, props.spentDaily]);
   var total = items.reduce(function(s, i) { return s + i.value; }, 0);
   return (
-    <section className="hb-card hb-growth" aria-label={focus ? "Tempo de foco" : "Gastos"}>
+    <section className="ui-card hb-growth" aria-label={focus ? "Tempo de foco" : "Gastos"}>
       <div className="hb-head">
         <h2>{focus ? "Tempo de foco" : "Gastos"}</h2>
         <span className="hb-sum">{focus ? hours(total) : eur(total)}</span>
@@ -313,9 +313,9 @@ function GrowthCard(props) {
 function Stat(props) {
   var pill = props.pill;
   return (
-    <button type="button" className="hb-card hb-stat" onClick={props.onClick}>
+    <button type="button" className="ui-card hb-stat" onClick={props.onClick}>
       <span className="hb-stat-k">{props.label}</span>
-      <span className="hb-stat-v"><b>{props.value}</b>{pill ? <i className={"hb-pill " + (pill.tone || "")} title={pill.title}>{pill.text}</i> : null}</span>
+      <span className="hb-stat-v"><b>{props.value}</b>{pill ? <i className={"ui-pill " + (pill.tone || "")} title={pill.title}>{pill.text}</i> : null}</span>
     </button>
   );
 }
@@ -551,7 +551,7 @@ export default function Hub() {
 
         {settings ? (
           <div className="hb-set">
-            <section className="hb-card" aria-label="Módulos">
+            <section className="ui-card" aria-label="Módulos">
               <div className="hb-head"><h2>Módulos na barra</h2></div>
               <p className="hb-lead">Ocultar um módulo não apaga nada. {canReorder ? "Arrasta para mudar a ordem." : ""}</p>
               {mods.map(function(mod) {
@@ -596,8 +596,8 @@ export default function Hub() {
               })}
             </section>
             <div className="hb-set-side">
-              <section className="hb-card" aria-label="Notas ocultas"><NotesLockSetting /></section>
-              <button type="button" className="hb-card hb-go" onClick={function() { navigate("/quick"); }}>
+              <section className="ui-card" aria-label="Notas ocultas"><NotesLockSetting /></section>
+              <button type="button" className="ui-card hb-go" onClick={function() { navigate("/quick"); }}>
                 <span><b>Atalhos iPhone</b><span>Regista gastos e recursos num toque, com o modelo para a app Atalhos.</span></span>
                 <span aria-hidden="true">›</span>
               </button>
@@ -605,7 +605,7 @@ export default function Hub() {
           </div>
         ) : !snap ? (
           <div className="hb-stats" aria-hidden="true">
-            {[0, 1, 2, 3].map(function(i) { return <div key={i} className="hb-card hb-stat skel" />; })}
+            {[0, 1, 2, 3].map(function(i) { return <div key={i} className="ui-card hb-stat skel" />; })}
           </div>
         ) : (
           <div className="hb-main" data-stagger>
@@ -619,7 +619,7 @@ export default function Hub() {
             <WeekStrip byDay={snap.byDay} onOpen={function() { navigate("/calendar"); }} />
             <div className="hb-duo">
               <GrowthCard focusDaily={snap.focusDaily} spentDaily={snap.spentDaily} />
-              <section className="hb-card hb-break" aria-label="Gastos por categoria">
+              <section className="ui-card hb-break" aria-label="Gastos por categoria">
                 <button type="button" className="hb-head hb-head-btn" onClick={function() { navigate("/finance"); }}><h2>Para onde vai</h2><span aria-hidden="true">›</span></button>
                 {snap.categories.length ? <Donut items={snap.categories} format={eur} /> : <p className="hb-empty">Sem gastos nos últimos 30 dias.</p>}
               </section>

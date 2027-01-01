@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CHART_CSS } from "./chartCss";
 
 /** Topo do eixo que se divide bem em quatro. */
 function niceMax(value) {
@@ -27,6 +28,7 @@ export default function BarChart(props) {
 
   return (
     <div className={"hb-chart" + (items.length > 16 ? " is-dense" : "")}>
+      <style>{CHART_CSS}</style>
       <div className="hb-axis" aria-hidden="true">
         {ticks.map(function(t) { return <span key={t} style={{ bottom: t * 100 + "%" }}>{props.axis(max * t)}</span>; })}
       </div>

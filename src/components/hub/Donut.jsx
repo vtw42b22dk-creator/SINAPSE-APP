@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CHART_CSS } from "./chartCss";
 
 var FILLS = ["#B9DC3C", "#D78BF7", "#82B4FF", "#F0B75E", "#4A4C55"];
 var SIZE = 260, MID = SIZE / 2, INNER = 24;
@@ -36,6 +37,7 @@ export default function Donut(props) {
 
   return (
     <div className="hb-donut">
+      <style>{CHART_CSS}</style>
       <div className="hb-donut-pic">
         <svg viewBox={"0 0 " + SIZE + " " + SIZE} role="img" aria-label={slices.map(function(s) { return s.name + " " + Math.round(s.share * 100) + "%"; }).join(", ")}>
           <circle cx={MID} cy={MID} r="118" fill="none" stroke="rgba(255,255,255,.1)" strokeDasharray="1.5 7" strokeLinecap="round" />

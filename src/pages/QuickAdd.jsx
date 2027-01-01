@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { HubBack, HUB_BACK_CSS } from "../components/HubBack";
+import { HubBack } from "../components/HubBack";
 import { MODULE_ENTRY_CSS } from "../lib/pageMotion";
 import { pageBg, pageText } from "../lib/ThemeContext";
 import { moduleColor } from "../lib/theme";
@@ -127,7 +127,7 @@ export default function QuickAdd() {
 
   return (
     <div style={{ minHeight: "100vh", background: bg, color: text, fontFamily: "var(--font)", position: "relative", overflowX: "hidden" }}>
-      <style>{MODULE_ENTRY_CSS + HUB_BACK_CSS + CSS}</style>
+      <style>{MODULE_ENTRY_CSS + CSS}</style>
       <header style={{ position: "sticky", top: 0, zIndex: 20, background: "#111214", borderBottom: "1px solid var(--border-subtle)", padding: "12px 16px" }}>
         <div style={{ maxWidth: 640, margin: "0 auto" }}>
           <HubBack />

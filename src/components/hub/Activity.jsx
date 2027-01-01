@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Segmented from "./Segmented";
+import Segmented from "../Segmented";
 
 var KINDS = [
   { id: "tudo", label: "Tudo" },
@@ -52,7 +52,7 @@ export default function Activity(props) {
   }
 
   return (
-    <section className="hb-card hb-act" aria-label="Atividade">
+    <section className="ui-card hb-act" aria-label="Atividade">
       <div className="hb-head hb-act-head">
         <h2>Atividade</h2>
         <div className="hb-tools">
@@ -77,7 +77,7 @@ export default function Activity(props) {
                 <span role="cell" className="hb-td-type">{r.type}</span>
                 <span role="cell" className="hb-td-detail">{r.detail}</span>
                 <span role="cell" className={"hb-td-val" + (r.value ? "" : " is-none")}>{r.value || "—"}</span>
-                <span role="cell" className="hb-td-state"><i className={"hb-pill " + r.tone}>{r.state}</i></span>
+                <span role="cell" className="hb-td-state"><i className={"ui-pill " + r.tone}>{r.state}</i></span>
               </button>
             );
           })}
