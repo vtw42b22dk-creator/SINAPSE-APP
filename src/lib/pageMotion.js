@@ -4,5 +4,5 @@ export var MODULE_ENTRY_CSS =
   ".mod-main{animation:modIn var(--dur-slow) var(--ease) both}";
 
 export var DOC_RECENT_CSS =
-  "@keyframes docRecentPulse{0%{background:rgba(240,183,94,0.14)}100%{background:transparent}}" +
+  "@keyframes docRecentPulse{0%{background:rgba(245,207,74,0.14)}100%{background:transparent}}" +
   ".doc-recent-row{animation:docRecentPulse 1.2s ease}";

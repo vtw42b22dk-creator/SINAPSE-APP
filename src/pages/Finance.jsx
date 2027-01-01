@@ -28,7 +28,7 @@ var FIN_CSS = [
   ".fin-flow{display:flex;gap:8px;flex-wrap:wrap}",
   ".fin-seq{display:flex;flex-direction:column;padding:20px 22px;cursor:pointer}",
   ".fin-seq:hover{border-color:var(--line-2)}",
-  ".fin-seq.on{border-color:rgba(215,139,247,.5);background:linear-gradient(180deg,#221d27,#19181b)}",
+  ".fin-seq.on{border-color:rgba(255,140,0,.5);background:linear-gradient(180deg,#272019,#19181b)}",
   ".fin-seq h3{display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:450}",
   ".fin-seq p{margin-top:2px;font-size:13px;color:var(--faint)}",
   ".fin-seq b{margin-top:auto;padding-top:14px;font-size:24px;font-weight:400;letter-spacing:-.02em}",

@@ -14,13 +14,12 @@
   --muted: #a2a2ab;
   --faint: #8a8a94;
 
-  --mc: #d78bf7;
-  --accent: #d78bf7;
-  --lime: #b9dc3c;
-  --on-lime: #171a06;
+  --mc: #ff8c00;
+  --accent: #ff8c00;
+  --on-mc: #1a0d00;
   --pos: #5fd08a;
   --neg: #f2778a;
-  --warn: #f0b75e;
+  --warn: #f5cf4a;
   --info: #82b4ff;
 
   --font: "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -164,7 +163,7 @@ select option {
 input[type="checkbox"],
 input[type="radio"],
 input[type="range"] {
-  accent-color: var(--lime);
+  accent-color: var(--mc);
 }
 
 ::selection {
@@ -324,9 +323,8 @@ input[type="range"] {
 
 .ui-pill.is-pos { background: rgba(60, 190, 100, 0.15); color: var(--pos); }
 .ui-pill.is-neg { background: rgba(240, 80, 110, 0.15); color: var(--neg); }
-.ui-pill.is-warn { background: rgba(240, 183, 94, 0.14); color: var(--warn); }
-.ui-pill.is-lime { background: rgba(185, 220, 60, 0.14); color: #c3e24f; }
-.ui-pill.is-orchid { background: rgba(215, 139, 247, 0.14); color: #dea0fa; }
+.ui-pill.is-warn { background: rgba(245, 207, 74, 0.14); color: var(--warn); }
+.ui-pill.is-accent { background: rgba(255, 140, 0, 0.14); color: #ffb561; }
 
 .ui-seg {
   display: inline-flex;
@@ -478,7 +476,7 @@ a.ui-line-btn, a.is-primary { text-decoration: none; }
 }
 
 .ui-chip:hover { color: var(--text); }
-.ui-chip.is-on { border-color: transparent; background: rgba(215, 139, 247, 0.16); color: #dea0fa; }
+.ui-chip.is-on { border-color: transparent; background: rgba(255, 140, 0, 0.16); color: #ffb561; }
 
 /* Interruptor: <i class="ui-switch"> dentro do botão que o controla */
 .ui-switch {
@@ -504,8 +502,8 @@ a.ui-line-btn, a.is-primary { text-decoration: none; }
   transition: transform var(--dur) var(--ease);
 }
 
-.is-on > .ui-switch { background: var(--lime); }
-.is-on > .ui-switch::after { transform: translateX(16px); background: var(--on-lime); }
+.is-on > .ui-switch { background: var(--mc); }
+.is-on > .ui-switch::after { transform: translateX(16px); background: var(--on-mc); }
 
 /* ── Vazios e "adicionar" ───────────────────────────────── */
 #root :is(.pj-addcard, .pj-empty, .pm-empty) {
@@ -546,8 +544,8 @@ a.ui-line-btn, a.is-primary { text-decoration: none; }
   cursor: pointer;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  background: var(--lime);
-  color: var(--on-lime);
+  background: var(--mc);
+  color: var(--on-mc);
   font-size: 13.5px;
   font-weight: 550;
 }
@@ -561,8 +559,8 @@ a.ui-line-btn, a.is-primary { text-decoration: none; }
   }
 
   #root :is(.pj-new, .tk-new-btn, .tk-save, .ch-fab, .ag-go, .wl-submit, .is-primary):hover:not(:disabled) {
-    background: #c8ea4e;
-    color: var(--on-lime);
+    background: #ffa230;
+    color: var(--on-mc);
   }
 }
 

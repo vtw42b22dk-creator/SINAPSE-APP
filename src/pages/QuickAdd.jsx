@@ -26,7 +26,7 @@ var CSS = [
   ".qa-go{width:100%;min-height:50px;margin-top:22px;font-size:16px!important}",
   ".qa-err{margin-top:12px;font-size:14.5px;color:var(--neg)}",
   ".qa-ok{display:flex;flex-direction:column;align-items:flex-start;gap:6px}",
-  ".qa-ok i{display:flex;align-items:center;justify-content:center;width:54px;height:54px;margin-bottom:12px;border-radius:50%;background:var(--lime);color:var(--on-lime)}",
+  ".qa-ok i{display:flex;align-items:center;justify-content:center;width:54px;height:54px;margin-bottom:12px;border-radius:50%;background:var(--mc);color:var(--on-mc)}",
   ".qa-ok strong{font-size:38px;font-weight:300;letter-spacing:-.035em;line-height:1.15}",
   ".qa-ok p{font-size:15.5px;line-height:1.5;color:var(--muted)}",
   ".qa-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}",

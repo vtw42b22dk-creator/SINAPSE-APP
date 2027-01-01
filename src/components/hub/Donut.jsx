@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CHART_CSS } from "./chartCss";
 
-var FILLS = ["#B9DC3C", "#D78BF7", "#82B4FF", "#F0B75E", "#4A4C55"];
+var FILLS = ["#FF8C00", "#FFC27A", "#B05A1C", "#8A8A94", "#4A4C55"];
 var SIZE = 260, MID = SIZE / 2, INNER = 24;
 
 function polar(r, a) {
