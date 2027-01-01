@@ -487,10 +487,14 @@ export default function Hub() {
   useEffect(function() {
     var alive = true;
     var aLer = false;
+    var outraVez = false;
     function ler(pull) {
-      if (aLer) return;
+      if (aLer) { outraVez = true; return; }
       aLer = true;
-      loadSnapshot(pull === true).then(function(s) { if (alive) setSnap(s); }).catch(function() {}).finally(function() { aLer = false; });
+      loadSnapshot(pull === true).then(function(s) { if (alive) setSnap(s); }).catch(function() {}).finally(function() {
+        aLer = false;
+        if (outraVez && alive) { outraVez = false; ler(); }
+      });
     }
     ler(true);
     var id = setInterval(ler, 20000);
