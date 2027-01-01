@@ -45,7 +45,7 @@ export default function VoiceBars(props) {
         var h = Math.max(3, value * (height - 2));
         var x = i * slot + (slot - bar) / 2;
         ctx.globalAlpha = 0.35 + 0.65 * (i / (BARS - 1));
-        ctx.fillStyle = "#7FBA96";
+        ctx.fillStyle = "#D78BF7";
         ctx.beginPath();
         if (ctx.roundRect) ctx.roundRect(x, mid - h / 2, bar, h, bar / 2);
         else ctx.rect(x, mid - h / 2, bar, h);

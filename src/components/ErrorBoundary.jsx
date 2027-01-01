@@ -1,5 +1,5 @@
 import { Component } from 'react'
-import { moduleColor, moduleGlow, MODULE_GLOW_CSS } from '../lib/theme'
+import { moduleColor } from '../lib/theme'
 
 var ACCENT = moduleColor('journal')
 
@@ -18,17 +18,15 @@ export default class ErrorBoundary extends Component {
       return (
         <div style={{
           minHeight: '100vh',
-          background: '#0A0A0B',
-          color: '#EDEDEF',
+          background: '#111214',
+          color: '#F3F3F5',
           padding: 24,
-          fontFamily: "'Manrope', sans-serif",
+          fontFamily: "var(--font)",
           position: 'relative',
           overflow: 'hidden',
           '--mc': ACCENT,
         }}>
-          <style>{MODULE_GLOW_CSS}</style>
-          <div className="mod-glow" style={{ top: -60, right: '8%', background: moduleGlow(ACCENT) }} aria-hidden="true" />
-          <p style={{ fontFamily: "'Manrope', monospace", color: '#C08C8C', fontSize: 11, letterSpacing: 1 }}>
+          <p style={{ fontFamily: "var(--font)", color: '#F2778A', fontSize: 12 }}>
             ERRO NA APP
           </p>
           <h1 style={{ fontSize: 20, margin: '8px 0 16px', color: ACCENT }}>Algo correu mal ao carregar</h1>
@@ -39,7 +37,7 @@ export default class ErrorBoundary extends Component {
             padding: '16px 0',
             overflow: 'auto',
             fontSize: 12,
-            color: '#A0A0A8',
+            color: '#A2A2AB',
           }}>
             {String(this.state.error.message || this.state.error)}
           </pre>

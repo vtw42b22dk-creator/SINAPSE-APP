@@ -8,68 +8,67 @@ import { useCloudSync } from "../lib/useCloudSync";
 import { isCloudPullPaused } from "../lib/cloudSyncGuard";
 import { onSync } from "../lib/syncEvents";
 import { RECOVERY_EVENT, shouldSkipCloudSync } from "../lib/recoveryFlags";
-import { moduleColor, moduleGlow, MODULE_GLOW_CSS, PALETTE } from "../lib/theme";
+import { moduleColor, PALETTE, tint } from "../lib/theme";
 import { COMPACT_BP } from "../lib/mobileUi";
 
 var ACCENT = moduleColor("wishlist");
 var GROUP_COLORS = PALETTE;
 var PRIORITIES = [
   { id: "low", label: "Baixa", color: "rgba(255,255,255,0.35)" },
-  { id: "med", label: "Média", color: "#C4A57C" },
-  { id: "high", label: "Alta", color: "#E6E6E9" },
+  { id: "med", label: "Média", color: "#F0B75E" },
+  { id: "high", label: "Alta", color: "#F3F3F5" },
 ];
 
 var WL_CSS = [
   "@keyframes wlIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}",
-  ".wl-page{min-height:100vh;background:var(--page-bg);color:var(--page-text);font-family:'Manrope',sans-serif;position:relative;overflow-x:hidden}",
-  ".wl-glow{position:absolute;width:min(520px,70vw);height:min(520px,70vw);border-radius:50%;pointer-events:none;filter:blur(80px);opacity:.55;transition:background 1s var(--ease)}",
-  ".wl-head{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.08);backdrop-filter:blur(40px) saturate(1.85);-webkit-backdrop-filter:blur(40px) saturate(1.85);box-shadow:inset 0 1px 0 rgba(255,255,255,.4);border-bottom:1px solid rgba(255,255,255,.12);border-radius:0 0 24px 24px}",
+  ".wl-page{min-height:100vh;background:var(--page-bg);color:var(--page-text);font-family:var(--font);position:relative;overflow-x:hidden}",
+  ".wl-head{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.08);border-bottom:1px solid rgba(255,255,255,.12);border-radius:0 0 24px 24px}",
   ".wl-head-in{max-width:1040px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}",
-  ".wl-back{background:none;border:none;border-bottom:1px solid rgba(255,255,255,.16);color:#A0A0A8;padding:8px 2px;cursor:pointer;font-family:'Manrope',sans-serif;font-size:11px;letter-spacing:.3px}",
-  ".wl-back:hover{color:#EDEDEF;border-bottom-color:#EDEDEF}",
-  ".wl-h1{margin:0;font-family:'Syne',sans-serif;font-weight:700;letter-spacing:-.04em}",
-  ".wl-toggle{display:flex;align-items:center;gap:10px;font-size:12px;color:#6E6E76;cursor:pointer;user-select:none}",
-  ".wl-toggle input{accent-color:#EDEDEF;width:15px;height:15px}",
+  ".wl-back{background:none;border:none;border-bottom:1px solid rgba(255,255,255,.16);color:#A2A2AB;padding:8px 2px;cursor:pointer;font-family:var(--font);font-size:12px;}",
+  ".wl-back:hover{color:#F3F3F5;border-bottom-color:#F3F3F5}",
+  ".wl-h1{margin:0;font-family:var(--font);font-weight:500;}",
+  ".wl-toggle{display:flex;align-items:center;gap:10px;font-size:12px;color:#8A8A94;cursor:pointer;user-select:none}",
+  ".wl-toggle input{accent-color:#F3F3F5;width:15px;height:15px}",
   ".wl-shell{max-width:1040px;margin:0 auto;padding:28px 20px 88px;display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:40px;align-items:start}",
   ".wl-rail{position:sticky;top:88px;display:flex;flex-direction:column;gap:2px}",
-  ".wl-rail-lbl{margin:0 0 14px;font-family:'Manrope',sans-serif;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#6E6E76}",
+  ".wl-rail-lbl{margin:0 0 14px;font-family:var(--font);font-size:12px;color:#8A8A94}",
   ".wl-grp-wrap{display:flex;align-items:center;gap:4px;width:100%}",
   ".wl-grp{flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:left;padding:10px 0 10px 2px;cursor:pointer;",
-  "font-family:'Manrope',sans-serif;font-size:13px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;",
-  "background:transparent;border:none;color:#6E6E76;transition:color var(--dur) var(--ease),padding-left var(--dur) var(--ease)}",
-  ".wl-grp:hover{color:#A0A0A8;padding-left:6px}",
+  "font-family:var(--font);font-size:13px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;",
+  "background:transparent;border:none;color:#8A8A94;transition:color var(--dur) var(--ease),padding-left var(--dur) var(--ease)}",
+  ".wl-grp:hover{color:#A2A2AB;padding-left:6px}",
   ".wl-grp.is-on{color:var(--gc);padding-left:8px}",
   ".wl-grp-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;opacity:.55;transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease)}",
   ".wl-grp.is-on .wl-grp-dot{opacity:1;transform:scale(1.15)}",
-  ".wl-grp-x{width:24px;height:24px;border:none;background:transparent;color:#6E6E76;cursor:pointer;font-size:15px;line-height:1;opacity:0;transition:opacity var(--dur) var(--ease),color var(--dur) var(--ease)}",
+  ".wl-grp-x{width:24px;height:24px;border:none;background:transparent;color:#8A8A94;cursor:pointer;font-size:15px;line-height:1;opacity:0;transition:opacity var(--dur) var(--ease),color var(--dur) var(--ease)}",
   ".wl-grp-wrap:hover .wl-grp-x{opacity:1}",
-  ".wl-grp-x:hover{color:#C08C8C}",
+  ".wl-grp-x:hover{color:#F2778A}",
   ".wl-new-grp{display:flex;align-items:flex-end;gap:10px;margin-top:18px;padding-top:16px;border-top:1px solid rgba(255,255,255,.06)}",
   ".wl-in{width:100%;box-sizing:border-box;min-height:42px;padding:10px 0;background:transparent;border:none;",
-  "border-bottom:1px solid rgba(255,255,255,.12);color:#EDEDEF;outline:none;font-size:14px;line-height:1.5;font-family:'Manrope',sans-serif;",
+  "border-bottom:1px solid rgba(255,255,255,.12);color:#F3F3F5;outline:none;font-size:14px;line-height:1.5;font-family:var(--font);",
   "transition:border-color var(--dur) var(--ease)}",
   ".wl-in:focus{border-bottom-color:rgba(255,255,255,.45)}",
-  ".wl-in::placeholder{color:#6E6E76}",
+  ".wl-in::placeholder{color:#8A8A94}",
   ".wl-in--area{min-height:72px;resize:vertical;line-height:1.55}",
   ".wl-add-grp{background:none;border:none;border-bottom:1px solid currentColor;color:var(--gc);padding:10px 2px;cursor:pointer;font-size:18px;line-height:1}",
   ".wl-main{min-width:0}",
   ".wl-hero{margin:0 0 32px;padding-bottom:24px;border-bottom:1px solid rgba(255,255,255,.08)}",
-  ".wl-hero-kicker{margin:0 0 8px;font-family:'Manrope',sans-serif;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#6E6E76}",
+  ".wl-hero-kicker{margin:0 0 8px;font-family:var(--font);font-size:12px;color:#8A8A94}",
   ".wl-hero-row{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap}",
-  ".wl-hero-name{margin:0;font-family:'Manrope',sans-serif;font-size:clamp(28px,5vw,42px);font-weight:300;letter-spacing:-.04em;line-height:1;color:#EDEDEF}",
-  ".wl-hero-total{margin:0;font-family:'Manrope',sans-serif;font-size:clamp(22px,3.5vw,32px);font-weight:300;letter-spacing:-.03em;color:var(--gc);font-variant-numeric:tabular-nums}",
-  ".wl-hero-meta{margin:10px 0 0;font-size:13px;color:#6E6E76}",
+  ".wl-hero-name{margin:0;font-family:var(--font);font-size:clamp(28px,5vw,42px);font-weight:300;line-height:1;color:#F3F3F5}",
+  ".wl-hero-total{margin:0;font-family:var(--font);font-size:clamp(22px,3.5vw,32px);font-weight:300;color:var(--gc);font-variant-numeric:tabular-nums}",
+  ".wl-hero-meta{margin:10px 0 0;font-size:13px;color:#8A8A94}",
   ".wl-compose{margin:0 0 36px;padding-bottom:28px;border-bottom:1px solid rgba(255,255,255,.06)}",
-  ".wl-compose-lbl{margin:0 0 18px;font-family:'Manrope',sans-serif;font-size:10px;letter-spacing:1.8px;text-transform:uppercase;color:#6E6E76}",
+  ".wl-compose-lbl{margin:0 0 18px;font-family:var(--font);font-size:12px;color:#8A8A94}",
   ".wl-compose-grid{display:grid;gap:14px}",
   ".wl-compose-row{display:grid;grid-template-columns:1fr 120px;gap:16px}",
   ".wl-prio-row{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:4px}",
-  ".wl-prio{background:none;border:none;border-bottom:1px solid transparent;color:#6E6E76;padding:6px 0;cursor:pointer;",
-  "font-family:'Manrope',sans-serif;font-size:10px;letter-spacing:1.4px;text-transform:uppercase;transition:color var(--dur) var(--ease),border-color var(--dur) var(--ease)}",
-  ".wl-prio:hover{color:#A0A0A8}",
+  ".wl-prio{background:none;border:none;border-bottom:1px solid transparent;color:#8A8A94;padding:6px 0;cursor:pointer;",
+  "font-family:var(--font);font-size:12px;transition:color var(--dur) var(--ease),border-color var(--dur) var(--ease)}",
+  ".wl-prio:hover{color:#A2A2AB}",
   ".wl-prio.is-on{color:var(--pc);border-bottom-color:var(--pc)}",
-  ".wl-submit{margin-left:auto;background:none;border:none;border-bottom:1px solid #EDEDEF;color:#EDEDEF;padding:8px 2px;",
-  "cursor:pointer;font-family:'Manrope',sans-serif;font-size:11px;letter-spacing:.5px;white-space:nowrap}",
+  ".wl-submit{margin-left:auto;background:none;border:none;border-bottom:1px solid #F3F3F5;color:#F3F3F5;padding:8px 2px;",
+  "cursor:pointer;font-family:var(--font);font-size:12px;white-space:nowrap}",
   ".wl-submit:hover{opacity:.65}",
   ".wl-list{display:flex;flex-direction:column;gap:0}",
   ".wl-item{position:relative;display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:flex-start;padding:22px 0 22px 18px;",
@@ -78,22 +77,22 @@ var WL_CSS = [
   ".wl-item:hover::before{opacity:1}",
   ".wl-item.is-done{opacity:.48}",
   ".wl-check{width:20px;height:20px;border-radius:50%;flex-shrink:0;margin-top:2px;border:1.5px solid rgba(255,255,255,.22);",
-  "background:transparent;color:transparent;cursor:pointer;font-size:10px;display:flex;align-items:center;justify-content:center;",
+  "background:transparent;color:transparent;cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center;",
   "transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease)}",
   ".wl-check:hover{border-color:rgba(255,255,255,.5)}",
-  ".wl-check.is-on{background:var(--ic);border-color:var(--ic);color:#070708}",
-  ".wl-title{margin:0;font-size:clamp(16px,2.2vw,19px);font-weight:400;line-height:1.35;letter-spacing:-.02em;color:#EDEDEF;overflow-wrap:anywhere}",
-  ".wl-item.is-done .wl-title{text-decoration:line-through;color:#6E6E76}",
-  ".wl-notes{margin:7px 0 0;font-size:13px;line-height:1.55;color:#A0A0A8;overflow-wrap:anywhere}",
+  ".wl-check.is-on{background:var(--ic);border-color:var(--ic);color:#111214}",
+  ".wl-title{margin:0;font-size:clamp(16px,2.2vw,19px);font-weight:400;line-height:1.35;color:#F3F3F5;overflow-wrap:anywhere}",
+  ".wl-item.is-done .wl-title{text-decoration:line-through;color:#8A8A94}",
+  ".wl-notes{margin:7px 0 0;font-size:13px;line-height:1.55;color:#A2A2AB;overflow-wrap:anywhere}",
   ".wl-meta{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:10px}",
-  ".wl-prio-tag{font-family:'Manrope',sans-serif;font-size:10px;letter-spacing:1.4px;text-transform:uppercase}",
-  ".wl-price{font-family:'Manrope',sans-serif;font-variant-numeric:tabular-nums;font-size:13px;color:#EDEDEF}",
-  ".wl-link{color:#A0A0A8;font-size:11px;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.16);padding-bottom:1px;transition:color var(--dur) var(--ease),border-color var(--dur) var(--ease)}",
-  ".wl-link:hover{color:#EDEDEF;border-bottom-color:#EDEDEF}",
-  ".wl-del{background:none;border:none;color:#6E6E76;cursor:pointer;font-size:18px;line-height:1;padding:4px;opacity:0;transition:opacity var(--dur) var(--ease),color var(--dur) var(--ease)}",
+  ".wl-prio-tag{font-family:var(--font);font-size:12px;}",
+  ".wl-price{font-family:var(--font);font-variant-numeric:tabular-nums;font-size:13px;color:#F3F3F5}",
+  ".wl-link{color:#A2A2AB;font-size:12px;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.16);padding-bottom:1px;transition:color var(--dur) var(--ease),border-color var(--dur) var(--ease)}",
+  ".wl-link:hover{color:#F3F3F5;border-bottom-color:#F3F3F5}",
+  ".wl-del{background:none;border:none;color:#8A8A94;cursor:pointer;font-size:18px;line-height:1;padding:4px;opacity:0;transition:opacity var(--dur) var(--ease),color var(--dur) var(--ease)}",
   ".wl-item:hover .wl-del,.wl-item:focus-within .wl-del{opacity:1}",
-  ".wl-del:hover{color:#C08C8C}",
-  ".wl-empty{margin:0;padding:48px 0;text-align:left;font-size:14px;line-height:1.6;color:#6E6E76;font-family:'Manrope',sans-serif;font-weight:300}",
+  ".wl-del:hover{color:#F2778A}",
+  ".wl-empty{margin:0;padding:48px 0;text-align:left;font-size:14px;line-height:1.6;color:#8A8A94;font-family:var(--font);font-weight:300}",
   "@media(max-width:1199px){",
   ".wl-head-in{padding:12px}.wl-shell{grid-template-columns:1fr;gap:24px;padding:20px 16px 88px}",
   ".wl-rail{position:static;flex-direction:row;flex-wrap:wrap;gap:8px 16px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.06)}",
@@ -264,7 +263,7 @@ export default function Wishlist() {
   }, [loaded]);
 
   var activeG = groups.find(function(g) { return g.id === activeGroup; }) || groups[0];
-  var accent = activeG ? activeG.color : ACCENT;
+  var accent = activeG ? tint(activeG.color) : ACCENT;
 
   var visible = useMemo(function() {
     return items.filter(function(i) {
@@ -347,7 +346,6 @@ export default function Wishlist() {
   return (
     <div className="wl-page mod-main" style={{ color: pageText(), "--gc": accent }}>
       <style>{MODULE_ENTRY_CSS + HUB_BACK_CSS + WL_CSS}</style>
-      <div className="wl-glow" style={{ top: -120, right: "5%", background: accent + "18" }} aria-hidden="true" />
 
       <header className="wl-head">
         <div className="wl-head-in">
@@ -377,9 +375,9 @@ export default function Wishlist() {
                   <button
                     type="button"
                     className={"wl-grp" + (on ? " is-on" : "")}
-                    style={{ "--gc": g.color }}
+                    style={{ "--gc": tint(g.color) }}
                     onClick={function() { setActiveGroup(g.id); }}>
-                    <span className="wl-grp-dot" style={{ background: g.color }} />
+                    <span className="wl-grp-dot" style={{ background: tint(g.color) }} />
                     {g.name}
                   </button>
                   {groups.length > 1 && (
@@ -468,7 +466,7 @@ export default function Wishlist() {
                 <p className="wl-empty">Nada por aqui — adiciona o primeiro desejo.</p>
               ) : visible.map(function(item, idx) {
                 var pr = PRIORITIES.find(function(p) { return p.id === item.priority; }) || PRIORITIES[1];
-                var ic = item.purchased ? "#6E6E76" : (activeG ? activeG.color : accent);
+                var ic = item.purchased ? "#8A8A94" : (activeG ? tint(activeG.color) : accent);
                 return (
                   <article
                     key={item.id}

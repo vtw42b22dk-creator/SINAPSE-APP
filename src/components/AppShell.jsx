@@ -2,8 +2,9 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext";
-import { HomeIcon, NAV_EVENT, navActive, visibleModules } from "../lib/navModules.jsx";
+import { ExitIcon, HomeIcon, NAV_EVENT, navActive, SettingsIcon, visibleModules } from "../lib/navModules.jsx";
 import { COMPACT_BP } from "../lib/mobileUi";
+import { openSina } from "../lib/sinaEvents";
 import { VINTED_SECTIONS, vintedSectionFromPath } from "../lib/vintedNav";
 
 var ShellContext = createContext(null);
@@ -39,32 +40,29 @@ function loadCollapsed() {
   try { return localStorage.getItem(COLLAPSE_KEY) === "1"; } catch (e) { return false; }
 }
 
-function Mark() {
+export function Mark(props) {
+  var size = props.size || 24;
   return (
-    <svg className="sh-mark" width="22" height="22" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      <circle cx="8" cy="16" r="3.2" stroke="currentColor" strokeWidth="1.7" />
-      <circle cx="24" cy="10" r="3.2" stroke="currentColor" strokeWidth="1.7" />
-      <circle cx="24" cy="22" r="3.2" stroke="currentColor" strokeWidth="1.7" />
-      <path d="M11 15.2 L21 11.4 M11 16.8 L21 20.6" stroke="currentColor" strokeWidth="1.7" />
+    <svg className="sh-mark" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M11 3.1v17.8A9 9 0 0 1 11 3.1Z" fill="#F3F3F5" />
+      <path d="M13 3.1a9 9 0 0 1 0 17.8V3.1Z" fill="#B9DC3C" />
     </svg>
   );
 }
 
-function GearIcon() {
+function PanelIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.6" />
-      <path d="M12 3.5 V6 M12 18 v2.5 M3.5 12 H6 M18 12 h2.5 M6.2 6.2 l1.8 1.8 M16 16 l1.8 1.8 M17.8 6.2 l-1.8 1.8 M8 16 l-1.8 1.8" stroke="currentColor" strokeWidth="1.6" />
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+      <rect x="3.5" y="4.5" width="17" height="15" rx="4" />
+      <path d="M9.5 4.5v15" />
     </svg>
   );
 }
 
-function ExitIcon() {
+function Chevron() {
   return (
-    <svg width="18" height="18" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      <path d="M18 12 H14 V36 H18" stroke="currentColor" strokeWidth="2.2" />
-      <path d="M22 24 H36" stroke="currentColor" strokeWidth="2.2" />
-      <path d="M30 18 L36 24 L30 30" stroke="currentColor" strokeWidth="2.2" />
+    <svg className="sh-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6 15l6-6 6 6" />
     </svg>
   );
 }
@@ -224,7 +222,6 @@ export default function AppShell(props) {
     });
   }
 
-  var who = auth.user && auth.user.email ? auth.user.email.split("@")[0] : "Martim";
   var settingsOn = loc.pathname === "/" && /view=settings/.test(loc.search || "");
   var homeOn = loc.pathname === "/" && !settingsOn;
   var mini = collapsed && !isMobile;
@@ -327,18 +324,17 @@ export default function AppShell(props) {
     <ShellContext.Provider value={ctx}>
       <div className={"shell" + (mini ? " is-mini" : "")}>
         <style>{SHELL_CSS}</style>
-        <div className="sh-aurora" aria-hidden="true" />
         {isMobile ? null : (
           <aside className={"sh-side" + (mini ? " is-mini" : "")} aria-label="Navegação">
-            <NavLink to="/" end className={"sh-brand" + (homeOn ? " is-on" : "")} title="Início">
-              <Mark />
+            <div className="sh-top">
               {mini ? null : (
-                <span className="sh-brand-txt">
+                <NavLink to="/" end className="sh-brand" title="Início">
+                  <Mark />
                   <strong>Sinapse</strong>
-                  <em>{who}</em>
-                </span>
+                </NavLink>
               )}
-            </NavLink>
+              <button type="button" className="sh-collapse" onClick={toggleCollapse} title={mini ? "Expandir" : "Recolher"} aria-label={mini ? "Expandir a barra" : "Recolher a barra"}><PanelIcon /></button>
+            </div>
             <nav className="sh-nav">
               <NavLink to="/" end className={"sh-link" + (homeOn ? " is-on" : "")} title="Início">
                 <span className="sh-ic"><HomeIcon /></span>
@@ -353,6 +349,7 @@ export default function AppShell(props) {
                     <NavLink to={mod.path} className={"sh-link" + (openProject || openVinted ? " is-parent" : on ? " is-on" : "")} title={mod.name}>
                       <span className="sh-ic"><mod.Icon /></span>
                       {mini ? null : <span className="sh-lbl">{mod.name}</span>}
+                      {!mini && (openProject || openVinted) ? <Chevron /> : null}
                     </NavLink>
                     {openVinted ? (
                       <div className="sh-sub">
@@ -423,14 +420,20 @@ export default function AppShell(props) {
               })}
             </nav>
             <div className="sh-foot">
-              <button type="button" className={"sh-link sh-btn" + (settingsOn ? " is-on" : "")} onClick={function() { navigate({ pathname: "/", search: "?view=settings" }); }} title="Definições">
-                <span className="sh-ic"><GearIcon /></span>
-                {mini ? null : <span className="sh-lbl">Definições</span>}
-              </button>
+              <div className="sh-foot-row">
+                <button type="button" className={"sh-link" + (settingsOn ? " is-on" : "")} onClick={function() { navigate({ pathname: "/", search: "?view=settings" }); }} title="Definições">
+                  <span className="sh-ic"><SettingsIcon /></span>
+                  {mini ? null : <span className="sh-lbl">Definições</span>}
+                </button>
+                <button type="button" className="sh-out" onClick={function() { auth.signOut(); }} title="Sair" aria-label="Sair"><ExitIcon /></button>
+              </div>
               {mini ? null : (
-                <button type="button" className="sh-out" onClick={function() { auth.signOut(); }}>Sair</button>
+                <div className="sh-sina">
+                  <h2>Precisas da Sina?</h2>
+                  <p>Pede por voz: marca, aponta e procura por ti.</p>
+                  <button type="button" onClick={openSina}>Falar com a Sina <span aria-hidden="true">›</span></button>
+                </div>
               )}
-              <button type="button" className="sh-collapse" onClick={toggleCollapse} title={mini ? "Expandir" : "Recolher"}>{mini ? "›" : "‹"}</button>
             </div>
           </aside>
         )}
@@ -451,7 +454,7 @@ export default function AppShell(props) {
             <DockIconLink
               on={settingsOn}
               label="Definições"
-              icon={<GearIcon />}
+              icon={<SettingsIcon />}
               onClick={function() { navigate({ pathname: "/", search: "?view=settings" }); }}
             />
             <DockIconLink
@@ -468,108 +471,97 @@ export default function AppShell(props) {
 }
 
 var SHELL_CSS = [
-  ".shell{display:flex;flex-direction:row;gap:0;isolation:isolate;height:100vh;height:100dvh;max-height:100dvh;width:100%;max-width:100%;background:transparent;color:var(--page-text,#F4F2EF);overflow:clip;position:relative;overscroll-behavior:none;touch-action:manipulation;padding:12px 12px 12px 0;box-sizing:border-box}",
-  ".sh-aurora{position:absolute;inset:-22%;pointer-events:none;z-index:0;background-repeat:no-repeat;background-size:150% 150%,140% 140%,160% 160%,120% 120%;background-image:radial-gradient(ellipse 55% 45% at 6% 10%,rgba(79,109,255,.5),transparent 60%),radial-gradient(ellipse 48% 40% at 96% 20%,rgba(180,76,255,.38),transparent 58%),radial-gradient(ellipse 50% 42% at 80% 92%,rgba(255,90,122,.34),transparent 56%),radial-gradient(ellipse 40% 34% at 20% 88%,rgba(196,165,124,.28),transparent 60%)}",
-  ".shell-stage{position:relative;flex:1;min-width:0;min-height:0;height:100%;max-width:100%;overflow-x:hidden;overflow-y:auto;overscroll-behavior:none;-webkit-overflow-scrolling:touch;touch-action:pan-y;border-radius:28px;isolation:isolate}",
+  ".shell{display:flex;flex-direction:row;isolation:isolate;height:100vh;height:100dvh;max-height:100dvh;width:100%;max-width:100%;background:radial-gradient(120% 70% at 78% 0%,#191a1d 0%,transparent 62%),var(--bg);color:var(--text);overflow:clip;position:relative;overscroll-behavior:none;touch-action:manipulation;box-sizing:border-box}",
+  ".shell-stage{position:relative;flex:1;min-width:0;min-height:0;height:100%;max-width:100%;overflow-x:hidden;overflow-y:auto;overscroll-behavior:none;-webkit-overflow-scrolling:touch;touch-action:pan-y;isolation:isolate}",
   ".shell-stage>.ch-root,.shell-stage>.pj-page,.shell-stage>.pw,.shell-stage>.fs-root,.shell-stage>.hub-scroll,.shell-stage>.tk-page,.shell-stage>.nt-root,.shell-stage>.vin-root{height:100%!important;max-height:100%!important;min-height:0!important}",
   ".shell-stage>.wl-page{min-height:100%!important;height:auto!important}",
 
-  ".sh-side{display:flex;flex-direction:column;width:228px;flex-shrink:0;height:calc(100% - 8px);margin:4px 10px 4px 12px;position:relative;isolation:isolate;background:linear-gradient(168deg,rgba(255,255,255,.14),rgba(255,255,255,.04) 36%,rgba(8,8,14,.48));border:1px solid transparent;border-radius:36px;padding:16px 12px 12px;z-index:40;backdrop-filter:blur(48px) saturate(1.9);-webkit-backdrop-filter:blur(48px) saturate(1.9);overflow:hidden}",
-  ".sh-side > *{position:relative;z-index:4}",
-  ".sh-side.is-mini{width:72px;padding:14px 8px 10px;align-items:center;border-radius:40px}",
-  ".sh-brand{display:flex;align-items:center;gap:12px;padding:4px 8px 14px;color:inherit;text-decoration:none;min-width:0}",
-  ".sh-side.is-mini .sh-brand{padding:2px 0 12px;justify-content:center;width:44px}",
-  ".sh-mark{color:#fff;flex-shrink:0}",
-  ".sh-brand-txt{display:flex;flex-direction:column;min-width:0;line-height:1.15}",
-  ".sh-brand-txt strong{font-family:'Syne',sans-serif;font-size:17px;font-weight:700;letter-spacing:-.04em;color:#fff}",
-  ".sh-brand-txt em{font-style:normal;font-family:'Manrope',sans-serif;font-size:10px;letter-spacing:.4px;color:rgba(255,255,255,.45);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-  ".sh-nav{display:flex;flex-direction:column;gap:4px;flex:1;min-height:0;overflow-y:auto;padding:2px 0;scrollbar-width:none}",
+  ".sh-side{display:flex;flex-direction:column;width:236px;flex-shrink:0;height:100%;padding:24px 16px 20px 20px;z-index:40;overflow:hidden;box-sizing:border-box}",
+  ".sh-side.is-mini{width:72px;padding:24px 12px 20px;align-items:center}",
+  ".sh-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:26px;min-height:32px}",
+  ".sh-brand{display:flex;align-items:center;gap:11px;color:inherit;text-decoration:none;min-width:0;border-radius:8px}",
+  ".sh-brand strong{font-size:20px;font-weight:450;letter-spacing:-.01em}",
+  ".sh-mark{flex-shrink:0}",
+  ".sh-collapse{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border:none;border-radius:8px;background:transparent;color:var(--faint);cursor:pointer}",
+  ".sh-collapse:hover{color:var(--text);background:var(--hover)}",
+  ".sh-nav{display:flex;flex-direction:column;gap:2px;flex:1;min-height:0;overflow-y:auto;margin:0 -16px 0 -20px;padding:0 16px 12px 20px;scrollbar-width:none}",
   ".sh-nav::-webkit-scrollbar{display:none}",
-  ".sh-side.is-mini .sh-nav{align-items:center;width:100%;gap:6px}",
+  ".sh-side.is-mini .sh-nav{align-items:center;margin:0 -12px;padding:0 12px;gap:4px}",
   ".sh-block{display:flex;flex-direction:column;min-width:0}",
-  ".sh-side.is-mini .sh-block{align-items:center}",
-  ".sh-side .sh-link{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:none;background:transparent;color:rgba(255,255,255,.55);text-decoration:none;cursor:pointer;font-family:'Manrope',sans-serif;font-size:13.5px;font-weight:500;text-align:left;border-radius:18px;position:relative}",
-  ".sh-side .sh-link:hover{color:#fff;background:rgba(255,255,255,.1)}",
-  ".sh-side .sh-link::before{content:'';position:absolute;left:0;top:50%;width:3px;height:0;border-radius:999px;background:#fff;opacity:0;transform:translateY(-50%)}",
-  ".sh-side .sh-link.is-on{color:#fff;background:rgba(255,255,255,.16)}",
-  ".sh-side .sh-link.is-on::before{opacity:1;height:18px}",
-  ".sh-side.is-mini .sh-link::before{display:none}",
-  ".sh-side .sh-link.is-parent{color:#fff}",
-  ".sh-side .sh-ic{display:flex;width:20px;height:20px;flex-shrink:0;align-items:center;justify-content:center}",
-  ".sh-side .sh-ic svg{width:18px;height:18px}",
+  ".sh-side .sh-link{display:flex;align-items:center;gap:11px;width:100%;min-height:38px;padding:0 10px;border:none;background:transparent;color:var(--muted);text-decoration:none;cursor:pointer;font-size:14.5px;font-weight:400;text-align:left;border-radius:var(--radius-sm);position:relative}",
+  ".sh-side .sh-link:hover{color:var(--text);background:var(--hover)}",
+  ".sh-side .sh-link.is-on{color:var(--text)}",
+  ".sh-side .sh-link.is-on .sh-ic{color:var(--mc)}",
+  ".sh-side .sh-link.is-on::before,.sh-sub-row.is-on::after{content:'';position:absolute;left:-20px;top:50%;width:4px;height:18px;margin-top:-9px;border-radius:0 4px 4px 0;background:var(--mc);box-shadow:0 0 14px rgba(215,139,247,.55)}",
+  ".sh-side .sh-link.is-parent{color:var(--text)}",
+  ".sh-chev{margin-left:auto;color:var(--faint);flex-shrink:0}",
+  ".sh-side .sh-ic{display:flex;width:18px;height:18px;flex-shrink:0;align-items:center;justify-content:center;color:var(--faint);transition:color var(--dur) var(--ease)}",
+  ".sh-side .sh-link:hover .sh-ic{color:var(--text)}",
   ".sh-side .sh-lbl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-  ".sh-side.is-mini .sh-link{width:44px;height:44px;padding:0;justify-content:center;gap:0;border-radius:50%}",
-  ".sh-sub{display:flex;flex-direction:column;gap:2px;margin:6px 0 8px 14px;padding:4px 0 4px 10px;border-left:1px solid rgba(255,255,255,.14)}",
-  ".sh-side .sh-sub-name{margin:0 0 4px;padding:0 8px;font-family:'Manrope',sans-serif;font-size:10px;letter-spacing:.5px;text-transform:uppercase;color:rgba(255,255,255,.4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-  ".sh-sub-row{display:flex;align-items:center;gap:2px;min-width:0}",
-  ".sh-sub-link{display:flex;align-items:center;gap:10px;flex:1;min-width:0;padding:8px 10px;border:none;background:transparent;color:rgba(255,255,255,.5);cursor:pointer;font-family:'Manrope',sans-serif;font-size:12.5px;text-align:left;border-radius:14px;text-decoration:none}",
-  ".sh-sub-link:hover{color:#fff;background:rgba(255,255,255,.1)}",
-  ".sh-sub-link.is-on{color:#fff;background:rgba(255,255,255,.14)}",
-  ".sh-side .sh-sub-ic{width:16px;flex-shrink:0;text-align:center;font-size:13px;line-height:1}",
+  ".sh-side.is-mini .sh-link{width:42px;height:42px;padding:0;justify-content:center;gap:0}",
+  ".sh-side.is-mini .sh-link.is-on{background:rgba(215,139,247,.12)}",
+  ".sh-side.is-mini .sh-link.is-on::before{left:-15px}",
+
+  ".sh-sub{display:flex;flex-direction:column;margin:2px 0 8px;padding-left:18px}",
+  ".sh-side .sh-sub-name{margin:4px 0 4px 21px;font-size:12.5px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+  ".sh-sub-row,.sh-sub-add{position:relative;display:flex;align-items:center;min-width:0;padding-left:18px}",
+  ".sh-sub-row::before,.sh-sub-add::before{content:'';position:absolute;left:0;top:-18px;width:12px;height:37px;border:solid var(--line-2);border-width:0 0 1px 1px;border-bottom-left-radius:9px;pointer-events:none}",
+  ".sh-sub-row.is-on::before{border-color:var(--mc);z-index:1}",
+  ".sh-sub-row.is-on::after{left:-38px}",
+  ".sh-sub-link{display:flex;align-items:center;gap:9px;flex:1;min-width:0;min-height:36px;padding:0 10px;border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:14px;text-align:left;border-radius:8px;text-decoration:none}",
+  ".sh-sub-link:hover{color:var(--text);background:var(--hover)}",
+  ".sh-sub-link.is-on{color:var(--text)}",
+  ".sh-side:not(.is-mini) .sh-sub-ic{display:none}",
   ".sh-sub-lbl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-  ".sh-side .sh-sub-rm{width:24px;height:24px;flex-shrink:0;border:none;border-radius:50%;background:transparent;color:rgba(255,255,255,.35);cursor:pointer;font-size:15px;line-height:1;padding:0}",
-  ".sh-side .sh-sub-rm:hover{background:rgba(192,140,140,.22);color:#C08C8C}",
-  ".sh-sub-add{display:flex;flex-direction:column;gap:1px;margin-top:4px}",
-  ".sh-sub-link.is-extra{color:rgba(255,255,255,.35);padding-left:12px}",
-  ".sh-side.is-mini .sh-sub{margin:6px 0 4px;padding:0;border:none;align-items:center;gap:4px}",
-  ".sh-side.is-mini .sh-sub-name,.sh-side.is-mini .sh-sub-lbl,.sh-side.is-mini .sh-sub-rm,.sh-side.is-mini .sh-sub-add{display:none}",
-  ".sh-side.is-mini .sh-sub-link{width:40px;height:40px;padding:0;flex:none;justify-content:center;border-radius:50%}",
-  ".sh-foot{display:flex;flex-direction:column;gap:4px;padding-top:10px;border-top:1px solid rgba(255,255,255,.12)}",
-  ".sh-side.is-mini .sh-foot{align-items:center;width:100%}",
-  ".sh-out{margin-top:4px;padding:8px 10px;border:none;background:transparent;color:rgba(255,255,255,.38);cursor:pointer;font-family:'Manrope',sans-serif;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;text-align:left}",
-  ".sh-out:hover{color:#fff}",
-  ".sh-collapse{margin-top:6px;width:100%;height:30px;border:1px solid transparent;border-radius:999px;background:rgba(255,255,255,.06);color:rgba(255,255,255,.55);cursor:pointer;font-size:16px;line-height:1}",
-  ".sh-collapse:hover{color:#fff;background:rgba(255,255,255,.12)}",
-  ".sh-side.is-mini .sh-collapse{width:40px;height:28px}",
-  "#root .sh-side{border-radius:36px!important}",
-  "#root .sh-side.is-mini{border-radius:40px!important}",
-  "#root .sh-side .sh-link{border-radius:18px!important}",
-  "#root .sh-side.is-mini .sh-link,#root .sh-side.is-mini .sh-sub-link{border-radius:50%!important}",
-  "#root .sh-side .sh-sub-link{border-radius:14px!important}",
-  "#root .sh-side .sh-sub-rm,#root .sh-side .sh-collapse{border-radius:999px!important}",
+  ".sh-side .sh-sub-rm{position:absolute;right:4px;width:26px;height:26px;border:none;border-radius:8px;background:var(--raise);color:var(--muted);cursor:pointer;font-size:15px;line-height:1;padding:0;opacity:0}",
+  ".sh-sub-row:hover .sh-sub-rm,.sh-side .sh-sub-rm:focus-visible{opacity:1}",
+  ".sh-side .sh-sub-rm:hover{background:rgba(242,119,138,.2);color:var(--neg)}",
+  ".sh-sub-add{flex-direction:column;align-items:stretch}",
+  ".sh-sub-add .sh-sub-link{flex:0 0 36px;color:var(--faint)}",
+  ".sh-sub-add .sh-sub-link.is-on{color:var(--mc)}",
+  ".sh-side.is-mini .sh-sub{margin:4px 0;padding:0;align-items:center;gap:2px}",
+  ".sh-side.is-mini .sh-sub-row{padding:0}",
+  ".sh-side.is-mini .sh-sub-row::before,.sh-side.is-mini .sh-sub-row::after{display:none}",
+  ".sh-side.is-mini .sh-sub-link{width:38px;min-height:38px;padding:0;flex:none;justify-content:center;font-size:14px}",
+  ".sh-side.is-mini .sh-sub-link.is-on{background:rgba(215,139,247,.12);color:var(--mc)}",
+
+  ".sh-foot{padding-top:8px}",
+  ".sh-foot-row{display:flex;align-items:center;gap:4px}",
+  ".sh-side.is-mini .sh-foot-row{flex-direction:column}",
+  ".sh-out{display:flex;align-items:center;justify-content:center;flex:0 0 38px;width:38px;height:38px;border:none;border-radius:var(--radius-sm);background:transparent;color:var(--faint);cursor:pointer}",
+  ".sh-out:hover{color:var(--neg);background:var(--hover)}",
+  ".sh-sina{margin-top:16px;padding:22px 8px 4px;border-top:1px solid var(--line-2);text-align:center}",
+  ".sh-sina h2{font-size:17px;font-weight:450}",
+  ".sh-sina p{margin:8px auto 14px;max-width:180px;font-size:12.5px;line-height:1.45;color:var(--faint)}",
+  ".sh-sina button{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 15px;border:1px solid var(--line-2);border-radius:999px;background:linear-gradient(180deg,#2a2b2f,#1e1f22);color:var(--text);font-size:13px;cursor:pointer}",
+  ".sh-sina button:hover{border-color:rgba(215,139,247,.5)}",
+  "@media(max-height:760px){.sh-sina{padding-top:14px}.sh-sina p{display:none}.sh-sina h2{margin-bottom:10px;font-size:15px}}",
 
   "@media(max-width:1199px){",
-  ".shell{--sh-dock:96px;position:relative;inset:auto;flex-direction:column;padding:0;overflow:clip}",
-  ".shell-stage{z-index:1;flex:1 1 auto;min-height:0;height:auto;border-radius:0;overflow-x:hidden;overflow-y:auto}",
-  ".sh-dock{position:relative;z-index:30;pointer-events:auto;isolation:isolate;flex:0 0 auto;align-self:stretch;width:auto;min-width:0;display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;margin:8px 12px max(12px,env(safe-area-inset-bottom));min-height:56px;border-radius:999px;padding:6px 10px;background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05) 42%,rgba(8,8,14,.55));border:1px solid transparent;backdrop-filter:blur(48px) saturate(1.9);-webkit-backdrop-filter:blur(48px) saturate(1.9);overflow:hidden}",
-  ".sh-dock::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:3;background:linear-gradient(155deg,rgba(255,255,255,.7),rgba(255,255,255,.18) 28%,rgba(255,255,255,.04) 52%,rgba(255,255,255,.26));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}",
-  ".sh-dock::after{content:'';position:absolute;inset:1px 1px auto 1px;height:42%;border-radius:inherit;pointer-events:none;z-index:1;background:linear-gradient(180deg,rgba(255,255,255,.16),transparent 75%)}",
-  ".sh-dock>*{position:relative;z-index:4;min-width:0}",
+  ".shell{--sh-dock:96px;flex-direction:column}",
+  ".shell-stage{z-index:1;flex:1 1 auto;min-height:0;height:auto}",
+  ".sh-dock{position:relative;z-index:30;flex:0 0 auto;align-self:stretch;min-width:0;display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;margin:8px 12px max(12px,env(safe-area-inset-bottom));padding:5px;border-radius:20px;background:var(--pop);border:1px solid var(--line-2);overflow:hidden}",
+  ".sh-dock>*{position:relative;min-width:0}",
   ".sh-track,.sh-subtrack{display:flex;flex-wrap:nowrap;align-items:center;min-width:0;width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none}",
   ".sh-track::-webkit-scrollbar,.sh-subtrack::-webkit-scrollbar{display:none;height:0}",
-  ".sh-track{position:relative;justify-content:flex-start;gap:8px;width:min(100%,300px);margin:0 auto;padding:4px 6px;scroll-snap-type:x mandatory;scroll-padding-inline:8px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 18px),transparent)}",
-  ".sh-subtrack{align-items:center;gap:2px;padding:2px 4px 8px}",
-  ".sh-thumb{position:absolute;left:0;top:0;width:64px;height:48px;border-radius:999px;pointer-events:none;z-index:0;opacity:0;background:rgba(0,0,0,.62);border:1px solid rgba(255,255,255,.34);transform:translate3d(0,0,0)}",
-  ".sh-thumb.is-ready{transition:transform 480ms cubic-bezier(0.22,1,0.36,1)}",
-  ".sh-dock .sh-link{appearance:none;-webkit-appearance:none;display:flex;align-items:center;justify-content:center;flex:0 0 64px;width:64px;height:48px;min-height:48px;margin:0;padding:0;border:none;background:transparent;color:rgba(255,255,255,.72);text-decoration:none;cursor:pointer;border-radius:18px;position:relative;z-index:1;scroll-snap-align:start}",
-  ".sh-dock .sh-link:hover{color:#fff;background:rgba(255,255,255,.1)}",
-  ".sh-dock .sh-link.is-on,.sh-dock .sh-link.is-on:hover{color:#fff;background:transparent}",
-  ".sh-dock .sh-ic{display:flex;width:22px;height:22px;flex-shrink:0;align-items:center;justify-content:center}",
-  ".sh-dock .sh-ic svg{width:20px;height:20px}",
-  ".sh-dock .sh-lbl{display:none!important}",
-  ".sh-sep{flex:0 0 1px;width:1px;height:18px;align-self:center;margin:0 6px;background:rgba(255,255,255,.2)}",
-  ".sh-dock .sh-chip{appearance:none;display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;height:28px;margin:0;padding:0 8px;border:none;background:transparent;color:rgba(255,255,255,.58);cursor:pointer;font-family:'Manrope',sans-serif;font-size:12px;text-decoration:none;white-space:nowrap;border-radius:999px}",
-  ".sh-dock .sh-chip:hover,.sh-dock .sh-chip.is-on{color:#fff}",
-  ".sh-dock .sh-chip.is-on{background:rgba(255,255,255,.12)}",
-  ".sh-dock .sh-sub-ic{width:14px;flex-shrink:0;text-align:center;font-size:12px;line-height:1;opacity:.8}",
-  ".sh-dock .sh-sub-name{flex:0 1 auto;max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:'Manrope',sans-serif;font-size:10px;color:rgba(255,255,255,.34);padding:0 6px 0 4px;text-transform:none;letter-spacing:.2px;margin:0}",
-  "#root .sh-dock{border-radius:999px!important}",
-  "#root .sh-dock .sh-link{border-radius:18px!important}",
-  "#root .sh-dock .sh-link.is-on,#root .sh-dock .sh-link.is-on:hover{color:#fff!important;background:transparent!important;border-color:transparent!important;box-shadow:none!important}",
-  "#root .sh-dock .sh-thumb{border-radius:999px!important;background:rgba(0,0,0,.62)!important;border:1px solid rgba(255,255,255,.34)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -1px 1px rgba(0,0,0,.45)!important;backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4)}",
-  "#root .sh-dock .sh-thumb.is-ready{transition:transform 480ms cubic-bezier(0.22,1,0.36,1)!important}",
-  "#root .sh-dock .sh-chip{border-radius:999px!important}",
+  ".sh-track{position:relative;gap:2px}",
+  ".sh-subtrack{gap:2px;padding:1px 2px 6px}",
+  ".sh-thumb{position:absolute;left:0;top:0;width:52px;height:46px;border-radius:15px;pointer-events:none;z-index:0;opacity:0;background:rgba(215,139,247,.15);transform:translate3d(0,0,0)}",
+  ".sh-thumb.is-ready{transition:transform 420ms var(--ease)}",
+  ".sh-dock .sh-link{appearance:none;display:flex;align-items:center;justify-content:center;flex:1 0 52px;height:46px;min-height:46px;margin:0;padding:0;border:none;background:transparent;color:var(--faint);text-decoration:none;cursor:pointer;border-radius:15px;position:relative;z-index:1}",
+  ".sh-dock .sh-link.is-on{color:var(--mc)}",
+  ".sh-dock .sh-ic{display:flex;width:22px;height:22px;align-items:center;justify-content:center}",
+  ".sh-dock .sh-ic svg{width:21px;height:21px}",
+  ".sh-sep{flex:0 0 1px;width:1px;height:20px;align-self:center;margin:0 6px;background:var(--line-2)}",
+  ".sh-dock .sh-chip{appearance:none;display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;height:36px;margin:0;padding:0 12px;border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:13px;text-decoration:none;white-space:nowrap;border-radius:12px}",
+  ".sh-dock .sh-chip.is-on{color:var(--text);background:var(--raise)}",
+  ".sh-dock .sh-sub-ic{display:none}",
+  ".sh-dock .sh-sub-name{flex:0 1 auto;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;color:var(--faint);padding:0 6px 0 10px}",
   ".ch-fab,.tk-fab{bottom:calc(var(--sh-dock,112px) + 12px)!important}",
   ".fs-immersive-bar{bottom:var(--sh-dock,112px)!important}",
   ".shell .ps-sheet-bk,.shell .ch-sheet-bg,.shell .tk-sheet-bg,.shell .fs-modal-bg,.shell .pj-mbk,.shell .pw-bk{z-index:120!important;box-sizing:border-box;padding-bottom:calc(var(--sh-dock,96px) + 10px)!important}",
-  ".shell .hub-scroll .hub-inner{padding-top:calc(env(safe-area-inset-top) + 36px)!important}",
-  ".ch-head,.tk-head,.pj-top,.pw-head,.wl-head,.nt-head,.gn-header,.vin-inner{padding-top:calc(env(safe-area-inset-top) + 28px)!important}",
-  ".shell .pw-head{padding-left:12px!important}",
+  ".ch-head,.tk-head,.pj-top,.pw-head,.wl-head,.nt-head,.gn-header,.vin-inner{padding-top:calc(env(safe-area-inset-top) + 20px)!important}",
   ".shell .pw-side{bottom:var(--sh-dock,96px)!important}",
   "}",
-  "@media(min-width:720px) and (max-width:1199px){",
-  ".sh-track{width:min(100%,640px)!important}",
-  ".sh-dock{margin:10px 16px max(14px,env(safe-area-inset-bottom))}",
-  ".shell-stage{border-radius:22px 22px 0 0}",
-  "}",
+  "@media(min-width:720px) and (max-width:1199px){.sh-dock{align-self:center;width:min(640px,calc(100% - 32px));margin:10px 16px max(14px,env(safe-area-inset-bottom))}}",
 ].join("");

@@ -6,18 +6,18 @@ export var PAGE_LOADER_CSS = [
   "padding:var(--pl-pad,72px 20px);min-height:var(--pl-min,240px);width:100%}",
   ".pl-wrap.is-compact{--pl-pad:28px 12px;--pl-min:140px;gap:12px}",
   ".pl-mark{position:relative;width:58px;height:58px;display:grid;place-items:center}",
-  ".pl-mark::before{content:'';position:absolute;inset:0;border-radius:50%;background:linear-gradient(165deg,rgba(255,255,255,.22),rgba(255,255,255,.04));}",
+  ".pl-mark::before{content:'';position:absolute;inset:0;border-radius:50%;background:var(--card);}",
   ".pl-arc,.pl-arc2{position:absolute;border-radius:50%;",
   "-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.4px));",
   "mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.4px))}",
-  ".pl-arc{inset:0;background:conic-gradient(from 200deg,transparent 0 42%,var(--mc,#7BA3B8) 78%,#fff 100%);animation:plSpin .85s linear infinite}",
-  ".pl-arc2{inset:9px;background:conic-gradient(from 30deg,transparent 0 55%,color-mix(in srgb,var(--mc,#7BA3B8) 75%,#fff) 100%);animation:plSpin 1.35s linear infinite reverse;opacity:.9}",
-  ".pl-core{width:12px;height:12px;border-radius:50%;background:linear-gradient(160deg,#fff,var(--mc,#7BA3B8));animation:plBreathe 1.6s ease-in-out infinite}",
-  ".pl-label{margin:0;font-family:'Manrope',sans-serif;font-size:13px;font-weight:600;letter-spacing:-.01em;color:rgba(255,255,255,.72)}",
+  ".pl-arc{inset:0;background:conic-gradient(from 200deg,transparent 0 42%,var(--mc,#82B4FF) 78%,#fff 100%);animation:plSpin .85s linear infinite}",
+  ".pl-arc2{inset:9px;background:conic-gradient(from 30deg,transparent 0 55%,color-mix(in srgb,var(--mc,#82B4FF) 75%,#fff) 100%);animation:plSpin 1.35s linear infinite reverse;opacity:.9}",
+  ".pl-core{width:12px;height:12px;border-radius:50%;background:linear-gradient(160deg,#fff,var(--mc,#82B4FF));animation:plBreathe 1.6s ease-in-out infinite}",
+  ".pl-label{margin:0;font-family:var(--font);font-size:13px;font-weight:500;color:rgba(255,255,255,.72)}",
 ].join("");
 
 export function PageLoader(props) {
-  var accent = props.accent || "#7BA3B8";
+  var accent = props.accent || "#82B4FF";
   return (
     <div
       className={"pl-wrap" + (props.compact ? " is-compact" : "")}

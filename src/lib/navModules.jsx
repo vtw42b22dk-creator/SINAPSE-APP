@@ -6,76 +6,42 @@ export var ORDER_KEY = "sinapse-hub-order-v1";
 export var HIDDEN_KEY = "sinapse-hub-hidden-v1";
 export var NAV_EVENT = "sinapse-nav-change";
 
+function Glyph(props) {
+  return <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{props.children}</svg>;
+}
+
 export function CalendarIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      <rect x="8" y="12" width="32" height="28" stroke="currentColor" strokeWidth="2.2" />
-      <path d="M8 20h32M16 8v8M32 8v8" stroke="currentColor" strokeWidth="2.2" />
-    </svg>
-  );
+  return <Glyph><path fillRule="evenodd" d="M8 2.5a1 1 0 0 1 1 1V5h6V3.5a1 1 0 1 1 2 0V5h.5A3.5 3.5 0 0 1 21 8.5v9a3.5 3.5 0 0 1-3.5 3.5h-11A3.5 3.5 0 0 1 3 17.5v-9A3.5 3.5 0 0 1 6.5 5H7V3.5a1 1 0 0 1 1-1ZM5.5 10.5v7a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-7h-13Z" /></Glyph>;
 }
 export function TasksIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      <path d="M14 24 L21 31 L36 14" stroke="currentColor" strokeWidth="2.4" strokeLinecap="square" />
-    </svg>
-  );
+  return <Glyph><path fillRule="evenodd" d="M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Zm9.7 6.7a1 1 0 0 0-1.4-1.4L10.8 12.8 8.9 10.9a1 1 0 1 0-1.4 1.4l2.6 2.6a1 1 0 0 0 1.4 0l5.2-5.2Z" /></Glyph>;
 }
 export function WishlistIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      <path d="M14 12H34L32 30H16L14 12Z" stroke="currentColor" strokeWidth="2.2" />
-      <path d="M18 36h12" stroke="currentColor" strokeWidth="2.2" />
-    </svg>
-  );
+  return <Glyph><path d="M12 2.8c.4 0 .8.2 1 .6l2.4 4.9 5.4.8c.9.1 1.3 1.2.6 1.9l-3.9 3.8.9 5.4c.2.9-.8 1.6-1.6 1.2L12 18.9l-4.8 2.5c-.8.4-1.8-.3-1.6-1.2l.9-5.4L2.6 11c-.7-.7-.3-1.8.6-1.9l5.4-.8L11 3.4c.2-.4.6-.6 1-.6Z" /></Glyph>;
 }
 export function FinanceIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      <path d="M10 34 L20 22 L28 28 L38 14" stroke="currentColor" strokeWidth="2.2" />
-    </svg>
-  );
+  return <Glyph><path fillRule="evenodd" d="M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Zm1 8a1 1 0 0 0-1 1v4a1 1 0 1 0 2 0v-4a1 1 0 0 0-1-1Zm4-4a1 1 0 0 0-1 1v8a1 1 0 1 0 2 0V8a1 1 0 0 0-1-1Zm4 6a1 1 0 0 0-1 1v2a1 1 0 1 0 2 0v-2a1 1 0 0 0-1-1Z" /></Glyph>;
 }
 export function VintedIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      <path d="M14 10 H30 L38 18 V38 H14 Z" stroke="currentColor" strokeWidth="2.2" />
-      <circle cx="22" cy="20" r="2.2" stroke="currentColor" strokeWidth="2.2" />
-    </svg>
-  );
+  return <Glyph><path fillRule="evenodd" d="M12.6 3H18a3 3 0 0 1 3 3v5.4a3 3 0 0 1-.9 2.1l-6.6 6.6a3 3 0 0 1-4.2 0l-5.4-5.4a3 3 0 0 1 0-4.2l6.6-6.6A3 3 0 0 1 12.6 3ZM16.5 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" /></Glyph>;
 }
 export function JournalIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      <path d="M12 8H36V40H12Z" stroke="currentColor" strokeWidth="2.2" />
-      <path d="M18 16H30M18 24H30M18 32H26" stroke="currentColor" strokeWidth="1.8" />
-    </svg>
-  );
+  return <Glyph><path fillRule="evenodd" d="M7 2.5h10A3 3 0 0 1 20 5.5v13a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-13a3 3 0 0 1 3-3ZM8.5 7a1 1 0 0 0 0 2h7a1 1 0 1 0 0-2h-7Zm0 4a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2h-7Zm0 4a1 1 0 1 0 0 2h4a1 1 0 1 0 0-2h-4Z" /></Glyph>;
 }
 export function FocusIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      <circle cx="24" cy="26" r="13" stroke="currentColor" strokeWidth="2.2" />
-      <path d="M24 26 L24 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="square" />
-    </svg>
-  );
+  return <Glyph><path fillRule="evenodd" d="M9.5 1.8h5a1 1 0 1 1 0 2H13v1.1a8.5 8.5 0 1 1-2 0V3.8H9.5a1 1 0 0 1 0-2ZM13 9.5a1 1 0 1 0-2 0v4a1 1 0 0 0 .3.7l2 2a1 1 0 0 0 1.4-1.4L13 13.1V9.5Z" /></Glyph>;
 }
 export function ProjectsIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      <rect x="8" y="10" width="14" height="12" stroke="currentColor" strokeWidth="2.2" />
-      <rect x="26" y="10" width="14" height="12" stroke="currentColor" strokeWidth="2.2" />
-      <rect x="8" y="26" width="14" height="12" stroke="currentColor" strokeWidth="2.2" />
-      <rect x="26" y="26" width="14" height="12" stroke="currentColor" strokeWidth="2.2" />
-    </svg>
-  );
+  return <Glyph><path d="M5.5 3h4A1.5 1.5 0 0 1 11 4.5v5A1.5 1.5 0 0 1 9.5 11h-4A2.5 2.5 0 0 1 3 8.5v-3A2.5 2.5 0 0 1 5.5 3Zm9 0h4A2.5 2.5 0 0 1 21 5.5v3a2.5 2.5 0 0 1-2.5 2.5h-4A1.5 1.5 0 0 1 13 9.5v-5A1.5 1.5 0 0 1 14.5 3Zm-9 10h4a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 9.5 21h-4A2.5 2.5 0 0 1 3 18.5v-3A2.5 2.5 0 0 1 5.5 13Zm9 0h4a2.5 2.5 0 0 1 2.5 2.5v3a2.5 2.5 0 0 1-2.5 2.5h-4a1.5 1.5 0 0 1-1.5-1.5v-5a1.5 1.5 0 0 1 1.5-1.5Z" /></Glyph>;
 }
 export function HomeIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-      <path d="M8 22 L24 10 L40 22 V40 H30 V28 H18 V40 H8Z" stroke="currentColor" strokeWidth="2.2" />
-    </svg>
-  );
+  return <Glyph><path fillRule="evenodd" d="M10.2 3.1a3 3 0 0 1 3.6 0l6 4.5A3 3 0 0 1 21 10v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-8a3 3 0 0 1 1.2-2.4l6-4.5ZM9 15a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2H9Z" /></Glyph>;
+}
+export function SettingsIcon() {
+  return <Glyph><path fillRule="evenodd" d="M10.3 2.5h3.4l.6 2.5c.5.2 1 .5 1.5.8l2.4-.7 1.7 3-1.8 1.7a7 7 0 0 1 0 1.8l1.8 1.7-1.7 3-2.4-.7c-.5.3-1 .6-1.5.8l-.6 2.5h-3.4l-.6-2.5c-.5-.2-1-.5-1.5-.8l-2.4.7-1.7-3 1.8-1.7a7 7 0 0 1 0-1.8L4.1 8.1l1.7-3 2.4.7c.5-.3 1-.6 1.5-.8l.6-2.5ZM12 13.8a3.1 3.1 0 1 0 0-6.2 3.1 3.1 0 0 0 0 6.2Z" transform="translate(0 1.3)" /></Glyph>;
+}
+export function ExitIcon() {
+  return <Glyph><path fillRule="evenodd" d="M6.5 3H12a1 1 0 1 1 0 2H6.5A1.5 1.5 0 0 0 5 6.5v11A1.5 1.5 0 0 0 6.5 19H12a1 1 0 1 1 0 2H6.5A3.5 3.5 0 0 1 3 17.5v-11A3.5 3.5 0 0 1 6.5 3Zm9.3 4.8a1 1 0 0 1 1.4 0l3.5 3.5a1 1 0 0 1 0 1.4l-3.5 3.5a1 1 0 0 1-1.4-1.4l1.8-1.8H10a1 1 0 1 1 0-2h7.6l-1.8-1.8a1 1 0 0 1 0-1.4Z" /></Glyph>;
 }
 
 export var MODULES = [

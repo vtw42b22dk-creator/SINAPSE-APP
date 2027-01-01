@@ -8,6 +8,7 @@ import * as wishlistStore from "../lib/wishlistStore";
 import * as financeStore from "../lib/financeStore";
 import { DOC_RECENT_CSS } from "../lib/pageMotion";
 import { PageLoader } from "../components/PageLoader";
+import { tint } from "../lib/theme";
 import { HubBack, HUB_BACK_CSS } from "../components/HubBack";
 import { onSync } from "../lib/syncEvents";
 
@@ -138,7 +139,7 @@ function NodeCircle(props) {
   var mobile = !!props.mobile;
 
   var r = node.isChild ? 28 : 40;
-  var c = node.color;
+  var c = tint(node.color);
   var editing = editId === node.id;
   var iref = useRef(null);
   var labS = useState(node.label); var lab = labS[0], setLab = labS[1];
@@ -173,7 +174,7 @@ function NodeCircle(props) {
         strokeDasharray={isConn?"5 3":"none"}>
         {isConn && <animate attributeName="stroke-dashoffset" from="0" to="-16" dur="1s" repeatCount="indefinite"/>}
       </circle>
-      <circle cx={node.x} cy={node.y} r={r} fill="#141416" stroke={isSel?"rgba(255,255,255,0.14)":"rgba(255,255,255,0.07)"} strokeWidth={isSel?1.4:1}
+      <circle cx={node.x} cy={node.y} r={r} fill="#17181A" stroke={isSel?"rgba(255,255,255,0.14)":"rgba(255,255,255,0.07)"} strokeWidth={isSel?1.4:1}
         style={{transition:"all 0.3s ease"}}/>
       <circle cx={node.x} cy={node.y} r={r-1} fill={c} opacity={isSel?0.12:0.07}/>
       {editing ? (
@@ -181,11 +182,11 @@ function NodeCircle(props) {
           <input ref={iref} value={lab} onChange={function(e){setLab(e.target.value);}}
             onBlur={function(){props.onCommit(node.id,lab);}}
             onKeyDown={function(e){if(e.key==="Enter")props.onCommit(node.id,lab);if(e.key==="Escape")props.onCommit(node.id,node.label);}}
-            style={{width:"100%",height:"100%",background:"#0E0E10",border:"1px solid rgba(255,255,255,0.14)",borderRadius:mobile?12:8,color:"#EDEDEF",fontSize:mobile?16:11,textAlign:"center",padding:mobile?"7px 10px":"5px 8px",fontFamily:"'Manrope',sans-serif",outline:"none"}}/>
+            style={{width:"100%",height:"100%",background:"#111214",border:"1px solid rgba(255,255,255,0.14)",borderRadius:mobile?12:8,color:"#F3F3F5",fontSize:mobile?16:11,textAlign:"center",padding:mobile?"7px 10px":"5px 8px",fontFamily:"var(--font)",outline:"none"}}/>
         </foreignObject>
       ) : (
-        <text x={node.x} textAnchor="middle" fill={isSel?"#EDEDEF":"#A0A0A8"} fontSize={node.isChild?9:11}
-          fontFamily="'Manrope',sans-serif" fontWeight="500" style={{pointerEvents:"none",userSelect:"none"}}>
+        <text x={node.x} textAnchor="middle" fill={isSel?"#F3F3F5":"#A2A2AB"} fontSize={node.isChild?9:11}
+          fontFamily="var(--font)" fontWeight="500" style={{pointerEvents:"none",userSelect:"none"}}>
           {lines.map(function(line, i) {
             var totalH = lines.length * (node.isChild ? 11 : 13);
             var startY = node.y - totalH / 2 + (node.isChild ? 7 : 8);
@@ -195,15 +196,15 @@ function NodeCircle(props) {
       )}
       {fc > 0 && (
         <g>
-          <circle cx={node.x+r*0.62} cy={node.y-r*0.62} r={8} fill="#141416" stroke="rgba(255,255,255,0.14)" strokeWidth="0.8"/>
-          <text x={node.x+r*0.62} y={node.y-r*0.62+0.5} textAnchor="middle" dominantBaseline="central" fill="#A0A0A8" fontSize="7" fontFamily="'Manrope',sans-serif" fontWeight="600">{fc}</text>
+          <circle cx={node.x+r*0.62} cy={node.y-r*0.62} r={8} fill="#17181A" stroke="rgba(255,255,255,0.14)" strokeWidth="0.8"/>
+          <text x={node.x+r*0.62} y={node.y-r*0.62+0.5} textAnchor="middle" dominantBaseline="central" fill="#A2A2AB" fontSize="7" fontFamily="var(--font)" fontWeight="600">{fc}</text>
         </g>
       )}
       {node.notes && node.notes.length > 0 && <circle cx={node.x-r*0.62} cy={node.y-r*0.62} r={4} fill={c} opacity="0.72"/>}
       {hasHid && (
         <g>
-          <circle cx={node.x} cy={node.y+r+14} r={10} fill="#141416" stroke="rgba(255,255,255,0.14)" strokeWidth="1" strokeDasharray="4 2.5"/>
-          <text x={node.x} y={node.y+r+15} textAnchor="middle" dominantBaseline="central" fill="#A0A0A8" fontSize="10" fontFamily="'Manrope',sans-serif">{"\u2026"}</text>
+          <circle cx={node.x} cy={node.y+r+14} r={10} fill="#17181A" stroke="rgba(255,255,255,0.14)" strokeWidth="1" strokeDasharray="4 2.5"/>
+          <text x={node.x} y={node.y+r+15} textAnchor="middle" dominantBaseline="central" fill="#A2A2AB" fontSize="10" fontFamily="var(--font)">{"\u2026"}</text>
         </g>
       )}
     </g>
@@ -217,7 +218,7 @@ function TBtn(props) {
   return (
     <button onClick={props.onClick} title={props.title}
       onMouseEnter={function(){setHov(true);}} onMouseLeave={function(){setHov(false);}}
-      style={{width:sz,height:sz,borderRadius:props.small?10:12,border:"1px solid "+(props.active||hov?"rgba(255,255,255,0.14)":"rgba(255,255,255,0.07)"),background:props.active?"#1A1A1D":hov?"#1A1A1D":"#141416",color:props.active||hov?"#EDEDEF":"#6E6E76",fontSize:props.small?13:16,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",transition:"all 0.2s",flexShrink:0,fontFamily:"'Manrope',sans-serif"}}>
+      style={{width:sz,height:sz,borderRadius:props.small?10:12,border:"1px solid "+(props.active||hov?"rgba(255,255,255,0.14)":"rgba(255,255,255,0.07)"),background:props.active?"#1D1E21":hov?"#1D1E21":"#17181A",color:props.active||hov?"#F3F3F5":"#8A8A94",fontSize:props.small?13:16,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",transition:"all 0.2s",flexShrink:0,fontFamily:"var(--font)"}}>
       {props.children}
     </button>
   );
@@ -228,12 +229,12 @@ function mobileActionStyle(color) {
     minHeight: 48,
     borderRadius: 12,
     border: "1px solid rgba(255,255,255,0.07)",
-    background: "#1A1A1D",
-    color: color === "#ffffff" ? "#6E6E76" : "#EDEDEF",
+    background: "#1D1E21",
+    color: color === "#ffffff" ? "#8A8A94" : "#F3F3F5",
     fontSize: 12,
     padding: "8px 2px",
     whiteSpace: "nowrap",
-    fontFamily: "'Manrope',sans-serif",
+    fontFamily: "var(--font)",
     cursor: "pointer",
   };
 }
@@ -249,19 +250,19 @@ function CtxMenu(props) {
   }, [props.x, props.y]);
 
   return (
-    <div ref={ref} data-no-canvas-zoom style={props.mobile ? {position:"fixed",left:12,right:12,bottom:12,zIndex:96,background:"#141416",border:"1px solid rgba(255,255,255,0.07)",borderRadius:22,padding:10,boxShadow:"0 16px 48px rgba(0,0,0,0.55)",animation:"slideUp 0.18s cubic-bezier(0.2,0,0,1)"} : {position:"fixed",left:pos.x,top:pos.y,zIndex:60,background:"#141416",border:"1px solid rgba(255,255,255,0.07)",borderRadius:16,padding:8,boxShadow:"0 16px 48px rgba(0,0,0,0.55)",minWidth:190,animation:"ctxIn 0.15s cubic-bezier(0.2,0,0,1)"}}
+    <div ref={ref} data-no-canvas-zoom style={props.mobile ? {position:"fixed",left:12,right:12,bottom:12,zIndex:96,background:"#17181A",border:"1px solid rgba(255,255,255,0.07)",borderRadius:22,padding:10,boxShadow:"0 16px 48px rgba(0,0,0,0.55)",animation:"slideUp 0.18s cubic-bezier(0.2,0,0,1)"} : {position:"fixed",left:pos.x,top:pos.y,zIndex:60,background:"#17181A",border:"1px solid rgba(255,255,255,0.07)",borderRadius:16,padding:8,boxShadow:"0 16px 48px rgba(0,0,0,0.55)",minWidth:190,animation:"ctxIn 0.15s cubic-bezier(0.2,0,0,1)"}}
       onClick={function(e){e.stopPropagation();}} onContextMenu={function(e){e.preventDefault();}}>
       {props.items.map(function(it,i) {
         if (it.sep) return <div key={i} style={{height:1,background:"rgba(255,255,255,0.07)",margin:"5px 12px"}}/>;
         return (
           <button key={i} onClick={function(){it.action();props.onClose();}}
             style={{display:"flex",alignItems:"center",gap:11,width:"100%",padding:props.mobile?"14px 15px":"11px 14px",
-              background:it.hl?"#1A1A1D":"transparent",
+              background:it.hl?"#1D1E21":"transparent",
               border:it.hl?"1px solid rgba(255,255,255,0.07)":"1px solid transparent",
-              borderRadius:12,color:it.danger?"#C08C8C":it.hl?"#EDEDEF":"#A0A0A8",
-              fontSize:props.mobile?15:13,fontFamily:"'Manrope',sans-serif",fontWeight:it.hl?500:400,textAlign:"left",cursor:"pointer",transition:"all 0.15s"}}
-            onMouseEnter={function(e){if(!it.hl)e.currentTarget.style.background="#1A1A1D";}}
-            onMouseLeave={function(e){e.currentTarget.style.background=it.hl?"#1A1A1D":"transparent";}}>
+              borderRadius:12,color:it.danger?"#F2778A":it.hl?"#F3F3F5":"#A2A2AB",
+              fontSize:props.mobile?15:13,fontFamily:"var(--font)",fontWeight:it.hl?500:400,textAlign:"left",cursor:"pointer",transition:"all 0.15s"}}
+            onMouseEnter={function(e){if(!it.hl)e.currentTarget.style.background="#1D1E21";}}
+            onMouseLeave={function(e){e.currentTarget.style.background=it.hl?"#1D1E21":"transparent";}}>
             <span style={{fontSize:15,width:22,textAlign:"center"}}>{it.icon}</span>
             <span>{it.label}</span>
           </button>
@@ -287,12 +288,12 @@ function SearchBar(props) {
 
   return (
     <div style={{position:"fixed",top:0,left:0,right:0,bottom:0,zIndex:70,background:"rgba(0,0,0,0.7)",display:"flex",alignItems:"flex-start",justifyContent:"center",paddingTop:"15vh"}} onClick={props.onClose} data-no-canvas-zoom>
-      <div style={{width:"min(500px,90vw)",background:"#141416",border:"1px solid rgba(255,255,255,0.07)",borderRadius:20,overflow:"hidden",boxShadow:"0 16px 48px rgba(0,0,0,0.55)",animation:"searchIn 0.2s cubic-bezier(0.2,0,0,1)"}} onClick={function(e){e.stopPropagation();}}>
+      <div style={{width:"min(500px,90vw)",background:"#17181A",border:"1px solid rgba(255,255,255,0.07)",borderRadius:20,overflow:"hidden",boxShadow:"0 16px 48px rgba(0,0,0,0.55)",animation:"searchIn 0.2s cubic-bezier(0.2,0,0,1)"}} onClick={function(e){e.stopPropagation();}}>
         <div style={{display:"flex",alignItems:"center",padding:"16px 20px",gap:12,borderBottom:"1px solid rgba(255,255,255,0.07)"}}>
-          <span style={{fontSize:16,color:"#6E6E76"}}>&#128269;</span>
+          <span style={{fontSize:16,color:"#8A8A94"}}>&#128269;</span>
           <input ref={ref} value={q} onChange={function(e){setQ(e.target.value);}} placeholder="Procurar sinapses..."
-            style={{flex:1,background:"none",border:"none",color:"#EDEDEF",fontSize:15,fontFamily:"'Manrope',sans-serif",outline:"none"}}/>
-          <button onClick={props.onClose} style={{background:"#1A1A1D",border:"1px solid rgba(255,255,255,0.07)",borderRadius:8,color:"#6E6E76",fontSize:10,padding:"4px 8px",cursor:"pointer",fontFamily:"'Manrope',sans-serif"}}>ESC</button>
+            style={{flex:1,background:"none",border:"none",color:"#F3F3F5",fontSize:15,fontFamily:"var(--font)",outline:"none"}}/>
+          <button onClick={props.onClose} style={{background:"#1D1E21",border:"1px solid rgba(255,255,255,0.07)",borderRadius:8,color:"#8A8A94",fontSize: 12,padding:"4px 8px",cursor:"pointer",fontFamily:"var(--font)"}}>ESC</button>
         </div>
         {results.length > 0 && (
           <div data-scrollable style={{maxHeight:320,overflow:"auto",padding:8}}>
@@ -300,14 +301,14 @@ function SearchBar(props) {
               return (
                 <button key={n.id} onClick={function(){props.onSelect(n.id);props.onClose();}}
                   style={{display:"flex",alignItems:"center",gap:12,width:"100%",padding:"12px 14px",background:"transparent",border:"none",borderRadius:12,cursor:"pointer",transition:"background 0.15s",textAlign:"left"}}
-                  onMouseEnter={function(e){e.currentTarget.style.background="#1A1A1D";}}
+                  onMouseEnter={function(e){e.currentTarget.style.background="#1D1E21";}}
                   onMouseLeave={function(e){e.currentTarget.style.background="transparent";}}>
-                  <div style={{width:8,height:8,borderRadius:"50%",background:n.color,opacity:0.7,flexShrink:0}}/>
+                  <div style={{width:8,height:8,borderRadius:"50%",background:tint(n.color),opacity:0.7,flexShrink:0}}/>
                   <div style={{minWidth:0,flex:1}}>
-                    <p style={{fontSize:13,color:"#EDEDEF",fontFamily:"'Manrope',sans-serif",fontWeight:500,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",margin:0}}>{n.label||"Sem nome"}</p>
-                    {n.notes && n.notes.length > 0 && <p style={{fontSize:11,color:"#6E6E76",marginTop:2,fontFamily:"'Manrope',sans-serif",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",margin:0}}>{n.notes.slice(0,60)}</p>}
+                    <p style={{fontSize:13,color:"#F3F3F5",fontFamily:"var(--font)",fontWeight:500,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",margin:0}}>{n.label||"Sem nome"}</p>
+                    {n.notes && n.notes.length > 0 && <p style={{fontSize: 12,color:"#8A8A94",marginTop:2,fontFamily:"var(--font)",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",margin:0}}>{n.notes.slice(0,60)}</p>}
                   </div>
-                  <span style={{marginLeft:"auto",fontSize:10,color:"#6E6E76",fontFamily:"'Manrope',sans-serif",flexShrink:0}}>{n.isChild?"filho":"raiz"}</span>
+                  <span style={{marginLeft:"auto",fontSize: 12,color:"#8A8A94",fontFamily:"var(--font)",flexShrink:0}}>{n.isChild?"filho":"raiz"}</span>
                 </button>
               );
             })}
@@ -315,7 +316,7 @@ function SearchBar(props) {
         )}
         {q.length > 0 && results.length === 0 && (
           <div style={{padding:"24px 20px",textAlign:"center"}}>
-            <p style={{fontSize:12,color:"#6E6E76",fontFamily:"'Manrope',sans-serif",margin:0}}>Nenhuma sinapse encontrada</p>
+            <p style={{fontSize:12,color:"#8A8A94",fontFamily:"var(--font)",margin:0}}>Nenhuma sinapse encontrada</p>
           </div>
         )}
       </div>
@@ -499,24 +500,24 @@ function DocPanel(props) {
   var nodeTasks = tasks.filter(function(t){return t.synapse_node_id===node.id;});
 
   function actionButton(label, icon, onClick, strong) {
-    return <button onClick={onClick} style={{border:"1px solid "+(strong?"rgba(255,255,255,0.14)":"rgba(255,255,255,0.07)"),background:strong?"#1A1A1D":"#141416",color:strong?"#EDEDEF":"#A0A0A8",borderRadius:12,padding:"10px 12px",minHeight:isMobile?44:0,fontSize:12,fontFamily:"'Manrope',sans-serif",cursor:"pointer",display:"flex",alignItems:"center",gap:8,justifyContent:"center"}}><span>{icon}</span>{label}</button>;
+    return <button onClick={onClick} style={{border:"1px solid "+(strong?"rgba(255,255,255,0.14)":"rgba(255,255,255,0.07)"),background:strong?"#1D1E21":"#17181A",color:strong?"#F3F3F5":"#A2A2AB",borderRadius:12,padding:"10px 12px",minHeight:isMobile?44:0,fontSize:12,fontFamily:"var(--font)",cursor:"pointer",display:"flex",alignItems:"center",gap:8,justifyContent:"center"}}><span>{icon}</span>{label}</button>;
   }
   function tabBtn(key, icon, label, count) {
     var active = tab === key;
-    return <button onClick={function(){setTab(key);}} style={{border:"1px solid "+(active?"rgba(255,255,255,0.14)":"rgba(255,255,255,0.07)"),background:active?"#1A1A1D":"#141416",color:active?"#EDEDEF":"#6E6E76",borderRadius:14,padding:isMobile?"10px 6px":"10px 14px",minHeight:isMobile?44:0,fontSize:isMobile?10:11,fontFamily:"'Manrope',sans-serif",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:4,whiteSpace:"nowrap",overflow:"hidden",minWidth:0}}><span style={{fontSize:14,flexShrink:0}}>{icon}</span><span style={{overflow:"hidden",textOverflow:"ellipsis"}}>{label}</span><span style={{opacity:0.45,flexShrink:0}}>{count}</span></button>;
+    return <button onClick={function(){setTab(key);}} style={{border:"1px solid "+(active?"rgba(255,255,255,0.14)":"rgba(255,255,255,0.07)"),background:active?"#1D1E21":"#17181A",color:active?"#F3F3F5":"#8A8A94",borderRadius:14,padding:isMobile?"10px 6px":"10px 14px",minHeight:isMobile?44:0,fontSize:isMobile?10:11,fontFamily:"var(--font)",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:4,whiteSpace:"nowrap",overflow:"hidden",minWidth:0}}><span style={{fontSize:14,flexShrink:0}}>{icon}</span><span style={{overflow:"hidden",textOverflow:"ellipsis"}}>{label}</span><span style={{opacity:0.45,flexShrink:0}}>{count}</span></button>;
   }
   function emptyState(icon, text) {
-    return <div style={{minHeight:170,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:12,textAlign:"center",border:"1px dashed rgba(255,255,255,0.07)",borderRadius:18,background:"#141416"}}><div style={{width:58,height:58,borderRadius:20,background:"#1A1A1D",display:"flex",alignItems:"center",justifyContent:"center",fontSize:26}}>{icon}</div><p style={{fontSize:13,color:"#6E6E76",lineHeight:1.6,margin:0}}>{text}</p></div>;
+    return <div style={{minHeight:170,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:12,textAlign:"center",border:"1px dashed rgba(255,255,255,0.07)",borderRadius:18,background:"#17181A"}}><div style={{width:58,height:58,borderRadius:20,background:"#1D1E21",display:"flex",alignItems:"center",justifyContent:"center",fontSize:26}}>{icon}</div><p style={{fontSize:13,color:"#8A8A94",lineHeight:1.6,margin:0}}>{text}</p></div>;
   }
   function fileCard(f, compact) {
     var isPinned = pinned.find(function(p){return p.id===f.id;});
     return (
-      <div key={f.id} style={{borderRadius:16,overflow:"hidden",border:"1px solid rgba(255,255,255,0.07)",background:"#141416"}}>
-        {f.type==="image" ? <img src={f.url||f.data} alt={f.name} style={{width:"100%",height:compact?70:118,objectFit:"cover",display:"block"}}/> : <div style={{height:compact?70:118,display:"flex",alignItems:"center",justifyContent:"center",background:"#1A1A1D",fontSize:32}}>{f.type==="pdf"?"PDF":"📄"}</div>}
+      <div key={f.id} style={{borderRadius:16,overflow:"hidden",border:"1px solid rgba(255,255,255,0.07)",background:"#17181A"}}>
+        {f.type==="image" ? <img src={f.url||f.data} alt={f.name} style={{width:"100%",height:compact?70:118,objectFit:"cover",display:"block"}}/> : <div style={{height:compact?70:118,display:"flex",alignItems:"center",justifyContent:"center",background:"#1D1E21",fontSize:32}}>{f.type==="pdf"?"PDF":"📄"}</div>}
         <div style={{padding:"10px 12px",display:"flex",alignItems:"center",gap:8}}>
-          <a href={f.url||f.data} target="_blank" rel="noopener noreferrer" download={f.name} style={{flex:1,minWidth:0,color:"#A0A0A8",fontSize:11.5,textDecoration:"none",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{f.name}</a>
-          <button onClick={function(){togglePin(f);}} title="Favorito" style={{background:"none",border:"none",fontSize:13,cursor:"pointer",color:isPinned?"#C4A57C":"#6E6E76"}}>&#9733;</button>
-          <button onClick={function(){rmFile(f.id);}} title="Apagar" style={{background:"none",border:"none",fontSize:12,cursor:"pointer",color:"#6E6E76"}}>&#10005;</button>
+          <a href={f.url||f.data} target="_blank" rel="noopener noreferrer" download={f.name} style={{flex:1,minWidth:0,color:"#A2A2AB",fontSize:11.5,textDecoration:"none",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{f.name}</a>
+          <button onClick={function(){togglePin(f);}} title="Favorito" style={{background:"none",border:"none",fontSize:13,cursor:"pointer",color:isPinned?"#F0B75E":"#8A8A94"}}>&#9733;</button>
+          <button onClick={function(){rmFile(f.id);}} title="Apagar" style={{background:"none",border:"none",fontSize:12,cursor:"pointer",color:"#8A8A94"}}>&#10005;</button>
         </div>
       </div>
     );
@@ -527,17 +528,17 @@ function DocPanel(props) {
     var kind = f.type === "image" ? "Imagem" : f.type === "pdf" ? "PDF" : "Doc";
     var when = f.ts ? new Date(f.ts).toLocaleString("pt-PT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
     return (
-      <div key={f.id} className={recent ? "doc-recent-row" : ""} style={{display:"grid",gridTemplateColumns:isMobile?"1fr auto":"minmax(0,1fr) 90px 110px auto",gap:10,alignItems:"center",padding:"12px 14px",borderRadius:14,border:"1px solid "+(recent?"rgba(196,165,124,0.28)":"rgba(255,255,255,0.07)"),background:recent?"rgba(196,165,124,0.06)":"#141416",transition:"border-color .35s ease, background .35s ease"}}>
+      <div key={f.id} className={recent ? "doc-recent-row" : ""} style={{display:"grid",gridTemplateColumns:isMobile?"1fr auto":"minmax(0,1fr) 90px 110px auto",gap:10,alignItems:"center",padding:"12px 14px",borderRadius:14,border:"1px solid "+(recent?"rgba(240,183,94,0.28)":"rgba(255,255,255,0.07)"),background:recent?"rgba(240,183,94,0.06)":"#17181A",transition:"border-color .35s ease, background .35s ease"}}>
         <div style={{minWidth:0,display:"flex",alignItems:"center",gap:10}}>
-          <span style={{fontSize:10,fontFamily:"'Manrope',sans-serif",color:"#6E6E76",flexShrink:0}}>{kind}</span>
-          <a href={f.url||f.data} target="_blank" rel="noopener noreferrer" download={f.name} style={{color:"#EDEDEF",fontSize:13,textDecoration:"none",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",minWidth:0,flex:1}}>{f.name}</a>
-          {recent ? <span style={{fontSize:9,padding:"2px 7px",borderRadius:999,background:"rgba(196,165,124,0.12)",color:"#C4A57C",fontFamily:"'Manrope',sans-serif",flexShrink:0}}>Recente</span> : null}
+          <span style={{fontSize: 12,fontFamily:"var(--font)",color:"#8A8A94",flexShrink:0}}>{kind}</span>
+          <a href={f.url||f.data} target="_blank" rel="noopener noreferrer" download={f.name} style={{color:"#F3F3F5",fontSize:13,textDecoration:"none",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",minWidth:0,flex:1}}>{f.name}</a>
+          {recent ? <span style={{fontSize: 12,padding:"2px 7px",borderRadius:999,background:"rgba(240,183,94,0.12)",color:"#F0B75E",fontFamily:"var(--font)",flexShrink:0}}>Recente</span> : null}
         </div>
-        {!isMobile && <span style={{fontSize:10,color:"#6E6E76",fontFamily:"'Manrope',sans-serif"}}>{when}</span>}
-        {!isMobile && <span style={{fontSize:10,color:"#6E6E76"}}>{f.folderId ? "Pasta" : "Geral"}</span>}
+        {!isMobile && <span style={{fontSize: 12,color:"#8A8A94",fontFamily:"var(--font)"}}>{when}</span>}
+        {!isMobile && <span style={{fontSize: 12,color:"#8A8A94"}}>{f.folderId ? "Pasta" : "Geral"}</span>}
         <div style={{display:"flex",gap:4,justifyContent:"flex-end",flexShrink:0}}>
-          <button onClick={function(){togglePin(f);}} style={{background:"none",border:"none",fontSize:16,cursor:"pointer",color:isPinned?"#C4A57C":"#6E6E76",width:isMobile?44:32,height:isMobile?44:32}}>&#9733;</button>
-          <button onClick={function(){rmFile(f.id);}} style={{background:"none",border:"none",fontSize:14,cursor:"pointer",color:"#6E6E76",width:isMobile?44:32,height:isMobile?44:32}}>&#10005;</button>
+          <button onClick={function(){togglePin(f);}} style={{background:"none",border:"none",fontSize:16,cursor:"pointer",color:isPinned?"#F0B75E":"#8A8A94",width:isMobile?44:32,height:isMobile?44:32}}>&#9733;</button>
+          <button onClick={function(){rmFile(f.id);}} style={{background:"none",border:"none",fontSize:14,cursor:"pointer",color:"#8A8A94",width:isMobile?44:32,height:isMobile?44:32}}>&#10005;</button>
         </div>
       </div>
     );
@@ -549,34 +550,34 @@ function DocPanel(props) {
   function linkCard(l) {
     var isPinned = pinned.find(function(p){return p.id===l.id;});
     return (
-      <div key={l.id} style={{display:"flex",alignItems:"center",gap:12,padding:"12px 14px",borderRadius:14,border:"1px solid rgba(255,255,255,0.07)",background:"#141416"}}>
-        <div style={{width:34,height:34,borderRadius:12,background:"#1A1A1D",display:"flex",alignItems:"center",justifyContent:"center",color:"#A0A0A8"}}>&#128279;</div>
-        <a href={l.url} target="_blank" rel="noopener noreferrer" style={{flex:1,minWidth:0,textDecoration:"none"}}><p style={{margin:0,color:"#EDEDEF",fontSize:13,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{l.title}</p><p style={{margin:"2px 0 0",color:"#6E6E76",fontSize:10,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{l.url}</p></a>
-        <button onClick={function(){togglePin({id:l.id,type:"link",name:l.title});}} style={{background:"none",border:"none",fontSize:13,cursor:"pointer",color:isPinned?"#C4A57C":"#6E6E76"}}>&#9733;</button>
-        <button onClick={function(){rmLink(l.id);}} style={{background:"none",border:"none",fontSize:12,cursor:"pointer",color:"#6E6E76"}}>&#10005;</button>
+      <div key={l.id} style={{display:"flex",alignItems:"center",gap:12,padding:"12px 14px",borderRadius:14,border:"1px solid rgba(255,255,255,0.07)",background:"#17181A"}}>
+        <div style={{width:34,height:34,borderRadius:12,background:"#1D1E21",display:"flex",alignItems:"center",justifyContent:"center",color:"#A2A2AB"}}>&#128279;</div>
+        <a href={l.url} target="_blank" rel="noopener noreferrer" style={{flex:1,minWidth:0,textDecoration:"none"}}><p style={{margin:0,color:"#F3F3F5",fontSize:13,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{l.title}</p><p style={{margin:"2px 0 0",color:"#8A8A94",fontSize: 12,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{l.url}</p></a>
+        <button onClick={function(){togglePin({id:l.id,type:"link",name:l.title});}} style={{background:"none",border:"none",fontSize:13,cursor:"pointer",color:isPinned?"#F0B75E":"#8A8A94"}}>&#9733;</button>
+        <button onClick={function(){rmLink(l.id);}} style={{background:"none",border:"none",fontSize:12,cursor:"pointer",color:"#8A8A94"}}>&#10005;</button>
       </div>
     );
   }
 
   return (
     <div data-no-canvas-zoom onClick={props.onClose} style={{position:"fixed",inset:0,zIndex:160,background:"rgba(0,0,0,0.8)",display:"flex",alignItems:isMobile?"stretch":"center",justifyContent:"center",padding:isMobile?0:(isTablet?14:22)}}>
-      <div onClick={function(e){e.stopPropagation();}} style={{width:isMobile?"100%":(isTablet?"95vw":"min(1060px,92vw)"),height:isMobile?"100%":(isTablet?"90vh":"min(760px,86vh)"),maxHeight:isMobile?"100dvh":undefined,borderRadius:isMobile?0:28,overflow:"hidden",border:isMobile?"none":"1px solid rgba(255,255,255,0.07)",background:"#0E0E10",boxShadow:"0 16px 48px rgba(0,0,0,0.55)",display:"flex",flexDirection:"column",animation:"searchIn 0.22s cubic-bezier(0.2,0,0,1)",paddingTop:isMobile?"env(safe-area-inset-top)":0,paddingBottom:isMobile?"env(safe-area-inset-bottom)":0}}>
-        <div style={{padding:isMobile?"18px 16px":"24px 26px 20px",background:"#0E0E10",borderBottom:"1px solid rgba(255,255,255,0.07)"}}>
+      <div onClick={function(e){e.stopPropagation();}} style={{width:isMobile?"100%":(isTablet?"95vw":"min(1060px,92vw)"),height:isMobile?"100%":(isTablet?"90vh":"min(760px,86vh)"),maxHeight:isMobile?"100dvh":undefined,borderRadius:isMobile?0:28,overflow:"hidden",border:isMobile?"none":"1px solid rgba(255,255,255,0.07)",background:"#111214",boxShadow:"0 16px 48px rgba(0,0,0,0.55)",display:"flex",flexDirection:"column",animation:"searchIn 0.22s cubic-bezier(0.2,0,0,1)",paddingTop:isMobile?"env(safe-area-inset-top)":0,paddingBottom:isMobile?"env(safe-area-inset-bottom)":0}}>
+        <div style={{padding:isMobile?"18px 16px":"24px 26px 20px",background:"#111214",borderBottom:"1px solid rgba(255,255,255,0.07)"}}>
           <div style={{display:"flex",alignItems:"flex-start",gap:16}}>
-            <div style={{width:54,height:54,borderRadius:20,background:"#1A1A1D",border:"1px solid rgba(255,255,255,0.07)",display:"flex",alignItems:"center",justifyContent:"center",color:"#A0A0A8",fontSize:23,flexShrink:0}}>&#10022;</div>
+            <div style={{width:54,height:54,borderRadius:20,background:"#1D1E21",border:"1px solid rgba(255,255,255,0.07)",display:"flex",alignItems:"center",justifyContent:"center",color:"#A2A2AB",fontSize:23,flexShrink:0}}>&#10022;</div>
             <div style={{flex:1,minWidth:0}}>
-              <p style={{margin:"0 0 4px",fontSize:10,fontFamily:"'Manrope',sans-serif",letterSpacing:2,color:"#6E6E76"}}>SINAPSE HUB</p>
-              <h2 style={{margin:0,fontSize:isMobile?20:26,color:"#EDEDEF",fontFamily:"'Manrope',sans-serif",fontWeight:600,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{node.label||"Sem nome"}</h2>
-              <p style={{margin:"8px 0 0",fontSize:12,color:"#6E6E76"}}>{files.length} ficheiro{files.length!==1?"s":""} · {links.length} link{links.length!==1?"s":""} · {notes.length} caracteres em notas</p>
-              {uploadStatus ? <p style={{margin:"6px 0 0",fontSize:11,color:"#A0A0A8"}}>{uploadStatus}</p> : null}
+              <p style={{margin:"0 0 4px",fontSize: 12,fontFamily:"var(--font)",color:"#8A8A94"}}>SINAPSE HUB</p>
+              <h2 style={{margin:0,fontSize:isMobile?20:26,color:"#F3F3F5",fontFamily:"var(--font)",fontWeight: 500,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{node.label||"Sem nome"}</h2>
+              <p style={{margin:"8px 0 0",fontSize:12,color:"#8A8A94"}}>{files.length} ficheiro{files.length!==1?"s":""} · {links.length} link{links.length!==1?"s":""} · {notes.length} caracteres em notas</p>
+              {uploadStatus ? <p style={{margin:"6px 0 0",fontSize: 12,color:"#A2A2AB"}}>{uploadStatus}</p> : null}
             </div>
-            <button onClick={props.onClose} style={{width:isMobile?44:38,height:isMobile?44:38,borderRadius:13,border:"1px solid rgba(255,255,255,0.07)",background:"#141416",color:"#A0A0A8",fontSize:16,cursor:"pointer",flexShrink:0}}>&#10005;</button>
+            <button onClick={props.onClose} style={{width:isMobile?44:38,height:isMobile?44:38,borderRadius:13,border:"1px solid rgba(255,255,255,0.07)",background:"#17181A",color:"#A2A2AB",fontSize:16,cursor:"pointer",flexShrink:0}}>&#10005;</button>
           </div>
           <div style={{display:"grid",gridTemplateColumns:isMobile?"repeat(3,minmax(0,1fr))":"1.2fr repeat(3,0.45fr)",gap:10,marginTop:18}}>
-            <div style={{display:"flex",alignItems:"center",gap:10,padding:"11px 14px",borderRadius:14,background:"#141416",border:"1px solid rgba(255,255,255,0.07)",gridColumn:isMobile?"1 / -1":"auto"}}><span style={{color:"#6E6E76"}}>&#128269;</span><input value={q} onChange={function(e){setQ(e.target.value);}} placeholder="Filtrar ficheiros e links..." style={{flex:1,minWidth:0,background:"transparent",border:"none",outline:"none",color:"#EDEDEF",fontSize:isMobile?16:13,fontFamily:"'Manrope',sans-serif"}}/></div>
-            <div style={{borderRadius:14,background:"#141416",border:"1px solid rgba(255,255,255,0.07)",padding:"10px 12px"}}><p style={{margin:0,fontSize:9,color:"#6E6E76",fontFamily:"'Manrope',sans-serif"}}>FICHEIROS</p><strong style={{fontSize:18,color:"#EDEDEF"}}>{files.length}</strong></div>
-            <div style={{borderRadius:14,background:"#141416",border:"1px solid rgba(255,255,255,0.07)",padding:"10px 12px"}}><p style={{margin:0,fontSize:9,color:"#6E6E76",fontFamily:"'Manrope',sans-serif"}}>LINKS</p><strong style={{fontSize:18,color:"#EDEDEF"}}>{links.length}</strong></div>
-            <div style={{borderRadius:14,background:"#141416",border:"1px solid rgba(255,255,255,0.07)",padding:"10px 12px"}}><p style={{margin:0,fontSize:9,color:"#C4A57C",fontFamily:"'Manrope',sans-serif"}}>FAVORITOS</p><strong style={{fontSize:18,color:"#EDEDEF"}}>{pinned.length}</strong></div>
+            <div style={{display:"flex",alignItems:"center",gap:10,padding:"11px 14px",borderRadius:14,background:"#17181A",border:"1px solid rgba(255,255,255,0.07)",gridColumn:isMobile?"1 / -1":"auto"}}><span style={{color:"#8A8A94"}}>&#128269;</span><input value={q} onChange={function(e){setQ(e.target.value);}} placeholder="Filtrar ficheiros e links..." style={{flex:1,minWidth:0,background:"transparent",border:"none",outline:"none",color:"#F3F3F5",fontSize:isMobile?16:13,fontFamily:"var(--font)"}}/></div>
+            <div style={{borderRadius:14,background:"#17181A",border:"1px solid rgba(255,255,255,0.07)",padding:"10px 12px"}}><p style={{margin:0,fontSize: 12,color:"#8A8A94",fontFamily:"var(--font)"}}>FICHEIROS</p><strong style={{fontSize:18,color:"#F3F3F5"}}>{files.length}</strong></div>
+            <div style={{borderRadius:14,background:"#17181A",border:"1px solid rgba(255,255,255,0.07)",padding:"10px 12px"}}><p style={{margin:0,fontSize: 12,color:"#8A8A94",fontFamily:"var(--font)"}}>LINKS</p><strong style={{fontSize:18,color:"#F3F3F5"}}>{links.length}</strong></div>
+            <div style={{borderRadius:14,background:"#17181A",border:"1px solid rgba(255,255,255,0.07)",padding:"10px 12px"}}><p style={{margin:0,fontSize: 12,color:"#F0B75E",fontFamily:"var(--font)"}}>FAVORITOS</p><strong style={{fontSize:18,color:"#F3F3F5"}}>{pinned.length}</strong></div>
           </div>
         </div>
 
@@ -591,8 +592,8 @@ function DocPanel(props) {
         <div data-scrollable style={{flex:1,overflow:"auto",WebkitOverflowScrolling:"touch",padding:isMobile?"14px":(isTablet?"18px":"20px 22px 24px")}}>
           {tab==="home" && (
             <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1fr",gap:16}}>
-              <div style={{borderRadius:20,border:"1px solid rgba(255,255,255,0.07)",background:"#141416",padding:16}}>
-                <p style={{fontSize:10,fontFamily:"'Manrope',sans-serif",color:"#6E6E76",letterSpacing:1.2,margin:"0 0 12px"}}>AÇÕES RÁPIDAS</p>
+              <div style={{borderRadius:20,border:"1px solid rgba(255,255,255,0.07)",background:"#17181A",padding:16}}>
+                <p style={{fontSize: 12,fontFamily:"var(--font)",color:"#8A8A94",margin:"0 0 12px"}}>AÇÕES RÁPIDAS</p>
                 <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1fr",gap:10}}>
                   {actionButton("Adicionar ficheiros","\uD83D\uDCC4",function(){pickFiles(null);},true)}
                   {actionButton("Novo link","\uD83D\uDD17",function(){setTab("links");setAddingLink(true);},false)}
@@ -600,29 +601,29 @@ function DocPanel(props) {
                   {actionButton("Nova pasta","\uD83D\uDCC1",function(){setTab("files");setAddingFolder(true);},false)}
                 </div>
               </div>
-              <div style={{borderRadius:20,border:"1px solid rgba(255,255,255,0.07)",background:"#141416",padding:16}}>
-                <p style={{fontSize:10,fontFamily:"'Manrope',sans-serif",color:"#6E6E76",letterSpacing:1.2,margin:"0 0 10px"}}>NOTA RÁPIDA</p>
-                <textarea value={notes} onChange={function(e){sync({notes:e.target.value});}} placeholder="Ideias, contexto, próximos passos..." style={{width:"100%",minHeight:isMobile?280:(isTablet?300:230),background:"#0E0E10",border:"1px solid rgba(255,255,255,0.07)",borderRadius:14,color:"#EDEDEF",fontSize:isMobile?16:14.5,lineHeight:1.85,padding:14,resize:"vertical",outline:"none",fontFamily:"'Manrope',sans-serif",boxSizing:"border-box"}}/>
+              <div style={{borderRadius:20,border:"1px solid rgba(255,255,255,0.07)",background:"#17181A",padding:16}}>
+                <p style={{fontSize: 12,fontFamily:"var(--font)",color:"#8A8A94",margin:"0 0 10px"}}>NOTA RÁPIDA</p>
+                <textarea value={notes} onChange={function(e){sync({notes:e.target.value});}} placeholder="Ideias, contexto, próximos passos..." style={{width:"100%",minHeight:isMobile?280:(isTablet?300:230),background:"#111214",border:"1px solid rgba(255,255,255,0.07)",borderRadius:14,color:"#F3F3F5",fontSize:isMobile?16:14.5,lineHeight:1.85,padding:14,resize:"vertical",outline:"none",fontFamily:"var(--font)",boxSizing:"border-box"}}/>
               </div>
-              <div style={{gridColumn:isMobile?"auto":"1 / -1",borderRadius:20,border:"1px solid rgba(255,255,255,0.07)",background:"#141416",padding:16}}>
-                <p style={{fontSize:10,fontFamily:"'Manrope',sans-serif",color:"#C4A57C",letterSpacing:1.2,margin:"0 0 12px"}}>FAVORITOS</p>
+              <div style={{gridColumn:isMobile?"auto":"1 / -1",borderRadius:20,border:"1px solid rgba(255,255,255,0.07)",background:"#17181A",padding:16}}>
+                <p style={{fontSize: 12,fontFamily:"var(--font)",color:"#F0B75E",margin:"0 0 12px"}}>FAVORITOS</p>
                 {quick.length===0 ? emptyState("\u2B50","Marca ficheiros ou links com estrela para aparecerem aqui.") : <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax("+ (isMobile ? "120px" : "150px") +",1fr))",gap:10}}>{quick.map(function(it){return it.url?linkCard(it):fileCard(it,true);})}</div>}
               </div>
-              <div style={{gridColumn:isMobile?"auto":"1 / -1",borderRadius:20,border:"1px solid rgba(255,255,255,0.07)",background:"#141416",padding:16}}>
-                <p style={{fontSize:10,fontFamily:"'Manrope',sans-serif",color:"#6E6E76",letterSpacing:1.2,margin:"0 0 10px"}}>LIGAÇÕES</p>
+              <div style={{gridColumn:isMobile?"auto":"1 / -1",borderRadius:20,border:"1px solid rgba(255,255,255,0.07)",background:"#17181A",padding:16}}>
+                <p style={{fontSize: 12,fontFamily:"var(--font)",color:"#8A8A94",margin:"0 0 10px"}}>LIGAÇÕES</p>
                 {linkedWishlist.length ? linkedWishlist.map(function(l) {
-                  return <div key={"wl-"+l.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:6,fontSize:12}}><span style={{color:"#A0A0A8"}}>Wishlist · {l.title}</span><button onClick={function(){unlinkWishlist(l.id);}} style={{background:"none",border:"none",color:"#6E6E76",cursor:"pointer"}}>×</button></div>;
+                  return <div key={"wl-"+l.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:6,fontSize:12}}><span style={{color:"#A2A2AB"}}>Wishlist · {l.title}</span><button onClick={function(){unlinkWishlist(l.id);}} style={{background:"none",border:"none",color:"#8A8A94",cursor:"pointer"}}>×</button></div>;
                 }) : null}
                 {linkedExpenses.length ? linkedExpenses.map(function(l) {
-                  return <div key={"ex-"+l.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:6,fontSize:12}}><span style={{color:"#A0A0A8"}}>Gasto · {l.title}{l.amount!=null?" · "+Number(l.amount).toFixed(2)+"€":""}</span><button onClick={function(){unlinkExpense(l.id);}} style={{background:"none",border:"none",color:"#6E6E76",cursor:"pointer"}}>×</button></div>;
+                  return <div key={"ex-"+l.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:6,fontSize:12}}><span style={{color:"#A2A2AB"}}>Gasto · {l.title}{l.amount!=null?" · "+Number(l.amount).toFixed(2)+"€":""}</span><button onClick={function(){unlinkExpense(l.id);}} style={{background:"none",border:"none",color:"#8A8A94",cursor:"pointer"}}>×</button></div>;
                 }) : null}
-                {!linkedWishlist.length && !linkedExpenses.length ? <p style={{margin:0,fontSize:11,color:"#6E6E76"}}>Associa itens da wishlist ou gastos abaixo.</p> : null}
+                {!linkedWishlist.length && !linkedExpenses.length ? <p style={{margin:0,fontSize: 12,color:"#8A8A94"}}>Associa itens da wishlist ou gastos abaixo.</p> : null}
                 <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1fr",gap:10,marginTop:12}}>
-                  <select onChange={function(e){var it=wishlistItems.find(function(x){return x.id===e.target.value;}); if(it) linkWishlist(it); e.target.value="";}} style={{background:"#0E0E10",border:"1px solid rgba(255,255,255,0.07)",borderRadius:10,color:"#EDEDEF",padding:"8px",fontSize:11}}>
+                  <select onChange={function(e){var it=wishlistItems.find(function(x){return x.id===e.target.value;}); if(it) linkWishlist(it); e.target.value="";}} style={{background:"#111214",border:"1px solid rgba(255,255,255,0.07)",borderRadius:10,color:"#F3F3F5",padding:"8px",fontSize: 12}}>
                     <option value="">+ Wishlist…</option>
                     {wishlistItems.filter(function(i){return !i.purchased;}).map(function(i){return <option key={i.id} value={i.id}>{i.title}</option>;})}
                   </select>
-                  <select onChange={function(e){var it=expenseItems.find(function(x){return x.id===e.target.value;}); if(it) linkExpense(it); e.target.value="";}} style={{background:"#0E0E10",border:"1px solid rgba(255,255,255,0.07)",borderRadius:10,color:"#EDEDEF",padding:"8px",fontSize:11}}>
+                  <select onChange={function(e){var it=expenseItems.find(function(x){return x.id===e.target.value;}); if(it) linkExpense(it); e.target.value="";}} style={{background:"#111214",border:"1px solid rgba(255,255,255,0.07)",borderRadius:10,color:"#F3F3F5",padding:"8px",fontSize: 12}}>
                     <option value="">+ Gasto…</option>
                     {expenseItems.slice(0,40).map(function(i){return <option key={i.id} value={i.id}>{i.title}</option>;})}
                   </select>
@@ -637,26 +638,26 @@ function DocPanel(props) {
                 onDragLeave={onDragLeaveZone}
                 onDrop={onDropZone}
                 onClick={function(){pickFiles(null);}}
-                style={{marginBottom:16,padding:"28px 16px",borderRadius:20,border:"2px dashed "+(dragOver?"rgba(255,255,255,0.14)":"rgba(255,255,255,0.07)"),background:dragOver?"#1A1A1D":"#141416",textAlign:"center",cursor:"pointer",transition:"border-color .2s, background .2s"}}
+                style={{marginBottom:16,padding:"28px 16px",borderRadius:20,border:"2px dashed "+(dragOver?"rgba(255,255,255,0.14)":"rgba(255,255,255,0.07)"),background:dragOver?"#1D1E21":"#17181A",textAlign:"center",cursor:"pointer",transition:"border-color .2s, background .2s"}}
               >
-                <p style={{margin:0,fontSize:14,color:dragOver?"#EDEDEF":"#A0A0A8"}}>Arrasta PDF ou imagens (JPG, PNG) para aqui</p>
-                <p style={{margin:"8px 0 0",fontSize:11,color:"#6E6E76"}}>ou clica para escolher ficheiros</p>
+                <p style={{margin:0,fontSize:14,color:dragOver?"#F3F3F5":"#A2A2AB"}}>Arrasta PDF ou imagens (JPG, PNG) para aqui</p>
+                <p style={{margin:"8px 0 0",fontSize: 12,color:"#8A8A94"}}>ou clica para escolher ficheiros</p>
               </div>
               <div style={{display:"flex",gap:10,marginBottom:14,flexWrap:"wrap"}}>
                 {actionButton("Adicionar ficheiro","\uD83D\uDCC4",function(){pickFiles(null);},true)}
                 {actionButton("Criar pasta","\uD83D\uDCC1",function(){setAddingFolder(true);},false)}
               </div>
-              <p style={{margin:"0 0 10px",fontSize:10,fontFamily:"'Manrope',sans-serif",color:"#6E6E76",letterSpacing:1}}>DOCUMENTOS · MAIS RECENTES NO TOPO</p>
-              {addingFolder && <div style={{display:"flex",gap:8,marginBottom:14}}><input value={newFolder} onChange={function(e){setNewFolder(e.target.value);}} placeholder="Nome da pasta..." autoFocus onKeyDown={function(e){if(e.key==="Enter")addFolderFn();}} style={{flex:1,background:"#0E0E10",border:"1px solid rgba(255,255,255,0.07)",borderRadius:12,color:"#EDEDEF",fontSize:13,padding:"10px 12px",outline:"none"}}/><button onClick={addFolderFn} style={{background:"#1A1A1D",border:"1px solid rgba(255,255,255,0.14)",borderRadius:12,color:"#EDEDEF",padding:"0 16px",cursor:"pointer"}}>Criar</button></div>}
+              <p style={{margin:"0 0 10px",fontSize: 12,fontFamily:"var(--font)",color:"#8A8A94"}}>DOCUMENTOS · MAIS RECENTES NO TOPO</p>
+              {addingFolder && <div style={{display:"flex",gap:8,marginBottom:14}}><input value={newFolder} onChange={function(e){setNewFolder(e.target.value);}} placeholder="Nome da pasta..." autoFocus onKeyDown={function(e){if(e.key==="Enter")addFolderFn();}} style={{flex:1,background:"#111214",border:"1px solid rgba(255,255,255,0.07)",borderRadius:12,color:"#F3F3F5",fontSize:13,padding:"10px 12px",outline:"none"}}/><button onClick={addFolderFn} style={{background:"#1D1E21",border:"1px solid rgba(255,255,255,0.14)",borderRadius:12,color:"#F3F3F5",padding:"0 16px",cursor:"pointer"}}>Criar</button></div>}
               {allFilesSorted.length ? filesTable(allFilesSorted, "") : emptyState("\uD83D\uDCC4","Adiciona PDF ou imagens (JPG, PNG).")}
               {folders.map(function(folder){
                 var ff = sortDocsRecent(visibleFiles.filter(function(f){return f.folderId===folder.id;}));
                 return <div key={folder.id} style={{marginTop:18}}>
                   <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:10}}>
-                    <p style={{margin:0,fontSize:12,color:"#A0A0A8",fontFamily:"'Manrope',sans-serif"}}>&#128194; {folder.name} <span style={{opacity:0.5}}>{ff.length}</span></p>
+                    <p style={{margin:0,fontSize:12,color:"#A2A2AB",fontFamily:"var(--font)"}}>&#128194; {folder.name} <span style={{opacity:0.5}}>{ff.length}</span></p>
                     <div style={{display:"flex",gap:8}}>
-                      <button onClick={function(){pickFiles(folder.id);}} style={{background:"#1A1A1D",border:"1px solid rgba(255,255,255,0.07)",borderRadius:10,color:"#A0A0A8",padding:"6px 10px",fontSize:10,cursor:"pointer"}}>+ Ficheiro</button>
-                      <button onClick={function(){rmFolder(folder.id);}} style={{background:"none",border:"none",color:"#6E6E76",cursor:"pointer"}}>&#10005;</button>
+                      <button onClick={function(){pickFiles(folder.id);}} style={{background:"#1D1E21",border:"1px solid rgba(255,255,255,0.07)",borderRadius:10,color:"#A2A2AB",padding:"6px 10px",fontSize: 12,cursor:"pointer"}}>+ Ficheiro</button>
+                      <button onClick={function(){rmFolder(folder.id);}} style={{background:"none",border:"none",color:"#8A8A94",cursor:"pointer"}}>&#10005;</button>
                     </div>
                   </div>
                   {filesTable(ff, "Pasta vazia.")}
@@ -666,31 +667,31 @@ function DocPanel(props) {
           )}
           {tab==="links" && (
             <div>
-              <button onClick={function(){setAddingLink(true);}} style={{width:"100%",padding:"12px",background:"#1A1A1D",border:"1px solid rgba(255,255,255,0.07)",borderRadius:14,color:"#EDEDEF",fontSize:13,marginBottom:14,cursor:"pointer"}}>+ Novo link</button>
-              {addingLink && <div style={{background:"#141416",border:"1px solid rgba(255,255,255,0.07)",borderRadius:16,padding:14,marginBottom:14}}><input value={nlt} onChange={function(e){setNlt(e.target.value);}} placeholder="Título" autoFocus style={{width:"100%",boxSizing:"border-box",background:"#0E0E10",border:"1px solid rgba(255,255,255,0.07)",borderRadius:12,color:"#EDEDEF",fontSize:13,padding:"10px 12px",outline:"none",marginBottom:8}}/><input value={newLink} onChange={function(e){setNewLink(e.target.value);}} placeholder="https://..." onKeyDown={function(e){if(e.key==="Enter")addLinkFn();}} style={{width:"100%",boxSizing:"border-box",background:"#0E0E10",border:"1px solid rgba(255,255,255,0.07)",borderRadius:12,color:"#EDEDEF",fontSize:12,padding:"10px 12px",outline:"none",marginBottom:10}}/><div style={{display:"flex",gap:8,justifyContent:"flex-end"}}><button onClick={function(){setAddingLink(false);setNewLink("");setNlt("");}} style={{background:"#141416",border:"1px solid rgba(255,255,255,0.07)",borderRadius:10,color:"#A0A0A8",padding:"8px 12px",cursor:"pointer"}}>Cancelar</button><button onClick={addLinkFn} style={{background:"#1A1A1D",border:"1px solid rgba(255,255,255,0.14)",borderRadius:10,color:"#EDEDEF",padding:"8px 12px",cursor:"pointer"}}>Guardar</button></div></div>}
+              <button onClick={function(){setAddingLink(true);}} style={{width:"100%",padding:"12px",background:"#1D1E21",border:"1px solid rgba(255,255,255,0.07)",borderRadius:14,color:"#F3F3F5",fontSize:13,marginBottom:14,cursor:"pointer"}}>+ Novo link</button>
+              {addingLink && <div style={{background:"#17181A",border:"1px solid rgba(255,255,255,0.07)",borderRadius:16,padding:14,marginBottom:14}}><input value={nlt} onChange={function(e){setNlt(e.target.value);}} placeholder="Título" autoFocus style={{width:"100%",boxSizing:"border-box",background:"#111214",border:"1px solid rgba(255,255,255,0.07)",borderRadius:12,color:"#F3F3F5",fontSize:13,padding:"10px 12px",outline:"none",marginBottom:8}}/><input value={newLink} onChange={function(e){setNewLink(e.target.value);}} placeholder="https://..." onKeyDown={function(e){if(e.key==="Enter")addLinkFn();}} style={{width:"100%",boxSizing:"border-box",background:"#111214",border:"1px solid rgba(255,255,255,0.07)",borderRadius:12,color:"#F3F3F5",fontSize:12,padding:"10px 12px",outline:"none",marginBottom:10}}/><div style={{display:"flex",gap:8,justifyContent:"flex-end"}}><button onClick={function(){setAddingLink(false);setNewLink("");setNlt("");}} style={{background:"#17181A",border:"1px solid rgba(255,255,255,0.07)",borderRadius:10,color:"#A2A2AB",padding:"8px 12px",cursor:"pointer"}}>Cancelar</button><button onClick={addLinkFn} style={{background:"#1D1E21",border:"1px solid rgba(255,255,255,0.14)",borderRadius:10,color:"#F3F3F5",padding:"8px 12px",cursor:"pointer"}}>Guardar</button></div></div>}
               {visibleLinks.length ? <div style={{display:"flex",flexDirection:"column",gap:10}}>{visibleLinks.map(linkCard)}</div> : emptyState("\uD83D\uDD17","Guarda links úteis, pesquisas e referências externas.")}
             </div>
           )}
           {tab==="tasks" && (
             <div>
               <div style={{display:"flex",gap:8,marginBottom:14,flexWrap:isMobile?"wrap":"nowrap"}}>
-                <input value={newTask} onChange={function(e){setNewTask(e.target.value);}} onKeyDown={function(e){if(e.key==="Enter")addNodeTask();}} placeholder="Nova tarefa ligada a este nó..." style={{flex:1,minWidth:isMobile?"100%":180,background:"#0E0E10",border:"1px solid rgba(255,255,255,0.07)",borderRadius:12,color:"#EDEDEF",fontSize:isMobile?16:13,padding:"11px 12px",outline:"none"}}/>
-                <button onClick={addNodeTask} style={{background:"#1A1A1D",border:"1px solid rgba(255,255,255,0.14)",borderRadius:12,color:"#EDEDEF",padding:isMobile?"11px 16px":"0 16px",cursor:"pointer"}}>Adicionar</button>
+                <input value={newTask} onChange={function(e){setNewTask(e.target.value);}} onKeyDown={function(e){if(e.key==="Enter")addNodeTask();}} placeholder="Nova tarefa ligada a este nó..." style={{flex:1,minWidth:isMobile?"100%":180,background:"#111214",border:"1px solid rgba(255,255,255,0.07)",borderRadius:12,color:"#F3F3F5",fontSize:isMobile?16:13,padding:"11px 12px",outline:"none"}}/>
+                <button onClick={addNodeTask} style={{background:"#1D1E21",border:"1px solid rgba(255,255,255,0.14)",borderRadius:12,color:"#F3F3F5",padding:isMobile?"11px 16px":"0 16px",cursor:"pointer"}}>Adicionar</button>
               </div>
-              {nodeTasks.length ? <div style={{display:"flex",flexDirection:"column",gap:10}}>{nodeTasks.map(function(t){return <div key={t.id} style={{display:"flex",alignItems:"flex-start",gap:10,padding:"12px 14px",borderRadius:14,border:"1px solid rgba(255,255,255,0.07)",background:"#141416"}}><button onClick={function(){toggleNodeTask(t.id);}} style={{width:22,height:22,borderRadius:6,border:"1px solid "+(t.column==="done"?"rgba(143,179,155,0.45)":"rgba(255,255,255,0.14)"),background:t.column==="done"?"rgba(143,179,155,0.12)":"transparent",color:t.column==="done"?"#8FB39B":"transparent",cursor:"pointer"}}>✓</button><div style={{flex:1}}><p style={{margin:0,color:t.column==="done"?"#6E6E76":"#EDEDEF",textDecoration:t.column==="done"?"line-through":"none",fontSize:13}}>{t.title}</p>{t.notes&&<p style={{margin:"5px 0 0",color:"#6E6E76",fontSize:11}}>{t.notes}</p>}</div></div>;})}</div> : emptyState("\u2713","Cria tarefas neste nó. Elas aparecem também no menu global de Tarefas.")}
+              {nodeTasks.length ? <div style={{display:"flex",flexDirection:"column",gap:10}}>{nodeTasks.map(function(t){return <div key={t.id} style={{display:"flex",alignItems:"flex-start",gap:10,padding:"12px 14px",borderRadius:14,border:"1px solid rgba(255,255,255,0.07)",background:"#17181A"}}><button onClick={function(){toggleNodeTask(t.id);}} style={{width:22,height:22,borderRadius:6,border:"1px solid "+(t.column==="done"?"rgba(95,208,138,0.45)":"rgba(255,255,255,0.14)"),background:t.column==="done"?"rgba(95,208,138,0.12)":"transparent",color:t.column==="done"?"#5FD08A":"transparent",cursor:"pointer"}}>✓</button><div style={{flex:1}}><p style={{margin:0,color:t.column==="done"?"#8A8A94":"#F3F3F5",textDecoration:t.column==="done"?"line-through":"none",fontSize:13}}>{t.title}</p>{t.notes&&<p style={{margin:"5px 0 0",color:"#8A8A94",fontSize: 12}}>{t.notes}</p>}</div></div>;})}</div> : emptyState("\u2713","Cria tarefas neste nó. Elas aparecem também no menu global de Tarefas.")}
             </div>
           )}
           {tab==="notes" && (
             <div>
-              <textarea value={notes} onChange={function(e){sync({notes:e.target.value});}} placeholder="Escreve livremente..." style={{width:"100%",minHeight:isMobile?520:(isTablet?560:440),background:"#141416",border:"1px solid rgba(255,255,255,0.07)",borderRadius:20,color:"#EDEDEF",fontSize:isMobile?16:15,fontFamily:"'Manrope',sans-serif",lineHeight:1.9,padding:isMobile?16:20,resize:"vertical",outline:"none",boxSizing:"border-box"}}/>
+              <textarea value={notes} onChange={function(e){sync({notes:e.target.value});}} placeholder="Escreve livremente..." style={{width:"100%",minHeight:isMobile?520:(isTablet?560:440),background:"#17181A",border:"1px solid rgba(255,255,255,0.07)",borderRadius:20,color:"#F3F3F5",fontSize:isMobile?16:15,fontFamily:"var(--font)",lineHeight:1.9,padding:isMobile?16:20,resize:"vertical",outline:"none",boxSizing:"border-box"}}/>
               <div style={{display:"flex",gap:8,alignItems:"center",marginTop:10,flexWrap:isMobile?"wrap":"nowrap"}}>
-                <p style={{fontSize:10,color:"#6E6E76",margin:0,fontFamily:"'Manrope',sans-serif",flex:1}}>{notes.length} caracteres · auto-guardado</p>
-                <select value={journalSpaceId} onChange={function(e){setJournalSpaceId(e.target.value);}} style={{minWidth:isMobile?"100%":170,background:"#0E0E10",border:"1px solid rgba(255,255,255,0.07)",borderRadius:12,color:"#EDEDEF",fontSize:12,padding:"9px 10px",outline:"none"}}>
+                <p style={{fontSize: 12,color:"#8A8A94",margin:0,fontFamily:"var(--font)",flex:1}}>{notes.length} caracteres · auto-guardado</p>
+                <select value={journalSpaceId} onChange={function(e){setJournalSpaceId(e.target.value);}} style={{minWidth:isMobile?"100%":170,background:"#111214",border:"1px solid rgba(255,255,255,0.07)",borderRadius:12,color:"#F3F3F5",fontSize:12,padding:"9px 10px",outline:"none"}}>
                   {journalSpaces.map(function(s){return <option key={s.id} value={s.id}>{s.title}</option>;})}
                 </select>
-                <button onClick={sendNoteToJournal} disabled={!notes.trim() || !journalSpaceId} style={{background:"#1A1A1D",border:"1px solid rgba(255,255,255,0.14)",borderRadius:12,color:"#EDEDEF",padding:"10px 12px",cursor:(!notes.trim()||!journalSpaceId)?"default":"pointer",opacity:(!notes.trim()||!journalSpaceId)?0.45:1,fontSize:12}}>Enviar para Notas</button>
+                <button onClick={sendNoteToJournal} disabled={!notes.trim() || !journalSpaceId} style={{background:"#1D1E21",border:"1px solid rgba(255,255,255,0.14)",borderRadius:12,color:"#F3F3F5",padding:"10px 12px",cursor:(!notes.trim()||!journalSpaceId)?"default":"pointer",opacity:(!notes.trim()||!journalSpaceId)?0.45:1,fontSize:12}}>Enviar para Notas</button>
               </div>
-              {journalStatus && <p style={{fontSize:10,color:"#A0A0A8",margin:"8px 0 0",fontFamily:"'Manrope',sans-serif"}}>{journalStatus}</p>}
+              {journalStatus && <p style={{fontSize: 12,color:"#A2A2AB",margin:"8px 0 0",fontFamily:"var(--font)"}}>{journalStatus}</p>}
             </div>
           )}
         </div>
@@ -1193,7 +1194,7 @@ export default function Synapse(props) {
 
   if(!loaded) return (
     <div className="pl-screen">
-      <PageLoader accent="#E6E6E9" label="Sinapse" />
+      <PageLoader accent="#F3F3F5" label="Sinapse" />
     </div>
   );
 
@@ -1203,32 +1204,32 @@ export default function Synapse(props) {
     if (embedded && routeProjectId) {
       return (
         <div className="pl-screen">
-          <PageLoader accent="#E6E6E9" compact label="Sinapse" />
+          <PageLoader accent="#F3F3F5" compact label="Sinapse" />
         </div>
       );
     }
     if (embedded) return null;
     return (
-    <div data-scrollable style={{minHeight:"100vh",background:"#0A0A0B",color:"#EDEDEF",fontFamily:"'Manrope',sans-serif",display:"flex",alignItems:"center",justifyContent:"center",padding:isMob?16:24,overflow:"auto"}}>
+    <div data-scrollable style={{minHeight:"100vh",background:"#111214",color:"#F3F3F5",fontFamily:"var(--font)",display:"flex",alignItems:"center",justifyContent:"center",padding:isMob?16:24,overflow:"auto"}}>
       <div style={{width:"min(920px,94vw)"}}>
         <style>{HUB_BACK_CSS}</style>
         <div style={{ marginBottom: 22 }}><HubBack /></div>
-        <p style={{fontFamily:"'Manrope',sans-serif",fontSize:11,letterSpacing:2,color:"#6E6E76",margin:0}}>PROJETOS DE SINAPSE</p>
-        <h1 style={{fontFamily:"'Syne',sans-serif",fontSize:"clamp(30px,6vw,54px)",fontWeight:700,letterSpacing:"-.04em",margin:"8px 0 18px",color:"#EDEDEF"}}>Escolhe um projeto</h1>
+        <p style={{fontFamily:"var(--font)",fontSize: 12,color:"#8A8A94",margin:0}}>PROJETOS DE SINAPSE</p>
+        <h1 style={{fontFamily:"var(--font)",fontSize:"clamp(30px,6vw,54px)",fontWeight: 500,margin:"8px 0 18px",color:"#F3F3F5"}}>Escolhe um projeto</h1>
         <div style={{display:"flex",gap:10,marginBottom:22,flexWrap:isMob?"wrap":"nowrap"}}>
-          <input value={newProjectName} onChange={function(e){setNewProjectName(e.target.value);}} onKeyDown={function(e){if(e.key==="Enter")createProject();}} placeholder="Nome do novo projeto..." style={{flex:1,minWidth:isMob?"100%":220,background:"#0E0E10",border:"1px solid rgba(255,255,255,0.07)",borderRadius:14,color:"#EDEDEF",padding:"12px 14px",outline:"none",fontSize:isMob?16:14}}/>
-          <button onClick={createProject} style={{background:"#1A1A1D",border:"1px solid rgba(255,255,255,0.14)",borderRadius:14,color:"#EDEDEF",padding:"0 18px",cursor:"pointer",fontFamily:"'Manrope',sans-serif"}}>Criar</button>
+          <input value={newProjectName} onChange={function(e){setNewProjectName(e.target.value);}} onKeyDown={function(e){if(e.key==="Enter")createProject();}} placeholder="Nome do novo projeto..." style={{flex:1,minWidth:isMob?"100%":220,background:"#111214",border:"1px solid rgba(255,255,255,0.07)",borderRadius:14,color:"#F3F3F5",padding:"12px 14px",outline:"none",fontSize:isMob?16:14}}/>
+          <button onClick={createProject} style={{background:"#1D1E21",border:"1px solid rgba(255,255,255,0.14)",borderRadius:14,color:"#F3F3F5",padding:"0 18px",cursor:"pointer",fontFamily:"var(--font)"}}>Criar</button>
         </div>
         <div style={{display:"grid",gridTemplateColumns:isMob?"1fr":"repeat(auto-fit,minmax(220px,1fr))",gap:16}}>
-          {projects.map(function(p){return <div key={p.id} style={{position:"relative",minHeight:isMob?130:150,borderRadius:22,border:"1px solid rgba(255,255,255,0.07)",background:"#141416",color:"#EDEDEF",padding:isMob?18:20,overflow:"hidden"}}>
+          {projects.map(function(p){return <div key={p.id} style={{position:"relative",minHeight:isMob?130:150,borderRadius:22,border:"1px solid rgba(255,255,255,0.07)",background:"#17181A",color:"#F3F3F5",padding:isMob?18:20,overflow:"hidden"}}>
             <div style={{position:"absolute",top:12,right:12,display:"flex",gap:6,zIndex:2}}>
-              <button onClick={function(){renameProject(p);}} title="Renomear workspace" style={{width:30,height:30,borderRadius:10,border:"1px solid rgba(255,255,255,0.07)",background:"#1A1A1D",color:"#A0A0A8",cursor:"pointer",fontSize:12}}>✎</button>
-              <button onClick={function(){removeProject(p);}} title="Apagar projeto" style={{width:30,height:30,borderRadius:10,border:"1px solid rgba(255,255,255,0.07)",background:"#1A1A1D",color:"#A0A0A8",cursor:"pointer"}}>×</button>
+              <button onClick={function(){renameProject(p);}} title="Renomear workspace" style={{width:30,height:30,borderRadius:10,border:"1px solid rgba(255,255,255,0.07)",background:"#1D1E21",color:"#A2A2AB",cursor:"pointer",fontSize:12}}>✎</button>
+              <button onClick={function(){removeProject(p);}} title="Apagar projeto" style={{width:30,height:30,borderRadius:10,border:"1px solid rgba(255,255,255,0.07)",background:"#1D1E21",color:"#A2A2AB",cursor:"pointer"}}>×</button>
             </div>
             <button onClick={function(){setActiveProject(p);}} style={{width:"100%",height:"100%",textAlign:"left",background:"transparent",border:"none",color:"inherit",padding:0,cursor:"pointer"}}>
-              <div style={{width:38,height:38,borderRadius:14,background:"#1A1A1D",border:"1px solid rgba(255,255,255,0.07)",display:"flex",alignItems:"center",justifyContent:"center",color:"#A0A0A8",marginBottom:22}}>✦</div>
-              <h2 style={{fontFamily:"'Manrope',sans-serif",fontSize:isMob?20:18,margin:"0 0 8px",paddingRight:70,color:"#EDEDEF"}}>{p.name}</h2>
-              <p style={{fontSize:isMob?14:12,color:"#6E6E76",margin:0}}>Entrar no workspace</p>
+              <div style={{width:38,height:38,borderRadius:14,background:"#1D1E21",border:"1px solid rgba(255,255,255,0.07)",display:"flex",alignItems:"center",justifyContent:"center",color:"#A2A2AB",marginBottom:22}}>✦</div>
+              <h2 style={{fontFamily:"var(--font)",fontSize:isMob?20:18,margin:"0 0 8px",paddingRight:70,color:"#F3F3F5"}}>{p.name}</h2>
+              <p style={{fontSize:isMob?14:12,color:"#8A8A94",margin:0}}>Entrar no workspace</p>
             </button>
           </div>;})}
         </div>
@@ -1242,8 +1243,8 @@ export default function Synapse(props) {
 
   return (
     <div ref={workspaceRef} style={embedded
-      ? {position:"absolute",inset:0,background:"#070708",overflow:"hidden",fontFamily:"'Manrope',sans-serif",touchAction:"none",userSelect:"none"}
-      : {width:canvasW,height:canvasH,background:"#070708",position:"relative",overflow:"hidden",fontFamily:"'Manrope',sans-serif",touchAction:"none",userSelect:"none"}}>
+      ? {position:"absolute",inset:0,background:"#111214",overflow:"hidden",fontFamily:"var(--font)",touchAction:"none",userSelect:"none"}
+      : {width:canvasW,height:canvasH,background:"#111214",position:"relative",overflow:"hidden",fontFamily:"var(--font)",touchAction:"none",userSelect:"none"}}>
       <style>{"@keyframes ctxIn{from{opacity:0;transform:scale(0.96) translateY(-4px)}to{opacity:1;transform:scale(1) translateY(0)}}@keyframes searchIn{from{opacity:0;transform:translateY(-12px) scale(0.98)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}@keyframes panelSlide{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}"}</style>
 
       <div style={{position:"absolute",inset:0,backgroundImage:"linear-gradient(rgba(255,255,255,0.02) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.02) 1px,transparent 1px)",backgroundSize:"32px 32px",pointerEvents:"none"}}/>
@@ -1253,46 +1254,46 @@ export default function Synapse(props) {
         <div style={{display:"flex",alignItems:"center",gap:isMob?10:14}}>
           <style>{HUB_BACK_CSS}</style>
           <HubBack />
-          <button onClick={function(){setActiveProject(null);}} style={{background:"transparent",border:"none",borderBottom:"1px solid rgba(255,255,255,0.2)",color:"#A0A0A8",padding:isMob?"8px 0":"5px 0",fontSize:11,fontFamily:"'Manrope',sans-serif",cursor:"pointer"}}>{isMob ? "Projetos" : "\u2190"}</button>
-          <h1 style={{fontSize:isMob?14:18,fontWeight:700,fontFamily:"'Syne',sans-serif",color:"#EDEDEF",letterSpacing:"-.04em",maxWidth:isMob?140:"none",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{activeProject.name}</h1>
+          <button onClick={function(){setActiveProject(null);}} style={{background:"transparent",border:"none",borderBottom:"1px solid rgba(255,255,255,0.2)",color:"#A2A2AB",padding:isMob?"8px 0":"5px 0",fontSize: 12,fontFamily:"var(--font)",cursor:"pointer"}}>{isMob ? "Projetos" : "\u2190"}</button>
+          <h1 style={{fontSize:isMob?14:18,fontWeight: 500,fontFamily:"var(--font)",color:"#F3F3F5",maxWidth:isMob?140:"none",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{activeProject.name}</h1>
         </div>
         )}
         <div style={{display:"flex",gap:isMob?6:5,alignItems:"center",flexWrap:"wrap",justifyContent:"flex-end",maxWidth:isMob?"100%":"none"}}>
           {!touchUI && (
             <>
-              <TBtn title="Selecionar" active={tool==="select"} onClick={function(){setTool("select");setConnFrom(null);}} accent="#E6E6E9" small={isTab}>
+              <TBtn title="Selecionar" active={tool==="select"} onClick={function(){setTool("select");setConnFrom(null);}} accent="#F3F3F5" small={isTab}>
                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 2L13 8L8 9L6 14L3 2Z" fill="currentColor"/></svg>
               </TBtn>
-              <TBtn title="Conectar" active={tool==="connect"} onClick={function(){setTool(tool==="connect"?"select":"connect");setConnFrom(null);}} accent="#E6E6E9" small={isTab}>
+              <TBtn title="Conectar" active={tool==="connect"} onClick={function(){setTool(tool==="connect"?"select":"connect");setConnFrom(null);}} accent="#F3F3F5" small={isTab}>
                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="4" cy="4" r="2.5" stroke="currentColor" strokeWidth="1.5"/><circle cx="12" cy="12" r="2.5" stroke="currentColor" strokeWidth="1.5"/><line x1="6" y1="6" x2="10" y2="10" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2 1.5"/></svg>
               </TBtn>
               <div style={{width:1,height:16,background:"rgba(255,255,255,0.07)",margin:"0 2px"}}/>
             </>
           )}
-          <TBtn title="Procurar" onClick={function(){setSearch(true);}} accent="#C4A57C" small={device!=="desktop"}>&#128269;</TBtn>
-          {touchUI && <TBtn title="Zoom -" onClick={function(){setZoom(function(z){return clamp(z/1.2,0.35,2.8);});}} accent="#E6E6E9" small={true}>−</TBtn>}
-          {touchUI && <TBtn title="Zoom +" onClick={function(){setZoom(function(z){return clamp(z*1.2,0.35,2.8);});}} accent="#E6E6E9" small={true}>+</TBtn>}
-          {!touchUI && <TBtn title="Zoom +" onClick={function(){setZoom(function(z){return clamp(z*1.25,0.12,5);});}} accent="#E6E6E9" small={device!=="desktop"}>+</TBtn>}
-          {!touchUI && <TBtn title="Zoom -" onClick={function(){setZoom(function(z){return clamp(z/1.25,0.12,5);});}} accent="#E6E6E9" small={device!=="desktop"}>-</TBtn>}
-          {!touchUI && <TBtn title="Reset" onClick={function(){setZoom(1);setPan({x:0,y:0});}} accent="#C4A57C" small={isTab}>&#8962;</TBtn>}
-          <TBtn title="Ajuda" active={help} onClick={function(){setHelp(!help);}} accent="#E6E6E9" small={device!=="desktop"}>?</TBtn>
+          <TBtn title="Procurar" onClick={function(){setSearch(true);}} accent="#F0B75E" small={device!=="desktop"}>&#128269;</TBtn>
+          {touchUI && <TBtn title="Zoom -" onClick={function(){setZoom(function(z){return clamp(z/1.2,0.35,2.8);});}} accent="#F3F3F5" small={true}>−</TBtn>}
+          {touchUI && <TBtn title="Zoom +" onClick={function(){setZoom(function(z){return clamp(z*1.2,0.35,2.8);});}} accent="#F3F3F5" small={true}>+</TBtn>}
+          {!touchUI && <TBtn title="Zoom +" onClick={function(){setZoom(function(z){return clamp(z*1.25,0.12,5);});}} accent="#F3F3F5" small={device!=="desktop"}>+</TBtn>}
+          {!touchUI && <TBtn title="Zoom -" onClick={function(){setZoom(function(z){return clamp(z/1.25,0.12,5);});}} accent="#F3F3F5" small={device!=="desktop"}>-</TBtn>}
+          {!touchUI && <TBtn title="Reset" onClick={function(){setZoom(1);setPan({x:0,y:0});}} accent="#F0B75E" small={isTab}>&#8962;</TBtn>}
+          <TBtn title="Ajuda" active={help} onClick={function(){setHelp(!help);}} accent="#F3F3F5" small={device!=="desktop"}>?</TBtn>
         </div>
       </div>
 
       {touchUI && !selectedNode && (
-        <button onClick={function(){setPlacing(!placing);}} style={{position:"absolute",bottom:24,right:24,zIndex:25,width:56,height:56,borderRadius:"50%",background:placing?"#1A1A1D":"#141416",border:"1px solid "+(placing?"rgba(255,255,255,0.14)":"rgba(255,255,255,0.07)"),color:"#EDEDEF",fontSize:24,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 12px 32px rgba(0,0,0,0.5)",transition:"all 0.3s cubic-bezier(0.2,0,0,1)",transform:placing?"rotate(45deg)":"none"}}>+</button>
+        <button onClick={function(){setPlacing(!placing);}} style={{position:"absolute",bottom:24,right:24,zIndex:25,width:56,height:56,borderRadius:"50%",background:placing?"#1D1E21":"#17181A",border:"1px solid "+(placing?"rgba(255,255,255,0.14)":"rgba(255,255,255,0.07)"),color:"#F3F3F5",fontSize:24,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 12px 32px rgba(0,0,0,0.5)",transition:"all 0.3s cubic-bezier(0.2,0,0,1)",transform:placing?"rotate(45deg)":"none"}}>+</button>
       )}
       {placing && (
-        <div style={{position:"absolute",bottom:88,right:16,zIndex:25,background:"#141416",borderRadius:12,padding:"8px 14px",border:"1px solid rgba(255,255,255,0.07)"}}>
-          <p style={{fontSize:11,color:"#A0A0A8",fontFamily:"'Manrope',sans-serif",margin:0}}>Toca no canvas para criar</p>
+        <div style={{position:"absolute",bottom:88,right:16,zIndex:25,background:"#17181A",borderRadius:12,padding:"8px 14px",border:"1px solid rgba(255,255,255,0.07)"}}>
+          <p style={{fontSize: 12,color:"#A2A2AB",fontFamily:"var(--font)",margin:0}}>Toca no canvas para criar</p>
         </div>
       )}
       {touchUI && selectedNode && !docNode && !ctx && (
-        <div data-no-canvas-zoom style={{position:"absolute",left:10,right:10,bottom:"max(12px, env(safe-area-inset-bottom))",zIndex:120,display:"grid",gridTemplateColumns:"repeat(5,minmax(0,1fr))",gap:6,background:"#141416",border:"1px solid rgba(255,255,255,0.07)",borderRadius:18,padding:8,boxShadow:"0 16px 48px rgba(0,0,0,0.55)"}}>
-          <button onClick={function(){createNode(selectedNode.x+150, selectedNode.y+70, selectedNode.id);}} style={mobileActionStyle(selectedNode.color)}>Filho</button>
-          <button onClick={function(){var a=Math.random()*Math.PI*2;createNode(selectedNode.x+Math.cos(a)*160,selectedNode.y+Math.sin(a)*160);}} style={mobileActionStyle(selectedNode.color)}>Nova</button>
-          <button onClick={function(){renameNode(selectedNode.id);}} style={mobileActionStyle(selectedNode.color)}>Nome</button>
-          <button onClick={function(){setDocNode(selectedNode);}} style={mobileActionStyle(selectedNode.color)}>Docs</button>
+        <div data-no-canvas-zoom style={{position:"absolute",left:10,right:10,bottom:"max(12px, env(safe-area-inset-bottom))",zIndex:120,display:"grid",gridTemplateColumns:"repeat(5,minmax(0,1fr))",gap:6,background:"#17181A",border:"1px solid rgba(255,255,255,0.07)",borderRadius:18,padding:8,boxShadow:"0 16px 48px rgba(0,0,0,0.55)"}}>
+          <button onClick={function(){createNode(selectedNode.x+150, selectedNode.y+70, selectedNode.id);}} style={mobileActionStyle(tint(selectedNode.color))}>Filho</button>
+          <button onClick={function(){var a=Math.random()*Math.PI*2;createNode(selectedNode.x+Math.cos(a)*160,selectedNode.y+Math.sin(a)*160);}} style={mobileActionStyle(tint(selectedNode.color))}>Nova</button>
+          <button onClick={function(){renameNode(selectedNode.id);}} style={mobileActionStyle(tint(selectedNode.color))}>Nome</button>
+          <button onClick={function(){setDocNode(selectedNode);}} style={mobileActionStyle(tint(selectedNode.color))}>Docs</button>
           <button onClick={function(){setSel(null);}} style={mobileActionStyle("#ffffff")}>Fechar</button>
         </div>
       )}
@@ -1300,21 +1301,21 @@ export default function Synapse(props) {
       {help && nodes.length===0 && (
         <div style={{position:"absolute",top:"50%",left:"50%",transform:"translate(-50%,-50%)",zIndex:15,textAlign:"center",animation:"slideUp 0.6s cubic-bezier(0.2,0,0,1)",pointerEvents:"none"}}>
           <div style={{width:72,height:72,borderRadius:"50%",border:"1px dashed rgba(255,255,255,0.14)",margin:"0 auto 24px",display:"flex",alignItems:"center",justifyContent:"center"}}>
-            <span style={{fontSize:28,color:"#6E6E76"}}>{"\u2726"}</span>
+            <span style={{fontSize:28,color:"#8A8A94"}}>{"\u2726"}</span>
           </div>
-          <p style={{fontFamily:"'Manrope',sans-serif",fontSize:isMob?13:15,color:"#A0A0A8",marginBottom:10}}>{touchUI?"Toca no + para começar":"Clica direito para começar"}</p>
-          <p style={{fontFamily:"'Manrope',sans-serif",fontSize:11.5,color:"#6E6E76",lineHeight:2,whiteSpace:"pre-line"}}>{touchUI?"Toca num nó → menu em baixo\n+ no canto → nova sinapse":"Botão direito → criar · Clique → ficheiros\nDuplo clique → colapsar · Scroll → zoom · Cmd+K → procurar"}</p>
+          <p style={{fontFamily:"var(--font)",fontSize:isMob?13:15,color:"#A2A2AB",marginBottom:10}}>{touchUI?"Toca no + para começar":"Clica direito para começar"}</p>
+          <p style={{fontFamily:"var(--font)",fontSize:11.5,color:"#8A8A94",lineHeight:2,whiteSpace:"pre-line"}}>{touchUI?"Toca num nó → menu em baixo\n+ no canto → nova sinapse":"Botão direito → criar · Clique → ficheiros\nDuplo clique → colapsar · Scroll → zoom · Cmd+K → procurar"}</p>
         </div>
       )}
 
       {help && nodes.length>0 && !touchUI && (
-        <div style={{position:"absolute",bottom:16,left:16,zIndex:15,background:"#141416",border:"1px solid rgba(255,255,255,0.07)",borderRadius:14,padding:"14px 18px",animation:"slideUp 0.3s ease",maxWidth:260}}>
-          <p style={{fontSize:10,fontFamily:"'Manrope',sans-serif",color:"#6E6E76",marginBottom:8,letterSpacing:1}}>CONTROLOS</p>
+        <div style={{position:"absolute",bottom:16,left:16,zIndex:15,background:"#17181A",border:"1px solid rgba(255,255,255,0.07)",borderRadius:14,padding:"14px 18px",animation:"slideUp 0.3s ease",maxWidth:260}}>
+          <p style={{fontSize: 12,fontFamily:"var(--font)",color:"#8A8A94",marginBottom:8}}>CONTROLOS</p>
           {(isTab?[["Long press","Criar / Menu"],["Toque","Ficheiros"],["Duplo toque","Colapsar"],["Pinch","Zoom"],["Arrastar","Navegar"]]:[["Botão direito","Criar / Menu"],["Clique","Ficheiros"],["Duplo clique","Colapsar"],["Dir. na linha","Apagar"],["Scroll","Zoom"],["Arrastar","Navegar"],["Cmd+K ou /","Procurar"]]).map(function(pair,i){
             return (
               <div key={i} style={{display:"flex",justifyContent:"space-between",padding:"3px 0",borderBottom:"1px solid rgba(255,255,255,0.07)"}}>
-                <span style={{fontSize:10.5,color:"#A0A0A8"}}>{pair[0]}</span>
-                <span style={{fontSize:10.5,color:"#6E6E76",fontFamily:"'Manrope',sans-serif"}}>{pair[1]}</span>
+                <span style={{fontSize: 12,color:"#A2A2AB"}}>{pair[0]}</span>
+                <span style={{fontSize: 12,color:"#8A8A94",fontFamily:"var(--font)"}}>{pair[1]}</span>
               </div>
             );
           })}
@@ -1322,7 +1323,7 @@ export default function Synapse(props) {
       )}
 
       <div style={{position:"absolute",bottom:isMob?8:16,left:isMob?"50%":undefined,right:isMob?undefined:16,transform:isMob?"translateX(-50%)":"none",zIndex:15}}>
-        <span style={{fontFamily:"'Manrope',sans-serif",fontSize:9.5,color:"#6E6E76",letterSpacing:1}}>{nodes.length+" nós · "+conns.length+" ligações · "+Math.round(zoom*100)+"%"}</span>
+        <span style={{fontFamily:"var(--font)",fontSize: 12,color:"#8A8A94"}}>{nodes.length+" nós · "+conns.length+" ligações · "+Math.round(zoom*100)+"%"}</span>
       </div>
 
       <svg ref={svgRef} width="100%" height="100%" style={{position:"absolute",inset:0,cursor:connFrom||placing?"crosshair":isPanning?"grabbing":"default",touchAction:"none"}}
@@ -1336,7 +1337,7 @@ export default function Synapse(props) {
             var f=nodes.find(function(n){return n.id===cn.from;}),t=nodes.find(function(n){return n.id===cn.to;});
             if(!f||!t)return null;
             var ci=conns.findIndex(function(c){return c.from===cn.from&&c.to===cn.to;});
-            return <ConnLine key={cn.from+"-"+cn.to} x1={f.x} y1={f.y} x2={t.x} y2={t.y} c1={f.color} c2={t.color} ck={cn.from+cn.to} onCtx={function(e){onConnCtx(e,ci);}}/>;
+            return <ConnLine key={cn.from+"-"+cn.to} x1={f.x} y1={f.y} x2={t.x} y2={t.y} c1={tint(f.color)} c2={tint(t.color)} ck={cn.from+cn.to} onCtx={function(e){onConnCtx(e,ci);}}/>;
           })}
           {connFrom && (function(){
             var f=nodes.find(function(n){return n.id===connFrom;});

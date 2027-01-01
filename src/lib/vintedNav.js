@@ -34,9 +34,9 @@ export function haQuanto(ts, agora) {
 }
 
 export function corIdade(cor) {
-  if (cor === "vermelho") return "#C08C8C";
-  if (cor === "amarelo") return "#C4A57C";
-  if (cor === "verde") return "#8FB39B";
-  if (cor === "oculto") return "#6E6A64";
-  return "#6E6A64";
+  if (cor === "vermelho") return "#F2778A";
+  if (cor === "amarelo") return "#F0B75E";
+  if (cor === "verde") return "#5FD08A";
+  if (cor === "oculto") return "#8A8A94";
+  return "#8A8A94";
 }

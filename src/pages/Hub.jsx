@@ -1,9 +1,16 @@
 /* eslint-disable no-unused-vars, no-empty */
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext";
-import { COLORS, MODULE_COLORS, moduleGlow } from "../lib/theme";
-import { MICRO_CSS, trackSpotlight } from "../lib/microUi";
+import { MICRO_CSS } from "../lib/microUi";
+import { onSync } from "../lib/syncEvents";
+import * as focusStore from "../lib/focusStore";
+import UserMenu from "../components/UserMenu";
+import Activity from "../components/hub/Activity";
+import BarChart from "../components/hub/BarChart";
+import Donut from "../components/hub/Donut";
+import Segmented from "../components/hub/Segmented";
+import { HUB_CSS } from "../components/hub/hubCss";
 import { readLocal } from "../lib/cloudStore";
 import * as tasksStore from "../lib/tasksStore";
 import * as journalStore from "../lib/journalStore";
@@ -11,7 +18,7 @@ import * as wishlistStore from "../lib/wishlistStore";
 import * as financeStore from "../lib/financeStore";
 import * as incomeStore from "../lib/incomeStore";
 import * as projectModuleStore from "../lib/projectModuleStore";
-import { financeStats } from "../lib/financeSequences";
+import { categoryBreakdown, financeStats, sumRows } from "../lib/financeSequences";
 import {
   loadHubOrder,
   saveHubOrder,
@@ -22,128 +29,6 @@ import {
 import { loadNotesLock, patchPrefs } from "../lib/prefsStore";
 import { PHONE_BP } from "../lib/mobileUi";
 
-var HUB_CSS = [
-  MICRO_CSS,
-  "@keyframes hubIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}",
-  "@keyframes hubTick{0%,48%{opacity:1}50%,98%{opacity:.18}}",
-  "@keyframes hubDrift{0%,100%{transform:translate(0,0)}50%{transform:translate(3%,-4%)}}",
-  "@keyframes hubPulse{0%,100%{opacity:1}50%{opacity:.35}}",
-  ".hub-scroll{height:100%;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;position:relative;background:transparent;color:" + COLORS.text + ";font-family:'Manrope',sans-serif}",
-  ".hub-scroll::-webkit-scrollbar{width:5px}",
-  ".hub-scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1)}",
-  ".hub-inner{max-width:1080px;margin:0 auto;padding:48px 32px 96px;position:relative;overflow:visible}",
-  ".hub-glow{position:absolute;border-radius:50%;pointer-events:none;filter:blur(70px);animation:hubDrift 22s ease-in-out infinite;z-index:0}",
-  ".hub-glow--a{width:min(520px,70vw);height:min(520px,70vw);top:-10%;right:-12%;opacity:.95}",
-  ".hub-glow--b{width:min(420px,56vw);height:min(420px,56vw);top:4%;left:-18%;opacity:.8;animation-delay:-8s}",
-  ".hub-glow--c{width:min(720px,92%);height:min(280px,36vw);top:18%;left:2%;opacity:.7;animation-delay:-14s}",
-  ".hub-top,.hub-grid,.hub-foot,.hub-set{position:relative;z-index:1}",
-  ".hub-top{display:flex;align-items:flex-start;justify-content:space-between;gap:28px;margin-bottom:48px}",
-  ".hub-kicker{font-size:10px;letter-spacing:2.4px;text-transform:uppercase;color:" + COLORS.faint + ";font-family:'Manrope',sans-serif;margin:0 0 14px;display:flex;align-items:center;gap:8px}",
-  ".hub-live{width:6px;height:6px;border-radius:50%;background:var(--mc,#EDE8DF);flex-shrink:0;animation:hubPulse 2.2s ease-in-out infinite}",
-  ".hub-hello-wrap{min-width:0;flex:1 1 auto}",
-  "#root .hub-hello-wrap .hub-hello{font-family:'Syne',sans-serif;font-weight:700;font-size:clamp(40px,6.4vw,72px);letter-spacing:-.055em;line-height:.92;margin:0;color:" + COLORS.text + "}",
-  "#root .hub-hello-wrap .hub-hello span{display:block;color:" + COLORS.muted + ";font-weight:500;font-size:.52em;letter-spacing:-.03em;margin-top:10px;line-height:1.2}",
-  ".hub-clock-wrap{display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-align:right;animation:hubIn var(--dur-slow) var(--ease) both}",
-  ".hub-time{display:flex;align-items:baseline;justify-content:flex-end;font-family:'Syne',sans-serif;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.045em;line-height:.9;font-size:clamp(44px,4.6vw,68px);color:" + COLORS.text + "}",
-  ".hub-colon{display:inline-block;margin:0 .05em;opacity:.42;font-weight:500;color:" + COLORS.text + "}",
-  ".hub-date{margin:0;font-size:13px;color:" + COLORS.muted + ";letter-spacing:.15px;text-transform:capitalize}",
-  ".hub-ring{margin-top:16px;display:flex;align-items:center;justify-content:flex-end;gap:10px;color:" + COLORS.faint + ";font-family:'Manrope',sans-serif;font-size:10px;letter-spacing:.8px}",
-  ".hub-ring svg{display:block}",
-  ".hub-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 36px;animation:hubIn var(--dur-slow) var(--ease) both;animation-delay:80ms}",
-  ".hub-stats.has-resale{grid-template-columns:repeat(4,minmax(0,1fr))}",
-  ".hub-stat{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;width:100%;padding:16px 16px 14px;border:1px solid transparent;background:linear-gradient(168deg,rgba(255,255,255,.14),rgba(255,255,255,.04) 40%,rgba(8,8,14,.42));text-align:left;cursor:pointer;color:inherit;font-family:inherit;min-width:0;backdrop-filter:blur(48px) saturate(1.9);-webkit-backdrop-filter:blur(48px) saturate(1.9);overflow:hidden;border-radius:24px;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -1px 1px rgba(0,0,0,.4),0 14px 36px rgba(0,0,0,.35)}",
-  ".hub-stat::before{content:'';position:absolute;inset:1px 1px auto 1px;height:46%;pointer-events:none;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.2),transparent 75%);z-index:1}",
-  ".hub-stat::after{content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:3;background:linear-gradient(145deg,rgba(255,255,255,.7),rgba(255,255,255,.14) 30%,rgba(255,255,255,.04) 50%,rgba(255,255,255,.24) 78%,rgba(255,255,255,.1));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}",
-  ".hub-stat:hover{background:rgba(255,255,255,.16);transform:translateY(-2px)}",
-  ".hub-stat > *{position:relative;z-index:4}",
-  ".hub-stat b{display:block;max-width:100%;font-family:'Syne',sans-serif;font-size:clamp(22px,3vw,28px);font-weight:700;letter-spacing:-.04em;color:" + COLORS.text + ";line-height:1;white-space:nowrap}",
-  ".hub-stat i{display:block;max-width:100%;margin-top:8px;font-style:normal;font-size:11px;letter-spacing:.4px;color:" + COLORS.faint + ";font-family:'Manrope',sans-serif;text-transform:uppercase;text-align:left}",
-  ".hub-week{position:relative;isolation:isolate;margin:0 0 28px;padding:14px 12px 8px;border:1px solid transparent;border-radius:24px;background:linear-gradient(168deg,rgba(255,255,255,.14),rgba(255,255,255,.04) 40%,rgba(8,8,14,.42));backdrop-filter:blur(48px) saturate(1.9);-webkit-backdrop-filter:blur(48px) saturate(1.9);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -1px 1px rgba(0,0,0,.4),0 14px 36px rgba(0,0,0,.35);overflow:hidden}",
-  ".hub-week::before{content:'';position:absolute;inset:1px 1px auto 1px;height:46%;pointer-events:none;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.2),transparent 75%);z-index:1}",
-  ".hub-week::after{content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:3;background:linear-gradient(145deg,rgba(255,255,255,.7),rgba(255,255,255,.14) 30%,rgba(255,255,255,.04) 50%,rgba(255,255,255,.24) 78%,rgba(255,255,255,.1));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}",
-  ".hub-week > *{position:relative;z-index:4}",
-  ".hub-week-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}",
-  ".hub-week-day{appearance:none;border:none;background:transparent;color:inherit;border-radius:16px;padding:8px 0 7px;cursor:pointer;text-align:center;font-family:inherit;min-width:0}",
-  ".hub-week-day small{display:block;font-family:'Manrope',sans-serif;font-size:9px;letter-spacing:.3px;text-transform:uppercase;color:" + COLORS.faint + "}",
-  ".hub-week-day b{display:block;margin-top:4px;font-family:'Syne',sans-serif;font-size:16px;font-weight:700;letter-spacing:-.03em;line-height:1}",
-  ".hub-week-dot{display:block;width:4px;height:4px;margin:6px auto 0;border-radius:50%;background:" + MODULE_COLORS.calendar + ";opacity:0}",
-  ".hub-week-day.has .hub-week-dot{opacity:1}",
-  ".hub-week-day.is-today b{color:" + COLORS.text + "}",
-  ".hub-week-day.is-on{background:rgba(255,255,255,.14)}",
-  ".hub-week-list{margin-top:8px;padding-top:4px;border-top:1px solid rgba(255,255,255,.08)}",
-  ".hub-week-list .hub-empty{padding:10px 4px 8px}",
-  ".hub-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:28px;animation:hubIn var(--dur-slow) var(--ease) both;animation-delay:180ms}",
-  ".hub-panel h2{margin:0 0 14px;font-family:'Syne',sans-serif;font-size:13px;letter-spacing:-.02em;text-transform:none;color:" + COLORS.faint + ";font-weight:700}",
-  ".hub-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;width:100%;padding:12px 0;border:none;border-bottom:1px solid rgba(255,255,255,.06);background:none;color:inherit;text-align:left;cursor:pointer;font-family:inherit}",
-  ".hub-row:hover .hub-row-t{color:var(--mc,#EDE8DF)}",
-  ".hub-row-t{margin:0;font-size:15px;color:" + COLORS.text + ";line-height:1.35}",
-  ".hub-row-m{font-family:'Manrope',sans-serif;font-size:11px;color:" + COLORS.faint + ";flex-shrink:0}",
-  ".hub-empty{margin:0;font-size:13px;color:" + COLORS.faint + ";line-height:1.55}",
-  ".hub-set{animation:hubIn var(--dur-slow) var(--ease) both}",
-  ".hub-set-lead{margin:0 0 28px;max-width:48ch;font-size:14px;line-height:1.55;color:" + COLORS.muted + "}",
-  ".hub-set-block{margin-top:36px}",
-  ".hub-index-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;padding-top:4px}",
-  ".hub-tog{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid rgba(255,255,255,.06)}",
-  ".hub-tog h3{margin:0;font-family:'Syne',sans-serif;font-size:16px;font-weight:600;letter-spacing:-.02em;color:" + COLORS.text + "}",
-  ".hub-tog p{margin:4px 0 0;font-size:12.5px;line-height:1.45;color:" + COLORS.faint + "}",
-  ".hub-switch{min-height:44px;padding:8px 2px;border:none;border-bottom:1px solid rgba(255,255,255,.16);background:transparent;color:#6E6E76;font-family:'Manrope',sans-serif;font-size:11px;letter-spacing:.4px;cursor:pointer;white-space:nowrap}",
-  ".hub-switch.is-on{color:var(--mc);border-bottom-color:var(--mc)}",
-  ".hub-set-link{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;padding:18px 2px;border:none;border-bottom:1px solid rgba(255,255,255,.06);background:transparent;color:inherit;text-align:left;cursor:pointer;font-family:inherit}",
-  ".hub-set-link h3{margin:0;font-family:'Syne',sans-serif;font-size:16px;font-weight:600;color:" + COLORS.text + "}",
-  ".hub-set-link p{margin:4px 0 0;font-size:12.5px;color:" + COLORS.faint + "}",
-  ".hub-set-link:hover h3{color:var(--mc)}",
-  ".hub-lock{display:flex;flex-direction:column;align-items:flex-start;gap:10px;max-width:460px;padding:4px 0 8px}",
-  ".hub-lock h3{margin:0;font-family:'Syne',sans-serif;font-size:16px;font-weight:600;color:" + COLORS.text + "}",
-  ".hub-lock p{margin:0;font-size:12.5px;line-height:1.5;color:" + COLORS.faint + "}",
-  ".hub-lock-in{width:min(280px,100%);background:transparent;border:none;border-bottom:1px solid rgba(255,255,255,.16);color:" + COLORS.text + ";padding:10px 0;font-family:'Manrope',sans-serif;font-size:15px;outline:none}",
-  ".hub-lock-in:focus{border-bottom-color:var(--mc,#EDE8DF)}",
-  ".hub-lock-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}",
-  ".hub-lock-show{border:none;background:transparent;color:" + COLORS.faint + ";cursor:pointer;font-family:'Manrope',sans-serif;font-size:12px;padding:8px 0}",
-  ".hub-lock-msg{font-size:12px;color:" + COLORS.muted + "}",
-  ".hub-foot{margin-top:48px;padding-top:20px;border-top:1px solid rgba(255,255,255,.06);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}",
-  ".hub-foot p{margin:0;font-size:12px;color:" + COLORS.faint + ";font-family:'Manrope',sans-serif;letter-spacing:.4px}",
-  "@media(hover:hover) and (pointer:fine){.hub-tog{cursor:grab}.hub-tog.is-dragging{opacity:.42}.hub-tog.is-over{background:rgba(255,255,255,.04)}}",
-  "@media(max-width:1199px){",
-  ".hub-inner{padding:calc(env(safe-area-inset-top) + 28px) 22px 40px}",
-  ".shell-stage .hub-scroll .hub-inner .hub-top{padding-left:0!important;padding-right:0!important}",
-  ".hub-top{margin-bottom:28px;gap:18px;flex-wrap:wrap}",
-  ".hub-stats,.hub-stats.has-resale{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}",
-  ".hub-grid{grid-template-columns:1fr;gap:22px}",
-  ".hub-row{min-width:0}",
-  ".hub-foot{flex-wrap:wrap}",
-  ".hub-set-lead{max-width:none}",
-  "}",
-  "@media(min-width:720px) and (max-width:1199px){",
-  ".hub-grid{grid-template-columns:1fr 1fr;gap:22px}",
-  "}",
-  "@media(max-width:719px){",
-  ".hub-inner{padding:calc(env(safe-area-inset-top) + 36px) 16px 28px}",
-  ".hub-top{margin-bottom:22px;align-items:stretch;flex-direction:column}",
-  ".hub-kicker{margin-bottom:10px}",
-  ".hub-hello-wrap{container-type:inline-size;margin-top:14px}",
-  "#root .hub-hello-wrap .hub-hello{font-size:clamp(40px,12.4cqi,104px);letter-spacing:-.06em;line-height:.86}",
-  "#root .hub-hello-wrap .hub-hello span{color:#D6CFC4;font-weight:600;font-size:.32em;letter-spacing:-.03em;margin-top:.36em;max-width:none;line-height:1.18}",
-  ".hub-clock-wrap{flex-direction:row;align-items:baseline;justify-content:flex-start;gap:12px;padding:0;width:100%;text-align:left}",
-  ".hub-time{font-size:32px;justify-content:flex-start}",
-  ".hub-date{margin:0;font-size:13px}",
-  ".hub-ring{display:none}",
-  ".hub-board{padding-top:22px}",
-  ".hub-stats,.hub-stats.has-resale{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}",
-  ".hub-stat{padding:16px 12px;border-radius:16px;text-align:center;aspect-ratio:1;align-items:center;justify-content:center}",
-  ".hub-stat b{font-size:34px}",
-  ".hub-stat i{margin-top:8px;font-size:10.5px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
-  ".hub-grid{grid-template-columns:1fr;gap:20px}",
-  ".hub-panel h2{margin-bottom:8px;font-size:13px}",
-  ".hub-row{padding:14px 0;min-height:48px;align-items:center}",
-  ".hub-row-t{min-width:0}",
-  ".hub-foot{margin-top:28px;padding-top:16px;align-items:flex-start}",
-  ".hub-tog{grid-template-columns:28px minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px 0}",
-  ".hub-switch{grid-column:auto;justify-self:end;min-height:44px;padding:8px 0}",
-  ".hub-set-lead{margin-bottom:20px;max-width:none}",
-  ".hub-set-link{min-height:56px;padding:16px 0}",
-  "}",
-].join("");
-
 function pad2(n) { return n < 10 ? "0" + n : "" + n; }
 function dayKey(d) {
   d = d || new Date();
@@ -152,6 +37,9 @@ function dayKey(d) {
 function eur(v) {
   var n = Math.round(Number(v) || 0);
   return n.toLocaleString("pt-PT", { maximumFractionDigits: 0, minimumFractionDigits: 0, useGrouping: false }) + " €";
+}
+function cents(v) {
+  return (Number(v) || 0).toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 }
 function canDesktopReorder() {
   try { return window.matchMedia("(hover: hover) and (pointer: fine)").matches; } catch (e) { return true; }
@@ -184,24 +72,26 @@ function NotesLockSetting() {
   }
 
   return (
-    <form className="hub-lock" onSubmit={save}>
-      <h3>Notas ocultas</h3>
+    <form className="hb-lock" onSubmit={save}>
+      <h2>Notas ocultas</h2>
       <p>Palavra-passe para voltar a ver uma nota ocultada. A predefinida é eeeeee.</p>
-      <input
-        className="hub-lock-in"
-        type={show ? "text" : "password"}
-        autoComplete="new-password"
-        value={draft}
-        onChange={function(e) { setDraft(e.target.value); if (msg) setMsg(""); }}
-      />
-      <div className="hub-lock-actions">
-        <button type="submit" className="ui-line-btn ui-tap">Guardar</button>
-        <button type="button" className="hub-lock-show" onClick={function() { setShow(!show); }}>{show ? "Esconder" : "Mostrar"}</button>
-        {msg ? <span className="hub-lock-msg">{msg}</span> : null}
+      <div className="hb-lock-row">
+        <input
+          className="ui-in"
+          type={show ? "text" : "password"}
+          autoComplete="new-password"
+          aria-label="Palavra-passe das notas"
+          value={draft}
+          onChange={function(e) { setDraft(e.target.value); if (msg) setMsg(""); }}
+        />
+        <button type="button" className="ui-line-btn" onClick={function() { setShow(!show); }}>{show ? "Esconder" : "Mostrar"}</button>
       </div>
+      <button type="submit" className="ui-line-btn is-primary">Guardar</button>
+      {msg ? <p className="hb-lock-msg" role="status">{msg}</p> : null}
     </form>
   );
 }
+var MONTH_PT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 var WEEK_PT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 function weekDays(now) {
@@ -233,7 +123,7 @@ function WeekStrip(props) {
   var days = weekDays(new Date());
   var list = sortDayEvents(byDay[sel]);
   return (
-    <section className="hub-week" aria-label="Semana">
+    <section className="hb-card hub-week" aria-label="Semana">
       <div className="hub-week-days">
         {days.map(function(d) {
           var key = dayKey(d.date);
@@ -256,7 +146,7 @@ function WeekStrip(props) {
       <div className="hub-week-list">
         {list.length ? list.map(function(ev, i) {
           return (
-            <button key={i} type="button" className="hub-row" style={{ "--mc": MODULE_COLORS.calendar }} onClick={props.onOpen}>
+            <button key={i} type="button" className="hub-row" onClick={props.onOpen}>
               <p className="hub-row-t">{ev.title || "Evento"}</p>
               <span className="hub-row-m">{ev.allDay ? "todo o dia" : (ev.time || "")}</span>
             </button>
@@ -301,39 +191,145 @@ function localStockBlobs() {
   return out;
 }
 
-function Clock(props) {
-  var tS = useState(new Date()); var time = tS[0], setTime = tS[1];
+function Clock() {
+  var tS = useState(function() { return new Date(); });
+  var time = tS[0], setTime = tS[1];
   useEffect(function() {
     var i = setInterval(function() { setTime(new Date()); }, 1000);
     return function() { clearInterval(i); };
-  }, []);
-  var h = time.getHours().toString().padStart(2, "0");
-  var m = time.getMinutes().toString().padStart(2, "0");
-  var passed = (time.getHours() * 60 + time.getMinutes()) / (24 * 60);
-  var C = 2 * Math.PI * 14;
-  var dash = (passed * C).toFixed(2);
+  }, [setTime]);
+  var h = pad2(time.getHours()), m = pad2(time.getMinutes());
   return (
-    <div className="hub-clock-wrap">
-      <div className="hub-time" aria-label={h + ":" + m}>
-        <span>{h}</span>
-        <span className="hub-colon" aria-hidden="true">:</span>
-        <span>{m}</span>
-      </div>
-      <p className="hub-date">
-        {time.toLocaleDateString("pt-PT", { weekday: "long" })} · {time.toLocaleDateString("pt-PT", { day: "numeric", month: "long" })}
-      </p>
-      <div className="hub-ring">
-        <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
-          <circle cx="18" cy="18" r="14" fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="2.4" />
-          <circle cx="18" cy="18" r="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeDasharray={dash + " " + C} strokeLinecap="butt" transform="rotate(-90 18 18)" />
-        </svg>
-        {Math.round(passed * 100)}% do dia
-      </div>
-    </div>
+    <p className="hb-date">
+      {time.toLocaleDateString("pt-PT", { weekday: "long" })}, {time.toLocaleDateString("pt-PT", { day: "numeric", month: "long" })}
+      <span className="hb-time">{h}:{m}</span>
+    </p>
   );
 }
 
-async function loadSnapshot() {
+function addDays(n) {
+  var d = new Date();
+  return dayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));
+}
+
+function shortDate(key) {
+  var d = new Date(key + "T12:00:00");
+  return d.getDate() + " " + MONTH_PT[d.getMonth()];
+}
+
+function whenLabel(key) {
+  if (key === addDays(0)) return "Hoje";
+  if (key === addDays(1)) return "Amanhã";
+  if (key === addDays(-1)) return "Ontem";
+  return shortDate(key);
+}
+
+function hours(min) {
+  var h = Math.floor(min / 60), m = Math.round(min % 60);
+  if (!h) return m + " min";
+  return h + " h" + (m ? " " + pad2(m) : "");
+}
+
+function between(rows, from, to) {
+  return (rows || []).filter(function(r) { return r.day >= from && r.day <= to; });
+}
+
+/** Variação em % face ao período anterior; null quando não há com que comparar. */
+function change(now, before) {
+  if (!before) return null;
+  return (now - before) / Math.abs(before) * 100;
+}
+
+function activityRows(byDay, tasks, expenses, incomes) {
+  var today = addDays(0), out = [];
+  Object.keys(byDay).forEach(function(key) {
+    if (key < today || key > addDays(14)) return;
+    byDay[key].forEach(function(ev, i) {
+      out.push({ id: "e" + key + i, kind: "evento", day: key, date: whenLabel(key), time: ev.allDay ? "" : (ev.time || ""), title: ev.title || "Evento", type: "Evento", detail: ev.allDay ? "Todo o dia" : "Calendário", state: key === today ? "Hoje" : "Marcado", tone: "is-orchid", path: "/calendar" });
+    });
+  });
+  tasks.forEach(function(t) {
+    if (t.column !== "today" && !(t.due && t.column !== "done")) return;
+    var late = t.due && t.due < today;
+    var key = t.due || today;
+    out.push({ id: "t" + t.id, kind: "tarefa", day: key, date: whenLabel(key), time: "", title: t.title || "Tarefa", type: "Tarefa", detail: t.column === "today" ? "Lista Hoje" : "Com prazo", state: late ? "Atrasada" : t.column === "today" ? "Para hoje" : "Por fazer", tone: late ? "is-neg" : t.column === "today" ? "is-lime" : "", path: "/tasks" });
+  });
+  function money(rows, sign) {
+    between(rows, addDays(-30), today).forEach(function(r) {
+      var value = Number(r.amount) || 0;
+      out.push({ id: (sign < 0 ? "x" : "i") + r.id, kind: "dinheiro", day: r.day, date: whenLabel(r.day), time: "", title: r.title || (sign < 0 ? "Gasto" : "Recurso"), type: sign < 0 ? "Gasto" : "Recurso", detail: (r.categories || [r.category]).filter(Boolean).join(", "), amount: value, value: (sign < 0 ? "−" : "+") + cents(value), state: sign < 0 ? "Pago" : "Recebido", tone: sign < 0 ? "" : "is-pos", path: "/finance" });
+    });
+  }
+  money(expenses, -1);
+  money(incomes, 1);
+  return out;
+}
+
+var RANGES = [{ id: "7d", label: "7d" }, { id: "1m", label: "1m" }, { id: "3m", label: "3m" }];
+var SERIES = [{ id: "foco", label: "Foco" }, { id: "gastos", label: "Gastos" }];
+
+/** Agrupa um mapa dia→valor: 7 dias, 30 dias ou 13 semanas. */
+function buckets(daily, range) {
+  var out = [], i;
+  if (range === "3m") {
+    for (i = 12; i >= 0; i--) {
+      var sum = 0;
+      for (var d = 6; d >= 0; d--) sum += daily[addDays(-(i * 7 + d))] || 0;
+      var from = addDays(-(i * 7 + 6)), to = addDays(-i * 7);
+      out.push({ key: from, label: i % 2 ? "" : shortDate(to), full: shortDate(from) + " a " + shortDate(to), value: sum });
+    }
+    return out;
+  }
+  var n = range === "1m" ? 30 : 7;
+  for (i = n - 1; i >= 0; i--) {
+    var key = addDays(-i), date = new Date(key + "T12:00:00");
+    out.push({ key: key, label: n === 7 ? WEEK_PT[date.getDay()] : i % 5 ? "" : shortDate(key), full: WEEK_PT[date.getDay()] + ", " + shortDate(key), value: daily[key] || 0 });
+  }
+  return out;
+}
+
+function GrowthCard(props) {
+  var rangeS = useState("7d"), seriesS = useState("foco");
+  var range = rangeS[0], series = seriesS[0];
+  var focus = series === "foco";
+  var items = useMemo(function() { return buckets(focus ? props.focusDaily : props.spentDaily, range); }, [focus, range, props.focusDaily, props.spentDaily]);
+  var total = items.reduce(function(s, i) { return s + i.value; }, 0);
+  return (
+    <section className="hb-card hb-growth" aria-label={focus ? "Tempo de foco" : "Gastos"}>
+      <div className="hb-head">
+        <h2>{focus ? "Tempo de foco" : "Gastos"}</h2>
+        <span className="hb-sum">{focus ? hours(total) : eur(total)}</span>
+        <div className="hb-tools">
+          <Segmented label="Dados" options={SERIES} value={series} onChange={seriesS[1]} />
+          <Segmented label="Período" options={RANGES} value={range} onChange={rangeS[1]} />
+        </div>
+      </div>
+      <BarChart key={series + range} items={items} format={focus ? hours : cents} unit={focus ? 60 : 1}
+        axis={focus ? function(v) { return v >= 60 ? (Math.round(v / 6) / 10).toLocaleString("pt-PT") + " h" : Math.round(v) + " m"; } : function(v) { return (v < 10 ? Math.round(v * 10) / 10 : Math.round(v)).toLocaleString("pt-PT") + " €"; }} />
+    </section>
+  );
+}
+
+function Stat(props) {
+  var pill = props.pill;
+  return (
+    <button type="button" className="hb-card hb-stat" onClick={props.onClick}>
+      <span className="hb-stat-k">{props.label}</span>
+      <span className="hb-stat-v"><b>{props.value}</b>{pill ? <i className={"hb-pill " + (pill.tone || "")} title={pill.title}>{pill.text}</i> : null}</span>
+    </button>
+  );
+}
+
+/** upGood: subir é bom (saldo, foco) ou mau (gastos). */
+function deltaPill(pct, upGood, title) {
+  if (pct == null || !isFinite(pct)) return null;
+  var n = Math.round(pct);
+  if (Math.abs(n) > 999) n = n > 0 ? 999 : -999;
+  return { text: (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n) + "%", tone: n === 0 ? "" : (n > 0) === upGood ? "is-pos" : "is-neg", title: title };
+}
+
+/** pull: vai à nuvem buscar os movimentos; só é preciso ao abrir. */
+async function loadSnapshot(pull) {
   var today = dayKey();
   var tasks = [];
   var events = [];
@@ -343,6 +339,7 @@ async function loadSnapshot() {
   var projects = [];
   var expenses = [];
   var incomes = [];
+  var metrics = [];
   try { tasks = await tasksStore.pullTasks(); } catch (e) {
     try { tasks = await tasksStore.loadTasksLocal(); } catch (err) {}
   }
@@ -367,8 +364,9 @@ async function loadSnapshot() {
   try { spaces = await journalStore.loadSpacesLocal(); } catch (e) {}
   try { items = await wishlistStore.loadItemsLocal(); } catch (e) {}
   try { projects = await readLocal("sinapse-projects-v1", []); } catch (e) {}
-  try { expenses = await financeStore.loadExpenses(); } catch (e) {}
-  try { incomes = await incomeStore.loadIncomes(); } catch (e) {}
+  try { expenses = await (pull ? financeStore.pullExpenses() : financeStore.loadExpenses()); } catch (e) {}
+  try { incomes = await (pull ? incomeStore.pullIncomes() : incomeStore.loadIncomes()); } catch (e) {}
+  try { metrics = await focusStore.loadMetrics(); } catch (e) {}
 
   var boardTasks = (tasks || []).filter(function(t) {
     return t.column === "inbox" || t.column === "today";
@@ -406,7 +404,29 @@ async function loadSnapshot() {
   }
   if (stockData) lucro = projectModuleStore.stockStats(stockData).lucroTotal;
 
+  var focusDaily = {}, spentDaily = {};
+  metrics.forEach(function(m) { focusDaily[m.day_key] = (focusDaily[m.day_key] || 0) + (Number(m.minutes) || 0); });
+  expenses.forEach(function(r) { spentDaily[r.day] = (spentDaily[r.day] || 0) + (Number(r.amount) || 0); });
+  function focusSum(from, to) {
+    return Object.keys(focusDaily).reduce(function(s, k) { return k >= from && k <= to ? s + focusDaily[k] : s; }, 0);
+  }
+  var ex30 = between(expenses, addDays(-29), today), exPrev = between(expenses, addDays(-59), addDays(-30));
+  var net30 = sumRows(between(incomes, addDays(-29), today)) - sumRows(ex30);
+  var netPrev = sumRows(between(incomes, addDays(-59), addDays(-30))) - sumRows(exPrev);
+
   return {
+    today: today,
+    net30: net30,
+    netChange: change(net30, netPrev),
+    spent30: sumRows(ex30),
+    spentChange: change(sumRows(ex30), sumRows(exPrev)),
+    focus7: focusSum(addDays(-6), today),
+    focusChange: change(focusSum(addDays(-6), today), focusSum(addDays(-13), addDays(-7))),
+    focusDaily: focusDaily,
+    spentDaily: spentDaily,
+    categories: categoryBreakdown(ex30),
+    late: (tasks || []).filter(function(t) { return t.due && t.due < today && t.column !== "done"; }).length,
+    activity: activityRows(byDay, tasks || [], expenses, incomes),
     openTasks: boardTasks.length,
     dueTodayCount: dueToday.length,
     dueToday: dueToday.slice(0, 12),
@@ -437,6 +457,7 @@ export default function Hub() {
   }, []);
 
   var who = auth.user && auth.user.email ? auth.user.email.split("@")[0] : "Martim";
+  who = who.charAt(0).toUpperCase() + who.slice(1);
   var canReorder = !isMobile && canDesktopReorder();
   var modsS = useState(loadHubOrder);
   var mods = modsS[0], setMods = modsS[1];
@@ -466,17 +487,24 @@ export default function Hub() {
   useEffect(function() {
     var alive = true;
     var aLer = false;
-    function ler() {
+    function ler(pull) {
       if (aLer) return;
       aLer = true;
-      loadSnapshot().then(function(s) { if (alive) setSnap(s); }).catch(function() {}).finally(function() { aLer = false; });
+      loadSnapshot(pull === true).then(function(s) { if (alive) setSnap(s); }).catch(function() {}).finally(function() { aLer = false; });
     }
-    ler();
+    ler(true);
     var id = setInterval(ler, 20000);
     window.addEventListener("focus", ler);
+    var soon = 0;
+    var off = onSync(function() {
+      clearTimeout(soon);
+      soon = setTimeout(ler, 400);
+    });
     return function() {
       alive = false;
       clearInterval(id);
+      clearTimeout(soon);
+      off();
       window.removeEventListener("focus", ler);
     };
   }, []);
@@ -508,44 +536,30 @@ export default function Hub() {
     });
   }
 
-  function setScreen(next) {
-    navigate(next === "settings" ? { pathname: "/", search: "?view=settings" } : "/");
-  }
-
+  var settings = screen === "settings";
   return (
     <div className="hub-root hub-scroll" data-scrollable>
-      <style>{HUB_CSS}</style>
-      <div className="hub-inner">
-        <div className="hub-glow hub-glow--a" style={{ background: moduleGlow(MODULE_COLORS.focus, "55") }} aria-hidden="true" />
-        <div className="hub-glow hub-glow--b" style={{ background: moduleGlow(MODULE_COLORS.calendar, "48") }} aria-hidden="true" />
-        <div className="hub-glow hub-glow--c" style={{ background: moduleGlow(MODULE_COLORS.tasks, "40") }} aria-hidden="true" />
-        <header className="hub-top">
-          <div className="hub-hello-wrap">
-            <p className="hub-kicker"><span className="hub-live" aria-hidden="true" />{getGreeting()}</p>
-            <h1 className="hub-hello">
-              {who}
-              <span>O teu sítio para pensar e avançar.</span>
-            </h1>
+      <style>{MICRO_CSS + HUB_CSS}</style>
+      <div className={"hub-inner" + (settings ? " is-settings" : "")}>
+        <header className="hb-top">
+          <div>
+            <h1>{settings ? "Definições" : getGreeting() + ", " + who}</h1>
+            {settings ? <p className="hb-date">A barra lateral, as notas ocultas e os atalhos.</p> : <Clock />}
           </div>
-          <Clock isMobile={isMobile} />
+          <UserMenu />
         </header>
 
-        {screen === "settings" ? (
-          <section className="hub-set" aria-label="Definições">
-            <div className="hub-index-head">
-              <p className="hub-kicker" style={{ margin: 0 }}>Definições</p>
-              <button type="button" className="ui-line-btn ui-tap" onClick={function() { setScreen("hub"); }}>Início</button>
-            </div>
-            <p className="hub-set-lead">A barra lateral só mostra os módulos ligados. Ocultar não apaga dados — podes voltar a ligar quando quiseres.</p>
-            <p className="hub-kicker" style={{ marginBottom: 8 }}>Módulos</p>
-            <div>
+        {settings ? (
+          <div className="hb-set">
+            <section className="hb-card" aria-label="Módulos">
+              <div className="hb-head"><h2>Módulos na barra</h2></div>
+              <p className="hb-lead">Ocultar um módulo não apaga nada. {canReorder ? "Arrasta para mudar a ordem." : ""}</p>
               {mods.map(function(mod) {
                 var on = !hiddenSet[mod.id];
                 return (
                   <div
                     key={mod.id}
-                    className={"hub-tog" + (dragId === mod.id ? " is-dragging" : "") + (overId === mod.id && dragId && dragId !== mod.id ? " is-over" : "")}
-                    style={{ "--mc": mod.color }}
+                    className={"hb-tog" + (dragId === mod.id ? " is-dragging" : "") + (overId === mod.id && dragId && dragId !== mod.id ? " is-over" : "") + (on ? "" : " is-off")}
                     draggable={canReorder}
                     onDragStart={function(e) {
                       if (!canReorder) { e.preventDefault(); return; }
@@ -574,133 +588,44 @@ export default function Hub() {
                       setTimeout(function() { dragLockRef.current = false; }, 150);
                     }}
                   >
-                    <span aria-hidden="true" style={{ color: mod.color, display: "flex" }}><mod.Icon /></span>
-                    <span style={{ minWidth: 0 }}>
-                      <h3>{mod.name}</h3>
-                      <p>{mod.desc}</p>
-                    </span>
-                    <button type="button" className={"hub-switch ui-tap" + (on ? " is-on" : "")} aria-pressed={on} onClick={function() { toggleModule(mod.id); }}>
-                      {on ? "Na barra" : "Oculto"}
-                    </button>
+                    <span className="hb-tog-ic" aria-hidden="true"><mod.Icon /></span>
+                    <span className="hb-tog-t"><b>{mod.name}</b><span>{mod.desc}</span></span>
+                    <button type="button" role="switch" aria-checked={on} aria-label={mod.name + " na barra"} className={"hb-switch" + (on ? " is-on" : "")} onClick={function() { toggleModule(mod.id); }}><i /></button>
                   </div>
                 );
               })}
-            </div>
-            <div className="hub-set-block">
-              <p className="hub-kicker" style={{ marginBottom: 8 }}>Notas</p>
-              <NotesLockSetting />
-            </div>
-            <div className="hub-set-block">
-              <p className="hub-kicker" style={{ marginBottom: 4 }}>Atalhos</p>
-              <button type="button" className="hub-set-link ui-tap" style={{ "--mc": MODULE_COLORS.finance }} onClick={function() { navigate("/quick"); }}>
-                <span>
-                  <h3>Atalhos iPhone</h3>
-                  <p>Captura rápida de recursos e gastos, e o modelo para a app Atalhos.</p>
-                </span>
-                <span aria-hidden="true" style={{ color: COLORS.faint }}>→</span>
+            </section>
+            <div className="hb-set-side">
+              <section className="hb-card" aria-label="Notas ocultas"><NotesLockSetting /></section>
+              <button type="button" className="hb-card hb-go" onClick={function() { navigate("/quick"); }}>
+                <span><b>Atalhos iPhone</b><span>Regista gastos e recursos num toque, com o modelo para a app Atalhos.</span></span>
+                <span aria-hidden="true">›</span>
               </button>
             </div>
-          </section>
+          </div>
+        ) : !snap ? (
+          <div className="hb-stats" aria-hidden="true">
+            {[0, 1, 2, 3].map(function(i) { return <div key={i} className="hb-card hb-stat skel" />; })}
+          </div>
         ) : (
-          <div className="hub-main">
-            {snap && isMobile ? (
-              <div className="hub-board">
-                <div className="hub-stats">
-                  <button type="button" className="hub-stat" style={{ "--sc": MODULE_COLORS.tasks }} onClick={function() { navigate("/tasks"); }} onMouseMove={trackSpotlight}>
-                    <b>{snap.openTasks}</b>
-                    <i>inbox e hoje</i>
-                  </button>
-                  <button type="button" className="hub-stat" style={{ "--sc": MODULE_COLORS.calendar }} onClick={function() { navigate("/calendar"); }}>
-                    <b>{snap.events.length}</b>
-                    <i>eventos hoje</i>
-                  </button>
-                </div>
-                <WeekStrip byDay={snap.byDay} onOpen={function() { navigate("/calendar"); }} />
-              </div>
-            ) : null}
-            {snap && !isMobile ? (
-              <div className={"hub-stats" + (snap.lucro != null ? " has-resale" : "")}>
-                <button type="button" className="hub-stat" style={{ "--sc": MODULE_COLORS.tasks }} onClick={function() { navigate("/tasks"); }} onMouseMove={trackSpotlight}>
-                  <b>{snap.openTasks}</b>
-                  <i>inbox e hoje</i>
-                </button>
-                <button type="button" className="hub-stat" style={{ "--sc": MODULE_COLORS.calendar }} onClick={function() { navigate("/calendar"); }}>
-                  <b>{snap.events.length}</b>
-                  <i>eventos hoje</i>
-                </button>
-                {snap.lucro != null ? (
-                  <button type="button" className="hub-stat" style={{ "--sc": snap.lucro >= 0 ? COLORS.positive : COLORS.negative }} onClick={function() { navigate(snap.resalePath || "/projects"); }}>
-                    <b>{eur(snap.lucro)}</b>
-                    <i>lucro resell</i>
-                  </button>
-                ) : null}
-                <button type="button" className="hub-stat" style={{ "--sc": MODULE_COLORS.journal }} onClick={function() { navigate("/journal"); }}>
-                  <b>{snap.notes}</b>
-                  <i>notas</i>
-                </button>
-              </div>
-            ) : null}
-
-            {isMobile && snap && (snap.events.length || snap.dueToday.length) ? (
-              <div className="hub-grid">
-                {snap.events.length ? (
-                  <section className="hub-panel">
-                    <h2>Hoje no calendário</h2>
-                    {snap.events.map(function(ev, i) {
-                      return (
-                        <button key={i} type="button" className="hub-row" style={{ "--mc": MODULE_COLORS.calendar }} onClick={function() { navigate("/calendar"); }}>
-                          <p className="hub-row-t">{ev.title || "Evento"}</p>
-                          <span className="hub-row-m">{ev.allDay ? "todo o dia" : (ev.time || "")}</span>
-                        </button>
-                      );
-                    })}
-                  </section>
-                ) : null}
-                {snap.dueToday.length ? (
-                  <section className="hub-panel">
-                    <h2>Hoje · {snap.dueTodayCount}</h2>
-                    {snap.dueToday.map(function(t) {
-                      return (
-                        <button key={t.id} type="button" className="hub-row" style={{ "--mc": MODULE_COLORS.tasks }} onClick={function() { navigate("/tasks"); }}>
-                          <p className="hub-row-t">{t.title || "Tarefa"}</p>
-                          <span className="hub-row-m">{t.due ? "prazo " + t.due.split("-").reverse().join("/") : "na lista de hoje"}</span>
-                        </button>
-                      );
-                    })}
-                  </section>
-                ) : null}
-              </div>
-            ) : null}
-            {!isMobile ? (
-              <div className="hub-grid">
-                <section className="hub-panel">
-                  <h2>Hoje no calendário</h2>
-                  {snap && snap.events.length ? snap.events.map(function(ev, i) {
-                    return (
-                      <button key={i} type="button" className="hub-row" style={{ "--mc": MODULE_COLORS.calendar }} onClick={function() { navigate("/calendar"); }}>
-                        <p className="hub-row-t">{ev.title || "Evento"}</p>
-                        <span className="hub-row-m">{ev.allDay ? "todo o dia" : (ev.time || "")}</span>
-                      </button>
-                    );
-                  }) : <p className="hub-empty">Nada marcado para hoje. O dia ainda está aberto.</p>}
-                </section>
-                <section className="hub-panel">
-                  <h2>Hoje · {snap ? snap.dueTodayCount : 0}</h2>
-                  {snap && snap.dueToday.length ? snap.dueToday.map(function(t) {
-                    return (
-                      <button key={t.id} type="button" className="hub-row" style={{ "--mc": MODULE_COLORS.tasks }} onClick={function() { navigate("/tasks"); }}>
-                        <p className="hub-row-t">{t.title || "Tarefa"}</p>
-                        <span className="hub-row-m">{t.due ? "prazo " + t.due.split("-").reverse().join("/") : "na lista de hoje"}</span>
-                      </button>
-                    );
-                  }) : <p className="hub-empty">Nenhuma tarefa na lista Hoje.</p>}
-                </section>
-              </div>
-            ) : null}
-
-            <footer className="hub-foot">
-              <p>{snap ? (snap.projects + " projetos · " + snap.wishes + " na wishlist") : "Sinapse"}</p>
-            </footer>
+          <div className="hb-main" data-stagger>
+            <div className={"hb-stats" + (snap.lucro != null ? " is-five" : "")}>
+              <Stat label="Saldo, 30 dias" value={eur(snap.net30)} pill={deltaPill(snap.netChange, true, "Face aos 30 dias anteriores")} onClick={function() { navigate("/finance"); }} />
+              <Stat label="Gastos, 30 dias" value={eur(snap.spent30)} pill={deltaPill(snap.spentChange, false, "Face aos 30 dias anteriores")} onClick={function() { navigate("/finance"); }} />
+              <Stat label="Foco, 7 dias" value={hours(snap.focus7)} pill={deltaPill(snap.focusChange, true, "Face aos 7 dias anteriores")} onClick={function() { navigate("/focus"); }} />
+              <Stat label="Tarefas abertas" value={snap.openTasks} pill={snap.late ? { text: snap.late + (snap.late === 1 ? " atrasada" : " atrasadas"), tone: "is-neg" } : snap.dueTodayCount ? { text: snap.dueTodayCount + " hoje", tone: "is-lime" } : null} onClick={function() { navigate("/tasks"); }} />
+              {snap.lucro != null ? <Stat label="Lucro da loja" value={eur(snap.lucro)} onClick={function() { navigate(snap.resalePath || "/projects"); }} /> : null}
+            </div>
+            <WeekStrip byDay={snap.byDay} onOpen={function() { navigate("/calendar"); }} />
+            <div className="hb-duo">
+              <GrowthCard focusDaily={snap.focusDaily} spentDaily={snap.spentDaily} />
+              <section className="hb-card hb-break" aria-label="Gastos por categoria">
+                <button type="button" className="hb-head hb-head-btn" onClick={function() { navigate("/finance"); }}><h2>Para onde vai</h2><span aria-hidden="true">›</span></button>
+                {snap.categories.length ? <Donut items={snap.categories} format={eur} /> : <p className="hb-empty">Sem gastos nos últimos 30 dias.</p>}
+              </section>
+            </div>
+            <Activity rows={snap.activity} today={snap.today} onOpen={navigate} />
+            <p className="hb-foot">{snap.projects + " projetos, " + snap.notes + " notas e " + snap.wishes + " na wishlist"}</p>
           </div>
         )}
       </div>

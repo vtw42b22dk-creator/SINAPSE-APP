@@ -7,7 +7,7 @@ import { MODULE_ENTRY_CSS } from "../lib/pageMotion";
 import { PageLoader } from "../components/PageLoader";
 import { HubBack, HUB_BACK_CSS } from "../components/HubBack";
 import { MICRO_CSS } from "../lib/microUi";
-import { moduleColor, moduleGlow, alpha } from "../lib/theme";
+import { moduleColor, alpha, tint } from "../lib/theme";
 import { GLASS_CSS, glowFilter, segThumbStyle } from "../lib/glassUi";
 import { useCloudSync } from "../lib/useCloudSync";
 import { isCloudPullPaused } from "../lib/cloudSyncGuard";
@@ -16,7 +16,7 @@ import { COMPACT_BP } from "../lib/mobileUi";
 
 var ACCENT = moduleColor("focus");
 var CYAN = ACCENT;
-var AMBER = "#C4A57C";
+var AMBER = "#F0B75E";
 var PURPLE = ACCENT;
 
 var ICONS = ["◈", "◷", "✦", "◇", "⌘", "€", "▦", "◉", "✎", "◆"];
@@ -41,25 +41,20 @@ var FX_CSS = [
   "@keyframes fxIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}",
 
   /* ---------- shell & ambient field ---------- */
-  ".fs-root{height:100vh;max-height:100dvh;overflow:hidden;display:flex;flex-direction:column;background:transparent;color:#F4F2EF;font-family:'Manrope',sans-serif;position:relative}",
+  ".fs-root{height:100vh;max-height:100dvh;overflow:hidden;display:flex;flex-direction:column;background:transparent;color:#F3F3F5;font-family:var(--font);position:relative}",
   ".fs-field{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}",
-  ".fs-orb{position:absolute;border-radius:50%;filter:blur(90px)}",
-  ".fs-orb--a{width:52vw;height:52vw;max-width:560px;max-height:560px;top:-18%;left:-14%;animation:haloBreatheSlow 9s var(--ease) infinite,driftA 24s ease-in-out infinite}",
-  ".fs-orb--b{width:40vw;height:40vw;max-width:420px;max-height:420px;bottom:-12%;right:-10%;opacity:.7;animation:haloBreatheSlow 11s var(--ease) infinite -3s,driftB 28s ease-in-out infinite}",
-  ".fs-orb--core{width:min(60vh,660px);height:min(60vh,660px);top:50%;left:50%;transform:translate(-50%,-50%);opacity:.4;background:radial-gradient(circle,var(--glow,rgba(237,237,239,.4)),transparent 70%);animation:haloBreatheSlow 7s var(--ease) infinite;transition:background 1s var(--ease)}",
-  ".fs-root.is-run .fs-orb--core{opacity:.7;animation:haloBreathe 3.4s var(--ease) infinite}",
 
   /* ---------- header capsule ---------- */
   ".fs-headwrap{flex-shrink:0;padding:12px 12px 8px;position:relative;z-index:20}",
   ".fs-head{display:flex;align-items:center;gap:10px;padding:9px 12px}",
-  ".fs-hbtn{padding:8px 12px;border:1px solid rgba(255,255,255,.09);border-radius:999px;background:rgba(255,255,255,.03);color:#A0A0A8;cursor:pointer;font-size:11px;font-family:'Manrope',sans-serif;letter-spacing:.3px;white-space:nowrap;transition:color var(--dur) var(--ease),border-color var(--dur) var(--ease),background var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}",
-  ".fs-hbtn:hover{color:#EDEDEF;border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.06)}",
+  ".fs-hbtn{padding:8px 12px;border:1px solid rgba(255,255,255,.09);border-radius:999px;background:rgba(255,255,255,.03);color:#A2A2AB;cursor:pointer;font-size:12px;font-family:var(--font);white-space:nowrap;transition:color var(--dur) var(--ease),border-color var(--dur) var(--ease),background var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}",
+  ".fs-hbtn:hover{color:#F3F3F5;border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.06)}",
   ".fs-hbtn:active{transform:scale(.96)}",
   ".fs-headtitle{flex:1;min-width:0;display:flex;align-items:center;gap:10px}",
   ".fs-headic{width:34px;height:34px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;background:color-mix(in srgb,var(--ac) 16%,transparent);border:1px solid color-mix(in srgb,var(--ac) 35%,transparent);color:var(--ac)}",
-  ".fs-badge{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:10px;letter-spacing:.4px;font-family:'Manrope',sans-serif;border:1px solid rgba(255,255,255,.08);flex-shrink:0}",
-  ".fs-danger{padding:8px 11px;border:1px solid rgba(192,140,140,.25);border-radius:999px;background:rgba(192,140,140,.06);color:rgba(192,140,140,.85);cursor:pointer;font-size:13px;line-height:1;transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}",
-  ".fs-danger:hover{background:rgba(192,140,140,.16);border-color:rgba(192,140,140,.5)}",
+  ".fs-badge{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:12px;font-family:var(--font);border:1px solid rgba(255,255,255,.08);flex-shrink:0}",
+  ".fs-danger{padding:8px 11px;border:1px solid rgba(242,119,138,.25);border-radius:999px;background:rgba(242,119,138,.06);color:rgba(242,119,138,.85);cursor:pointer;font-size:13px;line-height:1;transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}",
+  ".fs-danger:hover{background:rgba(242,119,138,.16);border-color:rgba(242,119,138,.5)}",
 
   /* ---------- shell / main ---------- */
   ".fs-shell{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;position:relative;z-index:1}",
@@ -70,57 +65,57 @@ var FX_CSS = [
   ".fs-dockwrap{flex-shrink:0;padding:8px 12px max(8px,env(safe-area-inset-bottom));order:2;position:relative;z-index:25}",
   ".fs-dock{position:relative;display:flex;align-items:stretch;justify-content:space-around;gap:0;padding:5px}",
   ".fs-dock-thumb{position:absolute;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/5);border-radius:20px;background:color-mix(in srgb,var(--ac) 16%,transparent);border:1px solid color-mix(in srgb,var(--ac) 34%,transparent);transition:transform var(--dur-slow) var(--ease);z-index:0}",
-  ".fs-navitem{position:relative;z-index:1;flex:1;height:52px;border:none;background:transparent;color:#6E6E76;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:16px;transition:color var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}",
-  ".fs-navitem span{font-size:8px;font-family:'Manrope',sans-serif;letter-spacing:.7px;line-height:1;text-transform:uppercase}",
+  ".fs-navitem{position:relative;z-index:1;flex:1;height:52px;border:none;background:transparent;color:#8A8A94;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:16px;transition:color var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}",
+  ".fs-navitem span{font-size:12px;font-family:var(--font);line-height:1;}",
   ".fs-navitem:active{transform:scale(.93)}",
-  ".fs-navitem.on{color:#EDEDEF}",
+  ".fs-navitem.on{color:#F3F3F5}",
 
   /* ---------- generic panel bits ---------- */
   ".fs-panel{flex:1;width:100%;min-height:0;padding:14px 2px 28px;animation:fxIn var(--dur-slow) var(--ease) both;box-sizing:border-box;display:flex;flex-direction:column}",
   ".fs-panel--clock{justify-content:center;align-items:center;min-height:calc(100vh - 150px);padding:20px 12px}",
-  ".fs-title{margin:0 0 18px;display:flex;align-items:center;gap:10px;font-family:'Manrope',sans-serif;font-size:13px;font-weight:500;letter-spacing:.5px}",
+  ".fs-title{margin:0 0 18px;display:flex;align-items:center;gap:10px;font-family:var(--font);font-size:13px;font-weight:500;}",
   ".fs-icon-badge{width:28px;height:28px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;background:color-mix(in srgb,currentColor 14%,transparent);border:1px solid color-mix(in srgb,currentColor 32%,transparent)}",
-  ".fs-label{display:block;font-size:10px;font-family:'Manrope',sans-serif;color:#6E6E76;margin-bottom:8px;letter-spacing:1.6px;text-transform:uppercase}",
-  ".fs-note{margin:14px 0 0;font-size:10px;font-family:'Manrope',sans-serif;color:#6E6E76;text-align:center;line-height:1.6;max-width:420px}",
+  ".fs-label{display:block;font-size:12px;font-family:var(--font);color:#8A8A94;margin-bottom:8px;}",
+  ".fs-note{margin:14px 0 0;font-size:12px;font-family:var(--font);color:#8A8A94;text-align:center;line-height:1.6;max-width:420px}",
 
-  ".fs-input,.fs-area{width:100%;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);border-radius:14px;color:#EDEDEF;padding:12px 14px;font-size:14px;line-height:1.5;outline:none;box-sizing:border-box;font-family:inherit;transition:border-color var(--dur) var(--ease),background var(--dur) var(--ease)}",
+  ".fs-input,.fs-area{width:100%;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);border-radius:14px;color:#F3F3F5;padding:12px 14px;font-size:14px;line-height:1.5;outline:none;box-sizing:border-box;font-family:inherit;transition:border-color var(--dur) var(--ease),background var(--dur) var(--ease)}",
   ".fs-input:hover:not(:focus):not(:disabled),.fs-area:hover:not(:focus):not(:disabled){border-color:rgba(255,255,255,.16)}",
   ".fs-input:focus,.fs-area:focus{border-color:color-mix(in srgb,var(--ac) 55%,transparent);background:rgba(255,255,255,.05)}",
-  ".fs-area{min-height:min(360px,42vh);font-family:'Manrope',sans-serif;font-size:13px;line-height:1.7;resize:vertical;flex:1}",
+  ".fs-area{min-height:min(360px,42vh);font-family:var(--font);font-size:13px;line-height:1.7;resize:vertical;flex:1}",
 
-  ".fs-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:11px 18px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.045);color:#EDEDEF;font-family:'Manrope',sans-serif;font-size:12px;font-weight:500}",
+  ".fs-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:11px 18px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.045);color:#F3F3F5;font-family:var(--font);font-size:12px;font-weight:500}",
   ".fs-btn:hover:not(:disabled){background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2)}",
   ".fs-btn:disabled{opacity:.4;cursor:not-allowed}",
-  ".fs-x{background:none;border:none;color:#6E6E76;cursor:pointer;font-size:15px;line-height:1;padding:4px;opacity:0;transition:opacity var(--dur) var(--ease),color var(--dur) var(--ease)}",
+  ".fs-x{background:none;border:none;color:#8A8A94;cursor:pointer;font-size:15px;line-height:1;padding:4px;opacity:0;transition:opacity var(--dur) var(--ease),color var(--dur) var(--ease)}",
 
   /* ---------- segmented controls (mode / clock style) ---------- */
   ".fs-modes{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}",
-  ".fs-mode{padding:9px 15px;border-radius:999px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03);color:#8A8A90;font-family:'Manrope',sans-serif;font-size:11px;font-weight:500;letter-spacing:.4px;cursor:pointer;transition:color var(--dur) var(--ease),background var(--dur) var(--ease),border-color var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}",
-  ".fs-mode:hover{color:#EDEDEF;border-color:rgba(255,255,255,.2)}",
+  ".fs-mode{padding:9px 15px;border-radius:999px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03);color:#8A8A94;font-family:var(--font);font-size:12px;font-weight:500;cursor:pointer;transition:color var(--dur) var(--ease),background var(--dur) var(--ease),border-color var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}",
+  ".fs-mode:hover{color:#F3F3F5;border-color:rgba(255,255,255,.2)}",
   ".fs-mode.on{color:var(--ac);background:color-mix(in srgb,var(--ac) 16%,transparent);border-color:color-mix(in srgb,var(--ac) 45%,transparent)}",
   ".fs-styletog{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}",
-  ".fs-stybtn{padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.025);color:#6E6E76;font-size:10.5px;letter-spacing:.5px;font-family:'Manrope',sans-serif;cursor:pointer;transition:color var(--dur) var(--ease),background var(--dur) var(--ease),border-color var(--dur) var(--ease)}",
-  ".fs-stybtn:hover{color:#A0A0A8;border-color:rgba(255,255,255,.18)}",
+  ".fs-stybtn{padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.025);color:#8A8A94;font-size:12px;font-family:var(--font);cursor:pointer;transition:color var(--dur) var(--ease),background var(--dur) var(--ease),border-color var(--dur) var(--ease)}",
+  ".fs-stybtn:hover{color:#A2A2AB;border-color:rgba(255,255,255,.18)}",
   ".fs-stybtn.on{color:var(--glow);background:color-mix(in srgb,var(--glow) 14%,transparent);border-color:color-mix(in srgb,var(--glow) 40%,transparent)}",
-  ".fs-notes-seg button{padding:9px 16px;font-size:11.5px;letter-spacing:.3px;color:#8A8A90}",
-  ".fs-notes-seg button.on{color:#EDEDEF}",
+  ".fs-notes-seg button{padding:9px 16px;font-size:12.5px;color:#8A8A94}",
+  ".fs-notes-seg button.on{color:#F3F3F5}",
 
   /* ---------- halo clock ---------- */
   ".fs-halo{position:relative;width:min(320px,72vw);height:min(320px,72vw);display:flex;align-items:center;justify-content:center;margin:2px auto}",
-  ".fs-halo-glow{position:absolute;inset:-16%;border-radius:50%;background:radial-gradient(circle,var(--glow,rgba(237,237,239,.4)),transparent 66%);filter:blur(38px);opacity:.5;animation:haloBreatheSlow 6s var(--ease) infinite}",
+  ".fs-halo-glow{position:absolute;inset:-16%;border-radius:50%;background:radial-gradient(circle,var(--glow,rgba(243,243,245,.4)),transparent 66%);filter:blur(38px);opacity:.5;animation:haloBreatheSlow 6s var(--ease) infinite}",
   ".fs-halo.is-run .fs-halo-glow{opacity:.95;animation:haloBreathe 3s var(--ease) infinite}",
   ".fs-halo-rim{position:absolute;inset:0;border-radius:50%;border:1px solid rgba(255,255,255,.1)}",
-  ".fs-halo-face{position:relative;width:86%;height:86%;border-radius:50%;display:flex;align-items:center;justify-content:center;background:linear-gradient(165deg,rgba(255,255,255,.06),rgba(255,255,255,.012) 65%);border:1px solid rgba(255,255,255,.09);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);overflow:hidden;padding:6%;box-sizing:border-box}",
+  ".fs-halo-face{position:relative;width:86%;height:86%;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--card);border:1px solid rgba(255,255,255,.09);overflow:hidden;padding:6%;box-sizing:border-box}",
 
-  ".fs-digital{font-family:'Manrope',sans-serif;font-weight:300;font-size:clamp(42px,11vw,78px);line-height:.9;letter-spacing:-.04em;color:#EDEDEF;font-variant-numeric:tabular-nums;text-align:center;transition:color var(--dur-slow) var(--ease)}",
+  ".fs-digital{font-family:var(--font);font-weight:300;font-size:clamp(42px,11vw,78px);line-height:.9;color:#F3F3F5;font-variant-numeric:tabular-nums;text-align:center;transition:color var(--dur-slow) var(--ease)}",
   ".fs-digital.is-run{color:var(--glow);animation:glowPulse 2.6s var(--ease) infinite}",
 
   ".fs-analog{width:78%;height:78%;position:relative}",
   ".fs-analog-face{width:100%;height:100%;border-radius:50%;border:1px solid rgba(255,255,255,.14);position:relative}",
   ".fs-hand{position:absolute;bottom:50%;left:50%;border-radius:999px;transform-origin:bottom center;transition:opacity var(--dur) var(--ease)}",
-  ".fs-hand--min{background:var(--glow,#EDEDEF)}",
-  ".fs-hand--sec{background:#EDEDEF}",
-  ".fs-analog-dot{position:absolute;inset:45%;border-radius:50%;background:var(--glow,#EDEDEF)}",
+  ".fs-hand--min{background:var(--glow,#F3F3F5)}",
+  ".fs-hand--sec{background:#F3F3F5}",
+  ".fs-analog-dot{position:absolute;inset:45%;border-radius:50%;background:var(--glow,#F3F3F5)}",
 
   ".fs-ring{width:82%;height:82%;position:relative;display:flex;align-items:center;justify-content:center}",
   ".fs-ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);overflow:visible}",
@@ -128,14 +123,14 @@ var FX_CSS = [
   ".fs-ring-progress{fill:none;stroke:var(--glow);stroke-width:5;stroke-linecap:round;transition:stroke-dashoffset .9s linear;filter:drop-shadow(0 0 7px var(--glow))}",
 
   ".fs-blocks{display:flex;gap:7px;align-items:center;flex-wrap:wrap;justify-content:center}",
-  ".fs-block{width:clamp(26px,6.4vw,40px);height:clamp(44px,10.4vw,62px);border-radius:12px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);display:flex;align-items:center;justify-content:center;font-family:'Manrope',sans-serif;font-size:clamp(17px,4.6vw,28px);font-weight:300;color:#6E6E76;transition:color var(--dur-slow) var(--ease),background var(--dur-slow) var(--ease),border-color var(--dur-slow) var(--ease),transform var(--dur-fast) var(--ease)}",
+  ".fs-block{width:clamp(26px,6.4vw,40px);height:clamp(44px,10.4vw,62px);border-radius:12px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);display:flex;align-items:center;justify-content:center;font-family:var(--font);font-size:clamp(17px,4.6vw,28px);font-weight:300;color:#8A8A94;transition:color var(--dur-slow) var(--ease),background var(--dur-slow) var(--ease),border-color var(--dur-slow) var(--ease),transform var(--dur-fast) var(--ease)}",
   ".fs-block.on{color:var(--glow);background:color-mix(in srgb,var(--glow) 14%,transparent);border-color:color-mix(in srgb,var(--glow) 40%,transparent);transform:translateY(-2px)}",
 
-  ".fs-phase{margin:0;font-family:'Manrope',sans-serif;font-size:10px;letter-spacing:2px;text-transform:uppercase;padding:7px 15px;border-radius:999px;border:1px solid}",
+  ".fs-phase{margin:0;font-family:var(--font);font-size:12px;padding:7px 15px;border-radius:999px;border:1px solid}",
   ".fs-prog{width:100%;max-width:420px;height:5px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden}",
   ".fs-prog i{display:block;height:100%;border-radius:999px;background:var(--glow);transition:width 1s linear;filter:drop-shadow(0 0 6px var(--glow))}",
   ".fs-tcontrols{display:flex;gap:14px;width:100%;max-width:420px;align-items:center;justify-content:center}",
-  ".fs-tbtn{flex:1;min-height:52px;padding:14px 20px;border-radius:999px;font-family:'Manrope',sans-serif;font-size:13px;font-weight:500;letter-spacing:.6px;cursor:pointer;border:1px solid;background:rgba(255,255,255,.04)}",
+  ".fs-tbtn{flex:1;min-height:52px;padding:14px 20px;border-radius:999px;font-family:var(--font);font-size:13px;font-weight:500;cursor:pointer;border:1px solid;background:rgba(255,255,255,.04)}",
   ".fs-tbtn:disabled{opacity:.35;cursor:not-allowed}",
 
   /* ---------- project picker ---------- */
@@ -145,35 +140,35 @@ var FX_CSS = [
   ".fs-proj:hover{transform:translateY(-4px);border-color:rgba(255,255,255,.18)}",
   ".fs-proj-top{display:flex;align-items:center;gap:12px;margin-bottom:16px;padding-right:30px}",
   ".fs-proj-ic{width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;background:color-mix(in srgb,var(--pc) 16%,transparent);border:1px solid color-mix(in srgb,var(--pc) 38%,transparent);color:var(--pc)}",
-  ".fs-proj-del{position:absolute;top:14px;right:14px;width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,.1);background:rgba(10,10,11,.65);color:#6E6E76;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity var(--dur) var(--ease),background var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease);z-index:2}",
+  ".fs-proj-del{position:absolute;top:14px;right:14px;width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,.1);background:rgba(10,10,11,.65);color:#8A8A94;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity var(--dur) var(--ease),background var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease);z-index:2}",
   ".fs-proj:hover .fs-proj-del{opacity:1}",
-  ".fs-proj-del:hover{background:rgba(192,140,140,.16);color:#C08C8C;border-color:rgba(192,140,140,.4)}",
+  ".fs-proj-del:hover{background:rgba(242,119,138,.16);color:#F2778A;border-color:rgba(242,119,138,.4)}",
   ".fs-proj-foot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:14px}",
-  ".fs-proj-play{display:flex;align-items:center;gap:7px;padding:8px 14px 8px 11px;border-radius:999px;border:1px solid color-mix(in srgb,var(--pc) 40%,transparent);background:color-mix(in srgb,var(--pc) 10%,transparent);color:var(--pc);font-family:'Manrope',sans-serif;font-size:10.5px;cursor:pointer;transition:background var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}",
+  ".fs-proj-play{display:flex;align-items:center;gap:7px;padding:8px 14px 8px 11px;border-radius:999px;border:1px solid color-mix(in srgb,var(--pc) 40%,transparent);background:color-mix(in srgb,var(--pc) 10%,transparent);color:var(--pc);font-family:var(--font);font-size:12px;cursor:pointer;transition:background var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}",
   ".fs-proj-play:hover{background:color-mix(in srgb,var(--pc) 22%,transparent);transform:translateY(-1px)}",
-  ".fs-proj-ring text{font-family:'Manrope',sans-serif}",
-  ".fs-addcard{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:172px;border-radius:var(--radius-xl);border:1.5px dashed rgba(255,255,255,.14);background:rgba(255,255,255,.015);cursor:pointer;color:#6E6E76;transition:border-color var(--dur) var(--ease),color var(--dur) var(--ease),background var(--dur) var(--ease)}",
+  ".fs-proj-ring text{font-family:var(--font)}",
+  ".fs-addcard{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:172px;border-radius:var(--radius-xl);border:1.5px dashed rgba(255,255,255,.14);background:rgba(255,255,255,.015);cursor:pointer;color:#8A8A94;transition:border-color var(--dur) var(--ease),color var(--dur) var(--ease),background var(--dur) var(--ease)}",
   ".fs-addcard:hover{border-color:color-mix(in srgb,var(--ac) 50%,transparent);color:var(--ac);background:color-mix(in srgb,var(--ac) 6%,transparent)}",
   ".fs-addcard-plus{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;border:1px solid rgba(255,255,255,.14);transition:border-color var(--dur) var(--ease),filter var(--dur) var(--ease)}",
   ".fs-addcard:hover .fs-addcard-plus{border-color:color-mix(in srgb,var(--ac) 55%,transparent);filter:drop-shadow(0 0 12px var(--ac))}",
   ".fs-shelf{display:flex;flex-direction:column;gap:32px;width:100%;flex:1;padding-bottom:24px}",
   ".fs-shelf-h{margin:0 0 14px}",
-  ".fs-shelf-h b{display:block;font-family:'Syne',sans-serif;font-size:20px;font-weight:700;letter-spacing:-.04em;color:#EDE8DF}",
-  ".fs-shelf-h span{display:block;margin-top:4px;font-family:'Manrope',sans-serif;font-size:13px;font-weight:400;color:#7A756C;line-height:1.45}",
+  ".fs-shelf-h b{display:block;font-family:var(--font);font-size:20px;font-weight:500;color:#F3F3F5}",
+  ".fs-shelf-h span{display:block;margin-top:4px;font-family:var(--font);font-size:13px;font-weight:400;color:#8A8A94;line-height:1.45}",
   ".fs-passed{min-height:160px;padding:14px;border:1px dashed rgba(255,255,255,.14);border-radius:20px;background:rgba(255,255,255,.02)}",
   ".fs-passed.is-hot{border-color:color-mix(in srgb,var(--ac) 45%,transparent);background:color-mix(in srgb,var(--ac) 6%,transparent)}",
-  ".fs-passed-empty{min-height:132px;display:flex;align-items:center;justify-content:center;text-align:center;color:#7A756C;font-size:13.5px;line-height:1.55;padding:18px}",
+  ".fs-passed-empty{min-height:132px;display:flex;align-items:center;justify-content:center;text-align:center;color:#8A8A94;font-size:13.5px;line-height:1.55;padding:18px}",
   ".fs-proj.is-drag{opacity:.42}",
-  ".fs-proj-arch{padding:8px 12px;border:1px solid rgba(255,255,255,.12);border-radius:999px;background:transparent;color:#8A857C;cursor:pointer;font-family:'Manrope',sans-serif;font-size:11px;font-weight:600;white-space:nowrap}",
-  ".fs-proj-arch:hover{color:#EDE8DF;border-color:rgba(255,255,255,.24)}",
+  ".fs-proj-arch{padding:8px 12px;border:1px solid rgba(255,255,255,.12);border-radius:999px;background:transparent;color:#A2A2AB;cursor:pointer;font-family:var(--font);font-size:12px;font-weight:500;white-space:nowrap}",
+  ".fs-proj-arch:hover{color:#F3F3F5;border-color:rgba(255,255,255,.24)}",
   ".fs-proj--passed{min-height:132px;opacity:.82}",
   ".fs-proj--passed .fs-proj-play{display:none}",
 
-  ".fs-modal-bg{position:fixed;inset:0;z-index:100;background:rgba(4,4,5,.72);display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}",
+  ".fs-modal-bg{position:fixed;inset:0;z-index:100;background:rgba(4,4,5,.72);display:flex;align-items:center;justify-content:center;padding:16px;}",
   ".fs-modal{width:min(460px,100%);max-height:88vh;overflow-y:auto;padding:26px}",
   ".fs-chipgrid{display:flex;gap:8px;flex-wrap:wrap}",
-  ".fs-iconchip{width:38px;height:38px;border-radius:12px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03);color:#A0A0A8;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:color var(--dur) var(--ease),background var(--dur) var(--ease),border-color var(--dur) var(--ease)}",
-  ".fs-iconchip.on{color:#EDEDEF;background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.3)}",
+  ".fs-iconchip{width:38px;height:38px;border-radius:12px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03);color:#A2A2AB;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:color var(--dur) var(--ease),background var(--dur) var(--ease),border-color var(--dur) var(--ease)}",
+  ".fs-iconchip.on{color:#F3F3F5;background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.3)}",
   ".fs-colorchip{width:32px;height:32px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;background:none;transition:border-color var(--dur) var(--ease)}",
   ".fs-colorchip i{display:block;width:22px;height:22px;border-radius:50%}",
   ".fs-colorchip.on{border-color:rgba(255,255,255,.6)}",
@@ -181,8 +176,8 @@ var FX_CSS = [
   /* ---------- stats / analytics ---------- */
   ".fs-statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:18px}",
   ".fs-stat{padding:16px}",
-  ".fs-stat p{margin:0;font-size:10px;font-family:'Manrope',sans-serif;color:#6E6E76;letter-spacing:1.4px;text-transform:uppercase}",
-  ".fs-stat strong{display:block;margin-top:8px;font-family:'Manrope',sans-serif;font-size:21px;font-weight:400;font-variant-numeric:tabular-nums}",
+  ".fs-stat p{margin:0;font-size:12px;font-family:var(--font);color:#8A8A94;}",
+  ".fs-stat strong{display:block;margin-top:8px;font-family:var(--font);font-size:21px;font-weight:400;font-variant-numeric:tabular-nums}",
   ".fs-goal{margin:6px 0 20px;padding:18px}",
   ".fs-goalbar{height:8px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden;margin-top:12px}",
   ".fs-goalbar i{display:block;height:100%;border-radius:999px;background:var(--ac);filter:drop-shadow(0 0 6px var(--ac));transition:width var(--dur-slow) var(--ease)}",
@@ -191,8 +186,8 @@ var FX_CSS = [
   ".fs-bar{width:100%;max-width:36px;border-radius:8px 8px 3px 3px;min-height:4px;background:linear-gradient(180deg,var(--ac),color-mix(in srgb,var(--ac) 25%,transparent));transition:height var(--dur-slow) var(--ease),opacity var(--dur) var(--ease)}",
   ".fs-tablewrap{padding:6px 10px;overflow-x:auto}",
   ".fs-table{width:100%;border-collapse:collapse;font-size:12px}",
-  ".fs-table th,.fs-table td{padding:10px 12px;text-align:left;font-family:'Manrope',sans-serif;border-bottom:1px solid rgba(255,255,255,.06)}",
-  ".fs-table th{font-size:9.5px;color:#6E6E76;letter-spacing:1.4px;text-transform:uppercase;font-weight:500}",
+  ".fs-table th,.fs-table td{padding:10px 12px;text-align:left;font-family:var(--font);border-bottom:1px solid rgba(255,255,255,.06)}",
+  ".fs-table th{font-size:12px;color:#8A8A94;font-weight:500}",
   ".fs-table tr:last-child td{border-bottom:none}",
   ".fs-table tbody tr{transition:background var(--dur) var(--ease)}",
   ".fs-table tbody tr:hover{background:rgba(255,255,255,.03)}",
@@ -200,29 +195,29 @@ var FX_CSS = [
   /* ---------- ideas / tasks ---------- */
   ".fs-idea{position:relative;padding:14px 40px 14px 18px;border-radius:14px;font-size:13px;line-height:1.55;white-space:pre-wrap}",
   ".fs-idea::before{content:'';position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:3px;background:var(--ac);opacity:.55}",
-  ".fs-idea button{position:absolute;top:10px;right:8px;width:26px;height:26px;border-radius:50%;border:none;background:transparent;color:#6E6E76;cursor:pointer;opacity:0;transition:opacity var(--dur) var(--ease),color var(--dur) var(--ease),background var(--dur) var(--ease)}",
+  ".fs-idea button{position:absolute;top:10px;right:8px;width:26px;height:26px;border-radius:50%;border:none;background:transparent;color:#8A8A94;cursor:pointer;opacity:0;transition:opacity var(--dur) var(--ease),color var(--dur) var(--ease),background var(--dur) var(--ease)}",
   ".fs-idea:hover button{opacity:1}",
-  ".fs-idea button:hover{color:#C08C8C;background:rgba(192,140,140,.12)}",
+  ".fs-idea button:hover{color:#F2778A;background:rgba(242,119,138,.12)}",
   ".fs-task{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;transition:opacity var(--dur) var(--ease)}",
   ".fs-task.done{opacity:.4}",
   ".fs-task:hover .fs-x{opacity:1}",
-  ".fs-task-check{width:23px;height:23px;border-radius:50%;border:1.5px solid rgba(255,255,255,.24);background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0;transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}",
+  ".fs-task-check{width:23px;height:23px;border-radius:50%;border:1.5px solid rgba(255,255,255,.24);background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}",
   ".fs-task-check:hover{border-color:rgba(255,255,255,.55)}",
-  ".fs-task-check.on{border-color:var(--ac);background:var(--ac);color:#0A0A0B;animation:chipPop .35s var(--ease)}",
+  ".fs-task-check.on{border-color:var(--ac);background:var(--ac);color:#111214;animation:chipPop .35s var(--ease)}",
 
   /* ---------- immersive session ---------- */
-  ".fs-immersive{position:fixed;inset:0;z-index:200;background:rgba(7,7,10,.72);backdrop-filter:blur(28px) saturate(1.4);-webkit-backdrop-filter:blur(28px) saturate(1.4);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 20px;cursor:pointer;overflow:hidden;animation:fxIn var(--dur-slow) var(--ease) both}",
-  ".fs-immersive-bg{position:absolute;inset:-10%;pointer-events:none;background:radial-gradient(circle at 50% 42%,var(--glow,rgba(237,237,239,.28)),transparent 62%);animation:haloBreathe 5s var(--ease) infinite}",
+  ".fs-immersive{position:fixed;inset:0;z-index:200;background:rgba(7,7,10,.72);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 20px;cursor:pointer;overflow:hidden;animation:fxIn var(--dur-slow) var(--ease) both}",
+  ".fs-immersive-bg{position:absolute;inset:-10%;pointer-events:none;background:radial-gradient(circle at 50% 42%,var(--glow,rgba(243,243,245,.28)),transparent 62%);animation:haloBreathe 5s var(--ease) infinite}",
   ".fs-immersive-inner{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:22px;width:100%;max-width:640px;pointer-events:none}",
   ".fs-immersive .fs-halo{width:min(72vw,420px);height:min(72vw,420px)}",
   ".fs-immersive .fs-digital{font-size:clamp(60px,16vw,116px)!important}",
-  ".fs-immersive-hint{margin:0;font-size:10px;color:#6E6E76;font-family:'Manrope',sans-serif;letter-spacing:.4px;opacity:.7}",
+  ".fs-immersive-hint{margin:0;font-size:12px;color:#8A8A94;font-family:var(--font);opacity:.7}",
   ".fs-immersive-bar{position:fixed;bottom:0;left:0;right:0;padding:20px 24px max(20px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(7,7,8,.92) 45%);display:flex;gap:12px;justify-content:center;pointer-events:auto;z-index:2}",
   ".fs-sub{display:block}",
   ".fs-headtitle h1{margin:0}",
   ".fs-phase-flash{position:fixed;inset:0;z-index:190;pointer-events:none;animation:uiFlash .85s var(--ease) both}",
   ".fs-phase-flash--focus{background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.09),transparent 65%)}",
-  ".fs-phase-flash--break{background:radial-gradient(circle at 50% 40%,rgba(196,165,124,.14),transparent 65%)}",
+  ".fs-phase-flash--break{background:radial-gradient(circle at 50% 40%,rgba(240,183,94,.14),transparent 65%)}",
 
   /* ---------- responsive ---------- */
   "@media(max-width:1199px){",
@@ -243,9 +238,9 @@ var FX_CSS = [
   ".fs-halo{width:min(280px,78vw);height:min(280px,78vw)}",
   ".fs-digital{font-size:clamp(36px,12vw,56px)}",
   ".fs-modes{gap:6px;justify-content:center;margin-bottom:12px}",
-  ".fs-mode{padding:10px 12px;font-size:11px;flex:1 1 auto;min-width:0;text-align:center}",
+  ".fs-mode{padding:10px 12px;font-size:12px;flex:1 1 auto;min-width:0;text-align:center}",
   ".fs-styletog{gap:6px;max-width:100%}",
-  ".fs-stybtn{padding:10px 12px;font-size:11px;flex:1 1 auto;min-width:0}",
+  ".fs-stybtn{padding:10px 12px;font-size:12px;flex:1 1 auto;min-width:0}",
   ".fs-tcontrols{max-width:none;gap:10px}",
   ".fs-tbtn{min-height:50px;padding:14px 12px;font-size:12.5px}",
   ".fs-prog{max-width:none}",
@@ -255,17 +250,17 @@ var FX_CSS = [
   ".fs-dock{padding:4px}",
   ".fs-dock-thumb{top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/5);border-radius:16px}",
   ".fs-navitem{height:52px;font-size:16px;gap:3px}",
-  ".fs-navitem span{font-size:7.5px;letter-spacing:.4px}",
+  ".fs-navitem span{font-size:7.5px;}",
   ".fs-grid{grid-template-columns:1fr;gap:12px}",
   ".fs-proj{padding:18px;min-height:148px}",
-  ".fs-proj-play{min-height:40px;padding:10px 14px;font-size:11.5px}",
+  ".fs-proj-play{min-height:40px;padding:10px 14px;font-size:12.5px}",
   ".fs-addcard{min-height:132px}",
   ".fs-statgrid{grid-template-columns:1fr 1fr;gap:8px}",
   ".fs-stat{padding:14px}",
   ".fs-stat strong{font-size:18px}",
   ".fs-chart{height:160px;padding:12px;gap:6px}",
   ".fs-tablewrap{margin:0 -4px;padding:4px 2px}",
-  ".fs-table{font-size:11px}",
+  ".fs-table{font-size:12px}",
   ".fs-table th,.fs-table td{padding:10px 8px}",
   ".fs-modal-bg{padding:12px;align-items:flex-end}",
   ".fs-modal{width:100%;max-height:92dvh;padding:20px 18px max(20px,env(safe-area-inset-bottom));border-radius:22px 22px 0 0}",
@@ -406,7 +401,7 @@ function BlocksClock(props) {
   return (
     <div className="fs-blocks">
       {str.split("").map(function(ch, i) {
-        if (ch === ":") return <span key={i} style={{ color: "#6E6E76", fontSize: 26 }}>:</span>;
+        if (ch === ":") return <span key={i} style={{ color: "#8A8A94", fontSize: 26 }}>:</span>;
         return <div key={i} className={"fs-block" + (props.running ? " on" : "")}>{ch}</div>;
       })}
     </div>
@@ -444,13 +439,13 @@ function ImmersiveSession(props) {
       {props.showControls ? (
         <div className="fs-immersive-bar" onClick={function(e) { e.stopPropagation(); }}>
           <button type="button" className="fs-tbtn glow-btn" onClick={props.onPause}
-            style={{ borderColor: alpha(props.running ? AMBER : "#8FB39B", 0.5), color: props.running ? AMBER : "#8FB39B" }}>
+            style={{ borderColor: alpha(props.running ? AMBER : "#5FD08A", 0.5), color: props.running ? AMBER : "#5FD08A" }}>
             {props.running ? "❚❚ Pausa" : "▶ Continuar"}
           </button>
           <button type="button" className="fs-tbtn glow-btn" onClick={props.onReset}
-            style={{ borderColor: "rgba(255,255,255,.18)", color: "#A0A0A8" }}>↺ Reset</button>
+            style={{ borderColor: "rgba(255,255,255,.18)", color: "#A2A2AB" }}>↺ Reset</button>
           <button type="button" className="fs-tbtn glow-btn" onClick={props.onExitImmersive}
-            style={{ borderColor: "rgba(255,255,255,.12)", color: "#6E6E76" }}>Sair</button>
+            style={{ borderColor: "rgba(255,255,255,.12)", color: "#8A8A94" }}>Sair</button>
         </div>
       ) : null}
     </div>
@@ -467,7 +462,7 @@ function renderFocusCard(p, idx, opts) {
     <article
       key={p.id}
       className={"fs-proj glass glass-in" + (passed ? " fs-proj--passed" : "") + (opts.dragId === p.id ? " is-drag" : "")}
-      style={{ "--pc": p.color, animationDelay: (idx * 0.04) + "s" }}
+      style={{ "--pc": tint(p.color), animationDelay: (idx * 0.04) + "s" }}
       draggable={!passed && !!opts.canDrag}
       onClick={function() { opts.onSelect(p); }}
       onDragStart={function(e) {
@@ -484,21 +479,21 @@ function renderFocusCard(p, idx, opts) {
       <div className="fs-proj-top">
         <span className="fs-proj-ic">{p.icon}</span>
         <div style={{ minWidth: 0 }}>
-          <h2 style={{ margin: 0, fontFamily: "'Syne',sans-serif", fontSize: 16, fontWeight: 700, letterSpacing: "-0.03em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</h2>
-          <p style={{ margin: "5px 0 0", fontSize: 11, lineHeight: 1.5, color: "#8A8A90", fontFamily: "'Manrope',sans-serif" }}>{fmtHours(prog.studied)} estudados</p>
+          <h2 style={{ margin: 0, fontFamily: "var(--font)", fontSize: 16, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</h2>
+          <p style={{ margin: "5px 0 0", fontSize: 12, lineHeight: 1.5, color: "#8A8A94", fontFamily: "var(--font)" }}>{fmtHours(prog.studied)} estudados</p>
         </div>
       </div>
       <div className="fs-proj-foot">
         {prog.goalMin > 0 ? (
           <svg className="fs-proj-ring" width="46" height="46" viewBox="0 0 46 46" aria-hidden="true">
             <circle cx="23" cy="23" r={r} fill="none" stroke="rgba(255,255,255,.1)" strokeWidth="3" />
-            <circle cx="23" cy="23" r={r} fill="none" stroke={p.color} strokeWidth="3" strokeLinecap="round"
+            <circle cx="23" cy="23" r={r} fill="none" stroke={tint(p.color)} strokeWidth="3" strokeLinecap="round"
               strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(100, prog.pct) / 100)}
-              transform="rotate(-90 23 23)" style={{ filter: glowFilter(p.color, 6, 0.6), transition: "stroke-dashoffset var(--dur-slow) var(--ease)" }} />
-            <text x="23" y="26.5" textAnchor="middle" fontSize="9" fill={p.color}>{prog.pct}%</text>
+              transform="rotate(-90 23 23)" style={{ filter: glowFilter(tint(p.color), 6, 0.6), transition: "stroke-dashoffset var(--dur-slow) var(--ease)" }} />
+            <text x="23" y="26.5" textAnchor="middle" fontSize="9" fill={tint(p.color)}>{prog.pct}%</text>
           </svg>
         ) : (
-          <p style={{ margin: 0, fontSize: 9.5, letterSpacing: 1.2, textTransform: "uppercase", color: "#6E6E76", fontFamily: "'Manrope',sans-serif" }}>{passed ? "Concluído" : "Sem meta"}</p>
+          <p style={{ margin: 0, fontSize: 12, color: "#8A8A94", fontFamily: "var(--font)" }}>{passed ? "Concluído" : "Sem meta"}</p>
         )}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
           {passed ? (
@@ -611,9 +606,6 @@ function ProjectPicker(props) {
     <div className="fs-root" data-scrollable style={{ "--ac": CYAN, "--glow": CYAN }}>
       <style>{MODULE_ENTRY_CSS + HUB_BACK_CSS + FX_CSS}</style>
       <div className="fs-field" aria-hidden="true">
-        <span className="fs-orb fs-orb--core" />
-        <span className="fs-orb fs-orb--a" style={{ background: moduleGlow(CYAN) }} />
-        <span className="fs-orb fs-orb--b" style={{ background: moduleGlow(CYAN, "14") }} />
       </div>
       <div className="fs-headwrap">
         <header className="fs-head glass-capsule">
@@ -621,8 +613,8 @@ function ProjectPicker(props) {
           <div className="fs-headtitle">
             <span className="fs-headic">◷</span>
             <div style={{ minWidth: 0 }}>
-              <h1 style={{ margin: 0, fontFamily: "'Syne',sans-serif", fontSize: 22, fontWeight: 700, color: CYAN, letterSpacing: "-0.04em" }}>Estúdio de foco</h1>
-              <p className="fs-sub" style={{ margin: "3px 0 0", fontSize: 11, lineHeight: 1.5, color: "#8A8A90" }}>Escolhe ou cria um projeto de estudo</p>
+              <h1 style={{ margin: 0, fontFamily: "var(--font)", fontSize: 22, fontWeight: 500, color: CYAN }}>Estúdio de foco</h1>
+              <p className="fs-sub" style={{ margin: "3px 0 0", fontSize: 12, lineHeight: 1.5, color: "#8A8A94" }}>Escolhe ou cria um projeto de estudo</p>
             </div>
           </div>
         </header>
@@ -657,7 +649,7 @@ function ProjectPicker(props) {
               })}
               <button type="button" className="fs-addcard" onClick={openCreate}>
                 <span className="fs-addcard-plus" style={{ color: CYAN }}>+</span>
-                <span style={{ fontFamily: "'Manrope',sans-serif", fontSize: 12, letterSpacing: 0.4 }}>Novo projeto</span>
+                <span style={{ fontFamily: "var(--font)", fontSize: 12 }}>Novo projeto</span>
               </button>
             </div>
           </section>
@@ -703,7 +695,7 @@ function ProjectPicker(props) {
       {modalOpen && (
         <div className="fs-modal-bg" onClick={function(e) { if (e.target === e.currentTarget) setModalOpen(false); }}>
           <div className="fs-modal glass glass-in" onClick={function(e) { e.stopPropagation(); }}>
-            <p style={{ margin: "0 0 20px", fontFamily: "'Manrope',sans-serif", fontSize: 10, color: "#6E6E76", letterSpacing: 1.6 }}>NOVO PROJETO DE FOCO</p>
+            <p style={{ margin: "0 0 20px", fontFamily: "var(--font)", fontSize: 12, color: "#8A8A94" }}>NOVO PROJETO DE FOCO</p>
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               <div>
                 <label className="fs-label">Nome</label>
@@ -721,11 +713,11 @@ function ProjectPicker(props) {
                 <label className="fs-label">Cor</label>
                 <div className="fs-chipgrid">
                   {focusStore.PROJECT_COLORS.map(function(c) {
-                    return <button key={c} type="button" className={"fs-colorchip" + (color === c ? " on" : "")} onClick={function() { setColor(c); }}><i style={{ background: c }} /></button>;
+                    return <button key={c} type="button" className={"fs-colorchip" + (color === c ? " on" : "")} onClick={function() { setColor(c); }}><i style={{ background: tint(c) }} /></button>;
                   })}
                 </div>
               </div>
-              <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, lineHeight: 1.5, color: "#A0A0A8", cursor: "pointer" }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, lineHeight: 1.5, color: "#A2A2AB", cursor: "pointer" }}>
                 <input type="checkbox" checked={hasGoal} onChange={function(e) { setHasGoal(e.target.checked); }} />
                 Definir meta de horas até uma data
               </label>
@@ -742,7 +734,7 @@ function ProjectPicker(props) {
                 </div>
               ) : null}
               <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
-                <button type="button" className="fs-btn glow-btn" onClick={create} style={{ flex: 1, minHeight: 44, background: "#EDEDEF", color: "#0A0A0B", borderColor: "#EDEDEF" }}>Criar e abrir</button>
+                <button type="button" className="fs-btn glow-btn" onClick={create} style={{ flex: 1, minHeight: 44, background: "#F3F3F5", color: "#111214", borderColor: "#F3F3F5" }}>Criar e abrir</button>
                 <button type="button" className="fs-hbtn" onClick={function() { setModalOpen(false); }} style={{ minHeight: 44, padding: "0 16px" }}>Cancelar</button>
               </div>
             </div>
@@ -807,7 +799,7 @@ export default function Focus() {
   var isMobile = vwS[0] < COMPACT_BP;
 
   var today = focusStore.dayKey();
-  var accent = activeProject ? activeProject.color : CYAN;
+  var accent = activeProject ? tint(activeProject.color) : CYAN;
   var phaseColor = timer.phase === "focus" ? accent : AMBER;
 
   var projectMetrics = useMemo(function() {
@@ -1195,9 +1187,6 @@ export default function Focus() {
     <div className={"fs-root" + (timer.running ? " is-run" : "")} style={{ "--ac": accent, "--glow": phaseColor }}>
       <style>{MODULE_ENTRY_CSS + HUB_BACK_CSS + FX_CSS}</style>
       <div className="fs-field" aria-hidden="true">
-        <span className="fs-orb fs-orb--core" />
-        <span className="fs-orb fs-orb--a" style={{ background: moduleGlow(accent) }} />
-        <span className="fs-orb fs-orb--b" style={{ background: moduleGlow(accent, "12") }} />
       </div>
       {phaseFlash ? <div className={"fs-phase-flash fs-phase-flash--" + phaseFlash} aria-hidden="true" /> : null}
 
@@ -1224,15 +1213,15 @@ export default function Focus() {
           <div className="fs-headtitle">
             <span className="fs-headic">{activeProject.icon}</span>
             <div style={{ minWidth: 0 }}>
-              <h1 style={{ margin: 0, fontFamily: "'Syne',sans-serif", fontSize: isMobile ? 16 : 18, fontWeight: 700, color: "#EDEDEF", letterSpacing: "-0.04em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{activeProject.name}</h1>
-              <p className="fs-sub" style={{ margin: "2px 0 0", fontSize: 10, color: "#6E6E76", fontFamily: "'Manrope',sans-serif" }}>
+              <h1 style={{ margin: 0, fontFamily: "var(--font)", fontSize: isMobile ? 16 : 18, fontWeight: 500, color: "#F3F3F5", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{activeProject.name}</h1>
+              <p className="fs-sub" style={{ margin: "2px 0 0", fontSize: 12, color: "#8A8A94", fontFamily: "var(--font)" }}>
                 {timer.running ? "● Sessão activa" : "Estúdio de Foco"} · hoje {todayMetric.minutes} min
               </p>
             </div>
           </div>
           {!isMobile ? (
-            <span className="fs-badge" style={{ color: timer.running ? "#8FB39B" : "#A0A0A8", background: timer.running ? "rgba(143,179,155,0.14)" : "rgba(255,255,255,.04)" }}>
-              <span style={{ width: 6, height: 6, borderRadius: "50%", background: timer.running ? "#8FB39B" : "#6E6E76" }} />
+            <span className="fs-badge" style={{ color: timer.running ? "#5FD08A" : "#A2A2AB", background: timer.running ? "rgba(95,208,138,0.14)" : "rgba(255,255,255,.04)" }}>
+              <span style={{ width: 6, height: 6, borderRadius: "50%", background: timer.running ? "#5FD08A" : "#8A8A94" }} />
               {timer.running ? "A contar" : (auth.user ? "Sync" : "Local")}
             </span>
           ) : null}
@@ -1288,11 +1277,11 @@ export default function Focus() {
                 <div className="fs-prog" style={{ maxWidth: 420 }}><i style={{ width: progress + "%" }} /></div>
                 <div className="fs-tcontrols">
                   <button type="button" className="fs-tbtn glow-btn" disabled={dis} onClick={handlePause}
-                    style={{ borderColor: alpha(timer.running ? AMBER : "#8FB39B", 0.5), color: timer.running ? AMBER : "#8FB39B" }}>
+                    style={{ borderColor: alpha(timer.running ? AMBER : "#5FD08A", 0.5), color: timer.running ? AMBER : "#5FD08A" }}>
                     {timer.running ? "❚❚ Pausa" : "▶ Iniciar"}
                   </button>
                   <button type="button" className="fs-tbtn glow-btn" disabled={dis} onClick={handleReset}
-                    style={{ borderColor: "rgba(255,255,255,0.16)", color: "#A0A0A8" }}>↺ Reset</button>
+                    style={{ borderColor: "rgba(255,255,255,0.16)", color: "#A2A2AB" }}>↺ Reset</button>
                 </div>
                 <p className="fs-note">
                   O cronómetro continua ao mudares de aba ou módulo.<br />Só conta tempo com o cronómetro a correr — pausas não entram no total.
@@ -1308,12 +1297,12 @@ export default function Focus() {
                 <div className="fs-stat glass-flat"><p>Hoje</p><strong style={{ color: accent }}>{todayMetric.minutes} min</strong></div>
                 <div className="fs-stat glass-flat"><p>Total projeto</p><strong style={{ color: AMBER }}>{fmtHours(goal.studied)}</strong></div>
                 <div className="fs-stat glass-flat"><p>Páginas hoje</p><strong>{todayMetric.pages}</strong></div>
-                <div className="fs-stat glass-flat"><p>Sessão actual</p><strong style={{ color: timer.phase === "focus" ? accent : "#6E6E76" }}>{timer.phase === "focus" ? focusTimer.elapsedFocusMinutes(timer) + " min" : "—"}</strong></div>
+                <div className="fs-stat glass-flat"><p>Sessão actual</p><strong style={{ color: timer.phase === "focus" ? accent : "#8A8A94" }}>{timer.phase === "focus" ? focusTimer.elapsedFocusMinutes(timer) + " min" : "—"}</strong></div>
               </div>
               <label className="fs-label">Minutos hoje (ajuste manual)</label>
               <input type="number" min={0} className="fs-input" value={todayMetric.minutes} disabled={dis}
                 onChange={function(e) { updateTodayMetric({ minutes: Math.max(0, parseInt(e.target.value, 10) || 0) }); }}
-                style={{ fontFamily: "'Manrope',sans-serif", marginBottom: 12, maxWidth: 420 }} />
+                style={{ fontFamily: "var(--font)", marginBottom: 12, maxWidth: 420 }} />
               <label className="fs-label">Páginas lidas hoje</label>
               <input type="number" min={0} className="fs-input" value={todayMetric.pages} disabled={dis}
                 onChange={function(e) { updateTodayMetric({ pages: Math.max(0, parseInt(e.target.value, 10) || 0) }); }}
@@ -1330,7 +1319,7 @@ export default function Focus() {
           {sidebarTab === "notes" && (
             <section className="fs-panel" style={{ minHeight: "calc(100vh - 150px)" }}>
               <div className="seg fs-notes-seg" style={{ marginBottom: 20 }}>
-                <span className="seg-thumb" style={segThumbStyle(notesTab === "ideas" ? 0 : 1, 2, "#EDEDEF")} aria-hidden="true" />
+                <span className="seg-thumb" style={segThumbStyle(notesTab === "ideas" ? 0 : 1, 2, "#F3F3F5")} aria-hidden="true" />
                 <button type="button" className={notesTab === "ideas" ? "on" : ""} onClick={function() { setNotesTab("ideas"); }}>Ideias espontâneas</button>
                 <button type="button" className={notesTab === "review" ? "on" : ""} onClick={function() { setNotesTab("review"); }}>Notas de revisão</button>
               </div>
@@ -1342,7 +1331,7 @@ export default function Focus() {
                     <button type="button" className="fs-btn glow-btn" disabled={dis || !ideaInput.trim()} onClick={function() { addIdea("idea"); }}>+</button>
                   </div>
                   {ideasOnly.length === 0 ? (
-                    <p style={{ textAlign: "center", color: "#6E6E76", fontSize: 11, fontFamily: "'Manrope',sans-serif", padding: 24 }}>Sem ideias ainda.</p>
+                    <p style={{ textAlign: "center", color: "#8A8A94", fontSize: 12, fontFamily: "var(--font)", padding: 24 }}>Sem ideias ainda.</p>
                   ) : (
                     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                       {ideasOnly.map(function(it) {
@@ -1350,7 +1339,7 @@ export default function Focus() {
                           <div key={it.id} className="fs-idea glass-flat">
                             <button type="button" onClick={function() { removeIdea(it.id); }}>×</button>
                             {it.content}
-                            <time style={{ display: "block", marginTop: 6, fontSize: 8, fontFamily: "'Manrope',sans-serif", color: "#6E6E76" }}>{it.day_key}</time>
+                            <time style={{ display: "block", marginTop: 6, fontSize: 12, fontFamily: "var(--font)", color: "#8A8A94" }}>{it.day_key}</time>
                           </div>
                         );
                       })}
@@ -1366,7 +1355,7 @@ export default function Focus() {
                     <button type="button" className="fs-btn glow-btn" disabled={!reviewText.trim() || syncStatus === "sending" || !auth.user} onClick={syncToDiary}>
                       {syncStatus === "sending" ? "A enviar…" : "↗ Sincronizar com Notas"}
                     </button>
-                    {syncStatus === "sent" && <span className="fs-badge" style={{ color: "#8FB39B", background: "rgba(143,179,155,0.14)" }}>Enviado ✓</span>}
+                    {syncStatus === "sent" && <span className="fs-badge" style={{ color: "#5FD08A", background: "rgba(95,208,138,0.14)" }}>Enviado ✓</span>}
                   </div>
                 </div>
               )}
@@ -1386,11 +1375,11 @@ export default function Focus() {
               {goal.goalMin > 0 ? (
                 <div className="fs-goal glass-flat">
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
-                    <p style={{ margin: 0, fontFamily: "'Manrope',sans-serif", fontSize: 11, color: "#A0A0A8" }}>Meta: {activeProject.goal_hours}h até {activeProject.deadline ? new Date(activeProject.deadline).toLocaleDateString("pt-PT") : "—"}</p>
-                    <strong style={{ fontFamily: "'Manrope',sans-serif", fontSize: 14, color: accent }}>{goal.pct}%</strong>
+                    <p style={{ margin: 0, fontFamily: "var(--font)", fontSize: 12, color: "#A2A2AB" }}>Meta: {activeProject.goal_hours}h até {activeProject.deadline ? new Date(activeProject.deadline).toLocaleDateString("pt-PT") : "—"}</p>
+                    <strong style={{ fontFamily: "var(--font)", fontSize: 14, color: accent }}>{goal.pct}%</strong>
                   </div>
                   <div className="fs-goalbar"><i style={{ width: goal.pct + "%" }} /></div>
-                  <div style={{ display: "flex", gap: 16, marginTop: 10, flexWrap: "wrap", fontSize: 10, fontFamily: "'Manrope',sans-serif", color: "#A0A0A8" }}>
+                  <div style={{ display: "flex", gap: 16, marginTop: 10, flexWrap: "wrap", fontSize: 12, fontFamily: "var(--font)", color: "#A2A2AB" }}>
                     <span>Faltam <strong style={{ color: accent }}>{fmtHours(goal.remaining)}</strong></span>
                     {goal.daysLeft != null ? <span><strong style={{ color: AMBER }}>{goal.daysLeft}</strong> dias restantes</span> : null}
                     {goal.daysLeft != null && goal.daysLeft > 0 ? (
@@ -1407,9 +1396,9 @@ export default function Focus() {
                   var isToday = d.day_key === today;
                   return (
                     <div key={d.day_key} className="fs-col" title={d.minutes + " min"}>
-                      <span style={{ fontSize: 9, fontFamily: "'Manrope',sans-serif", color: isToday ? accent : "#6E6E76" }}>{d.minutes || "·"}</span>
-                      <div className="fs-bar" style={{ height: (d.minutes > 0 ? Math.max(6, h) : 3) + "%", opacity: d.minutes ? 1 : 0.25, "--ac": isToday ? accent : "#6E6E76" }} />
-                      <span style={{ fontSize: 8, fontFamily: "'Manrope',sans-serif", color: isToday ? accent : "#6E6E76" }}>{weekdayShort(d.day_key)}</span>
+                      <span style={{ fontSize: 12, fontFamily: "var(--font)", color: isToday ? accent : "#8A8A94" }}>{d.minutes || "·"}</span>
+                      <div className="fs-bar" style={{ height: (d.minutes > 0 ? Math.max(6, h) : 3) + "%", opacity: d.minutes ? 1 : 0.25, "--ac": isToday ? accent : "#8A8A94" }} />
+                      <span style={{ fontSize: 12, fontFamily: "var(--font)", color: isToday ? accent : "#8A8A94" }}>{weekdayShort(d.day_key)}</span>
                     </div>
                   );
                 })}
@@ -1426,11 +1415,11 @@ export default function Focus() {
                           <td style={m.day_key === today ? { color: accent } : null}>{m.day_key}</td>
                           <td>{m.minutes}</td>
                           <td>{m.pages || "—"}</td>
-                          <td style={{ color: "#A0A0A8", maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.subject || "—"}</td>
+                          <td style={{ color: "#A2A2AB", maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.subject || "—"}</td>
                         </tr>
                       );
                     })}
-                    {!projectMetrics.length ? <tr><td colSpan={4} style={{ color: "#6E6E76", textAlign: "center" }}>Sem registos ainda</td></tr> : null}
+                    {!projectMetrics.length ? <tr><td colSpan={4} style={{ color: "#8A8A94", textAlign: "center" }}>Sem registos ainda</td></tr> : null}
                   </tbody>
                 </table>
               </div>
@@ -1446,7 +1435,7 @@ export default function Focus() {
                 <button type="button" className="fs-btn glow-btn" disabled={dis || !taskInput.trim()} onClick={addTask}>+</button>
               </div>
               {projectTasks.length === 0 ? (
-                <p style={{ textAlign: "center", color: "#6E6E76", fontSize: 11, fontFamily: "'Manrope',sans-serif", padding: 24 }}>Lista vazia. Adiciona tarefas para este projeto.</p>
+                <p style={{ textAlign: "center", color: "#8A8A94", fontSize: 12, fontFamily: "var(--font)", padding: 24 }}>Lista vazia. Adiciona tarefas para este projeto.</p>
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   {projectTasks.map(function(t) {
@@ -1454,7 +1443,7 @@ export default function Focus() {
                       <div key={t.id} className={"fs-task glass-flat" + (t.done ? " done" : "")}>
                         <button type="button" className={"fs-task-check" + (t.done ? " on" : "")}
                           onClick={function() { toggleTask(t.id); }}>{t.done ? "✓" : ""}</button>
-                        <span style={{ flex: 1, fontSize: 13, textDecoration: t.done ? "line-through" : "none", color: t.done ? "#6E6E76" : "#EDEDEF" }}>{t.text}</span>
+                        <span style={{ flex: 1, fontSize: 13, textDecoration: t.done ? "line-through" : "none", color: t.done ? "#8A8A94" : "#F3F3F5" }}>{t.text}</span>
                         <button type="button" className="fs-x" onClick={function() { removeTask(t.id); }}>×</button>
                       </div>
                     );

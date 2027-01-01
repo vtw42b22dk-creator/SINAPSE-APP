@@ -5,75 +5,75 @@ import { useCloudSync } from "../lib/useCloudSync";
 import { pauseCloudPull, isCloudPullPaused } from "../lib/cloudSyncGuard";
 import { onSync } from "../lib/syncEvents";
 
-var MC = "#8FA8C4";
+var MC = "#82B4FF";
 
 var STOCK_CSS = [
   ".pm-wrap{padding:14px 16px 40px!important}",
   ".pm-head{margin-bottom:10px!important;align-items:center!important}",
   ".ps-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}",
-  ".ps-hide.on{background:#2A2A30;border-color:rgba(255,255,255,.42);color:#fff}",
+  ".ps-hide.on{background:#1D1E21;border-color:rgba(255,255,255,.42);color:#fff}",
   ".ps-top{margin-bottom:8px}",
   ".ps-add{display:grid;grid-template-columns:1fr 110px auto;gap:8px;align-items:end}",
   ".ps-week{margin:0 0 10px}",
-  ".ps-week-h{margin:0 0 2px;font-size:10px;font-family:'Manrope',sans-serif;color:#A0A0A8;letter-spacing:.4px;text-transform:uppercase}",
-  ".ps-week-h span{color:#6E6E76;letter-spacing:0;text-transform:none;font-weight:400;margin-left:8px}",
+  ".ps-week-h{margin:0 0 2px;font-size:12px;font-family:var(--font);color:#A2A2AB;}",
+  ".ps-week-h span{color:#8A8A94;letter-spacing:0;text-transform:none;font-weight:400;margin-left:8px}",
   ".ps-week .ps-stats{grid-template-columns:repeat(3,minmax(0,1fr));margin:0}",
   ".ps-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 8px}",
   ".ps-stat{min-width:0;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.08)}",
-  ".ps-stat p{margin:0;font-size:9px;font-family:'Manrope',sans-serif;color:#6E6E76;letter-spacing:.5px;text-transform:uppercase}",
-  ".ps-stat b{display:block;margin-top:5px;font-size:16px;font-family:'Manrope',sans-serif;font-weight:600;line-height:1.15;word-break:break-word}",
+  ".ps-stat p{margin:0;font-size:12px;font-family:var(--font);color:#8A8A94;}",
+  ".ps-stat b{display:block;margin-top:5px;font-size:16px;font-family:var(--font);font-weight:500;line-height:1.15;word-break:break-word}",
   ".ps-meta{padding:8px 0;margin:0 0 8px;border-bottom:1px solid rgba(255,255,255,0.08)}",
   ".ps-meta-row{display:flex;align-items:center;justify-content:space-between;gap:12px}",
   ".ps-meta-bar{height:7px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;margin:8px 0 0}",
-  ".ps-meta-fill{height:100%;border-radius:999px;background:#8FA8C4}",
-  ".ps-ghost{border:none;border-bottom:1px solid rgba(255,255,255,0.2);background:transparent;color:#A0A0A8;font-family:'Manrope',sans-serif;font-size:11px;padding:6px 2px;cursor:pointer}",
+  ".ps-meta-fill{height:100%;border-radius:999px;background:#82B4FF}",
+  ".ps-ghost{border:none;border-bottom:1px solid rgba(255,255,255,0.2);background:transparent;color:#A2A2AB;font-family:var(--font);font-size:12px;padding:6px 2px;cursor:pointer}",
   ".ps-charts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 10px}",
-  ".ps-chart h3{margin:0 0 4px;font-size:10px;font-family:'Manrope',sans-serif;color:#A0A0A8;letter-spacing:.4px}",
+  ".ps-chart h3{margin:0 0 4px;font-size:12px;font-family:var(--font);color:#A2A2AB;}",
   ".ps-chart svg{width:100%;height:auto;display:block}",
   ".ps-tabs{display:flex;gap:8px;margin:0 0 6px;flex-wrap:wrap}",
   ".ps-tabs .pm-seg{flex-wrap:wrap}",
-  ".ps-hint{margin:0 0 12px;font-size:12px;line-height:1.5;color:#A0A0A8}",
-  ".ps-check{display:flex;align-items:center;gap:8px;font-size:13px;color:#A0A0A8;cursor:pointer}",
-  ".ps-check input{accent-color:#C4A57C}",
-  ".ps-h{margin:0 0 2px;padding:0;font-size:11px;font-family:'Manrope',sans-serif;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:#A0A0A8}",
+  ".ps-hint{margin:0 0 12px;font-size:12px;line-height:1.5;color:#A2A2AB}",
+  ".ps-check{display:flex;align-items:center;gap:8px;font-size:13px;color:#A2A2AB;cursor:pointer}",
+  ".ps-check input{accent-color:#F0B75E}",
+  ".ps-h{margin:0 0 2px;padding:0;font-size:12px;font-family:var(--font);font-weight:500;color:#A2A2AB}",
   ".ps-list{display:flex;flex-direction:column;margin:0}",
   ".ps-list.marks{padding-left:22px}",
   ".ps-line{position:relative}",
-  ".ps-clock{position:absolute;left:-20px;top:9px;width:14px;height:14px;color:#C4A57C;pointer-events:none}",
+  ".ps-clock{position:absolute;left:-20px;top:9px;width:14px;height:14px;color:#F0B75E;pointer-events:none}",
   ".ps-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.08)}",
   ".ps-card h4{margin:0;font-size:13.5px;font-weight:500;line-height:1.25;overflow-wrap:anywhere}",
-  ".ps-card h4.suspenso{color:#E07070}",
-  ".ps-menu{position:fixed;z-index:90;min-width:188px;background:#141416;border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:6px;box-shadow:0 16px 40px rgba(0,0,0,0.5)}",
-  ".ps-menu button{display:block;width:100%;text-align:left;border:none;background:transparent;color:#EDEDEF;font-family:'Manrope',sans-serif;font-size:12px;padding:10px 12px;border-radius:8px;cursor:pointer}",
+  ".ps-card h4.suspenso{color:#F2778A}",
+  ".ps-menu{position:fixed;z-index:90;min-width:188px;background:#17181A;border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:6px;box-shadow:0 16px 40px rgba(0,0,0,0.5)}",
+  ".ps-menu button{display:block;width:100%;text-align:left;border:none;background:transparent;color:#F3F3F5;font-family:var(--font);font-size:12px;padding:10px 12px;border-radius:8px;cursor:pointer}",
   ".ps-menu button:hover{background:rgba(255,255,255,0.06)}",
-  ".ps-menu button.on{color:#E07070}",
-  ".ps-menu button.limit.on{color:#C4A57C}",
-  ".ps-card .meta{margin:3px 0 0;font-size:11px;font-family:'Manrope',sans-serif;color:#A0A0A8;line-height:1.35;overflow-wrap:anywhere}",
+  ".ps-menu button.on{color:#F2778A}",
+  ".ps-menu button.limit.on{color:#F0B75E}",
+  ".ps-card .meta{margin:3px 0 0;font-size:12px;font-family:var(--font);color:#A2A2AB;line-height:1.35;overflow-wrap:anywhere}",
   ".ps-acts{display:flex;flex-direction:row;gap:14px;align-items:center;flex-wrap:wrap}",
-  ".ps-link{border:none;background:none;padding:0;font-family:'Manrope',sans-serif;font-size:11px;font-weight:500;letter-spacing:.2px;cursor:pointer;color:#A0A0A8}",
-  ".ps-link.sell{color:#8FB39B}",
-  ".ps-link.arrive{color:#C4A57C}",
-  ".ps-link.del{color:#C08C8C}",
-  ".ps-stat-sub{display:block;margin-top:4px;font-size:11px;font-family:'Manrope',sans-serif;font-weight:500;color:#A0A0A8}",
-  ".ps-expect{display:inline-flex;align-items:center;margin-top:6px;border:1px solid rgba(196,165,124,0.45);background:transparent;color:#C4A57C;font-family:'Manrope',sans-serif;font-size:10px;font-weight:600;letter-spacing:.2px;padding:3px 8px;border-radius:999px;cursor:pointer;line-height:1.2}",
-  ".ps-expect:hover{background:rgba(196,165,124,0.12)}",
+  ".ps-link{border:none;background:none;padding:0;font-family:var(--font);font-size:12px;font-weight:500;cursor:pointer;color:#A2A2AB}",
+  ".ps-link.sell{color:#5FD08A}",
+  ".ps-link.arrive{color:#F0B75E}",
+  ".ps-link.del{color:#F2778A}",
+  ".ps-stat-sub{display:block;margin-top:4px;font-size:12px;font-family:var(--font);font-weight:500;color:#A2A2AB}",
+  ".ps-expect{display:inline-flex;align-items:center;margin-top:6px;border:1px solid rgba(240,183,94,0.45);background:transparent;color:#F0B75E;font-family:var(--font);font-size:12px;font-weight:500;padding:3px 8px;border-radius:999px;cursor:pointer;line-height:1.2}",
+  ".ps-expect:hover{background:rgba(240,183,94,0.12)}",
   ".ps-sheet.expect{width:min(480px,100%);max-height:min(88vh,760px);display:flex;flex-direction:column;overflow:hidden}",
   ".ps-expect-list{overflow:auto;flex:1 1 auto;min-height:0;margin:0 0 8px}",
   ".ps-expect-row{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:8px 10px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.08)}",
   ".ps-expect-row h4{margin:0;font-size:13.5px;font-weight:500;line-height:1.25;overflow-wrap:anywhere}",
-  ".ps-expect-row .meta{margin:3px 0 0;font-size:11px;font-family:'Manrope',sans-serif;color:#A0A0A8;line-height:1.35}",
+  ".ps-expect-row .meta{margin:3px 0 0;font-size:12px;font-family:var(--font);color:#A2A2AB;line-height:1.35}",
   ".ps-expect-row .pm-input{min-height:36px;padding:8px 10px}",
-  ".ps-expect-sum{margin:0;font-family:'Manrope',sans-serif;font-size:12px;color:#A0A0A8}",
-  ".ps-expect-sum b{font-weight:600}",
-  ".ps-err{margin:0 0 8px;font-size:12px;color:#C08C8C;font-family:'Manrope',sans-serif}",
-  ".ps-ok{margin:0 0 8px;font-size:12px;color:#8FB39B;font-family:'Manrope',sans-serif}",
-  ".ps-empty{padding:10px 0;font-size:12px;color:#6E6E76}",
+  ".ps-expect-sum{margin:0;font-family:var(--font);font-size:12px;color:#A2A2AB}",
+  ".ps-expect-sum b{font-weight:500}",
+  ".ps-err{margin:0 0 8px;font-size:12px;color:#F2778A;font-family:var(--font)}",
+  ".ps-ok{margin:0 0 8px;font-size:12px;color:#5FD08A;font-family:var(--font)}",
+  ".ps-empty{padding:10px 0;font-size:12px;color:#8A8A94}",
   ".ps-sheet-bk{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,0.62);display:flex;align-items:flex-end;justify-content:center;padding:12px}",
-  ".ps-sheet{width:min(440px,100%);background:#0E0E10;border:1px solid rgba(255,255,255,0.12);border-radius:18px 18px 12px 12px;padding:18px 16px 16px}",
-  ".ps-sheet h3{margin:0 0 14px;font-family:'Manrope',sans-serif;font-size:14px;font-weight:600}",
+  ".ps-sheet{width:min(440px,100%);background:#111214;border:1px solid rgba(255,255,255,0.12);border-radius:18px 18px 12px 12px;padding:18px 16px 16px}",
+  ".ps-sheet h3{margin:0 0 14px;font-family:var(--font);font-size:14px;font-weight:500}",
   ".ps-sheet .row{display:flex;flex-direction:column;gap:10px}",
   ".ps-sheet .acts{display:flex;gap:8px;margin-top:14px}",
-  ".ps-more{margin:12px 0 0;font-size:11px;color:#6E6E76;background:none;border:none;cursor:pointer;font-family:'Manrope',sans-serif}",
+  ".ps-more{margin:12px 0 0;font-size:12px;color:#8A8A94;background:none;border:none;cursor:pointer;font-family:var(--font)}",
   "@media(max-width:1199px){",
   ".ps-add{grid-template-columns:1fr 1fr}.ps-add .pm-btn{grid-column:1/-1;justify-content:center;min-height:44px}",
   ".ps-stats{grid-template-columns:1fr 1fr;gap:6px}",
@@ -82,7 +82,7 @@ var STOCK_CSS = [
   ".ps-charts{grid-template-columns:1fr;gap:8px}",
   ".ps-card{grid-template-columns:1fr;padding:8px 0 10px}",
   ".ps-link{min-height:32px;font-size:12px}",
-  ".ps-expect{min-height:28px;font-size:11px}",
+  ".ps-expect{min-height:28px;font-size:12px}",
   ".ps-sheet-bk{padding:0}.ps-sheet{border-radius:18px 18px 0 0;padding:18px 16px 22px}",
   "}",
   "@media(min-width:1200px){.ps-sheet-bk{align-items:center}.ps-sheet{border-radius:16px}}",
@@ -190,7 +190,7 @@ function ChartFrame(props) {
       {labels.map(function(label, i) {
         if (i % showEvery !== 0 && i !== labels.length - 1) return null;
         return (
-          <text key={label + i} x={xAt(i)} y={h - 8} fill="#6E6E76" fontSize="8" textAnchor="middle" fontFamily="Manrope,monospace">
+          <text key={label + i} x={xAt(i)} y={h - 8} fill="#8A8A94" fontSize="8" textAnchor="middle" fontFamily="Manrope,monospace">
             {String(label).replace("Sem ", "")}
           </text>
         );
@@ -676,7 +676,7 @@ export function ProjectStock(props) {
           <button type="button" className={"pm-btn ps-hide" + (hidden ? " on" : "")} onClick={toggleHidden}
             title={hidden ? "Mostrar lucro, gráficos e meta" : "Esconder resultados e mostrar só o que compraste e vendeste"}
             aria-pressed={hidden}
-            style={{ background: hidden ? "#2A2A30" : "#1A1A1D", border: hidden ? "1px solid rgba(255,255,255,.45)" : "1px solid rgba(255,255,255,0.14)", color: "#EDEDEF" }}>
+            style={{ background: hidden ? "#1D1E21" : "#1D1E21", border: hidden ? "1px solid rgba(255,255,255,.45)" : "1px solid rgba(255,255,255,0.14)", color: "#F3F3F5" }}>
             {hidden ? "Oculto" : "Ocultar"}
           </button>
           {hidden ? null : <PrimaryBtn onClick={function() { setSheet({ type: "meta" }); setMsg(null); }}>+ Meta</PrimaryBtn>}
@@ -695,7 +695,7 @@ export function ProjectStock(props) {
           <div>
             <label className="pm-label">Compra</label>
             <input className="pm-input" value={compra} onChange={function(e) { setCompra(e.target.value); }} inputMode="decimal" placeholder="0€"
-              style={{ fontFamily: "'Manrope',sans-serif" }} />
+              style={{ fontFamily: "var(--font)" }} />
           </div>
           <PrimaryBtn onClick={addCompra}>Guardar</PrimaryBtn>
         </div>
@@ -709,7 +709,7 @@ export function ProjectStock(props) {
           <div className="ps-stats">
             <div className="ps-stat">
               <p>Lucro</p>
-              <b style={{ color: week.lucro >= 0 ? "#8FB39B" : "#C08C8C" }}>{fmtShort(week.lucro)}</b>
+              <b style={{ color: week.lucro >= 0 ? "#5FD08A" : "#F2778A" }}>{fmtShort(week.lucro)}</b>
             </div>
             <div className="ps-stat">
               <p>Vendas</p>
@@ -729,13 +729,13 @@ export function ProjectStock(props) {
         <>
       <h3 className="ps-week-h">Total</h3>
       <div className="ps-stats">
-        <div className="ps-stat"><p>Lucro</p><b style={{ color: stats.lucroTotal >= 0 ? "#8FB39B" : "#C08C8C" }}>{fmtShort(stats.lucroTotal)}</b></div>
+        <div className="ps-stat"><p>Lucro</p><b style={{ color: stats.lucroTotal >= 0 ? "#5FD08A" : "#F2778A" }}>{fmtShort(stats.lucroTotal)}</b></div>
         <div className="ps-stat"><p>Faturação</p><b>{fmtShort(stats.totalFaturado)}</b></div>
         <div className="ps-stat">
           <p>Em stock</p>
-          <b style={{ color: "#C4A57C" }}>{fmtShort(stats.capitalAtivo)}</b>
+          <b style={{ color: "#F0B75E" }}>{fmtShort(stats.capitalAtivo)}</b>
           {retornoEsperado != null ? (
-            <span className="ps-stat-sub" style={{ color: retornoEsperado >= 0 ? "#8FB39B" : "#C08C8C" }}>
+            <span className="ps-stat-sub" style={{ color: retornoEsperado >= 0 ? "#5FD08A" : "#F2778A" }}>
               {(retornoEsperado >= 0 ? "+" : "") + fmtShort(retornoEsperado)}
             </span>
           ) : null}
@@ -755,10 +755,10 @@ export function ProjectStock(props) {
           <div className="ps-meta-row">
             <div>
               <p className="pm-label" style={{ marginBottom: 4 }}>Meta de lucro</p>
-              <p style={{ margin: 0, fontFamily: "'Manrope',sans-serif", fontSize: 16, fontWeight: 600 }}>
-                {fmtShort(stats.lucroTotal)} <span style={{ color: "#6E6E76", fontSize: 12 }}>/ {fmtShort(stats.meta)}</span>
+              <p style={{ margin: 0, fontFamily: "var(--font)", fontSize: 16, fontWeight: 500 }}>
+                {fmtShort(stats.lucroTotal)} <span style={{ color: "#8A8A94", fontSize: 12 }}>/ {fmtShort(stats.meta)}</span>
               </p>
-              <p style={{ margin: "5px 0 0", fontSize: 11, color: "#A0A0A8", fontFamily: "'Manrope',sans-serif" }}>
+              <p style={{ margin: "5px 0 0", fontSize: 12, color: "#A2A2AB", fontFamily: "var(--font)" }}>
                 {stats.percentagem.toFixed(0)}% · {stats.dias} dias
               </p>
             </div>
@@ -772,11 +772,11 @@ export function ProjectStock(props) {
       <div className="ps-charts">
         <div className="ps-chart">
           <h3>Lucro / semana</h3>
-          <ChartFrame title="Lucro semanal" kind="line" color="#8FA8C4" labels={weekly.labels} values={weekly.lucros} />
+          <ChartFrame title="Lucro semanal" kind="line" color="#82B4FF" labels={weekly.labels} values={weekly.lucros} />
         </div>
         <div className="ps-chart">
           <h3>Compras / semana</h3>
-          <ChartFrame title="Compras semanais" kind="bar" color="#8FB39B" labels={weekly.labels} values={weekly.compras} />
+          <ChartFrame title="Compras semanais" kind="bar" color="#5FD08A" labels={weekly.labels} values={weekly.compras} />
         </div>
       </div>
       )}
@@ -784,12 +784,12 @@ export function ProjectStock(props) {
       <div className="ps-tabs">
         <div className="pm-seg">
           <button type="button" className={tab === "stock" ? "on" : ""} onClick={function() { selectTab("stock"); }}
-            style={tab === "stock" ? { background: "#E6E6E9" } : null}>{hidden ? "Compras" : "Stock"} · {hidden ? disponiveis.length : emStock.length}</button>
+            style={tab === "stock" ? { background: "#F3F3F5" } : null}>{hidden ? "Compras" : "Stock"} · {hidden ? disponiveis.length : emStock.length}</button>
           <button type="button" className={tab === "vendas" ? "on" : ""} onClick={function() { selectTab("vendas"); }}
-            style={tab === "vendas" ? { background: "#E6E6E9" } : null}>Vendidos · {vendidos.length}</button>
+            style={tab === "vendas" ? { background: "#F3F3F5" } : null}>Vendidos · {vendidos.length}</button>
           {hidden ? null : (
           <button type="button" className={tab === "invest" ? "on" : ""} onClick={function() { selectTab("invest"); }}
-            style={tab === "invest" ? { background: "#E6E6E9" } : null}>Investimentos · {apontamentos.length}</button>
+            style={tab === "invest" ? { background: "#F3F3F5" } : null}>Investimentos · {apontamentos.length}</button>
           )}
         </div>
       </div>
@@ -841,7 +841,7 @@ export function ProjectStock(props) {
             <div>
               <label className="pm-label">Valor</label>
               <input className="pm-input" value={invAmount} onChange={function(e) { setInvAmount(e.target.value); }} inputMode="decimal" placeholder="0€"
-                style={{ fontFamily: "'Manrope',sans-serif" }} onKeyDown={function(e) { if (e.key === "Enter") addApontamento(); }} />
+                style={{ fontFamily: "var(--font)" }} onKeyDown={function(e) { if (e.key === "Enter") addApontamento(); }} />
             </div>
             <PrimaryBtn onClick={addApontamento}>Apontar</PrimaryBtn>
           </div>
@@ -883,7 +883,7 @@ export function ProjectStock(props) {
                       #{item.id} · compra {fmtShort(item.compra)} · venda {fmtShort(item.venda)}
                       {item.custo_adicional ? " · extra " + fmtShort(item.custo_adicional) : ""}
                       {hidden ? "" : " · "}
-                      {hidden ? null : <span style={{ color: lucro >= 0 ? "#8FB39B" : "#C08C8C", fontWeight: 600 }}>{(lucro >= 0 ? "+" : "") + fmtShort(lucro)}</span>}
+                      {hidden ? null : <span style={{ color: lucro >= 0 ? "#5FD08A" : "#F2778A", fontWeight: 500 }}>{(lucro >= 0 ? "+" : "") + fmtShort(lucro)}</span>}
                       {item.data_venda ? " · " + fmtDay(item.data_venda) : ""}
                     </p>
                   </div>
@@ -932,12 +932,12 @@ export function ProjectStock(props) {
                   <div>
                     <label className="pm-label">Preço de venda</label>
                     <input className="pm-input" value={venda} onChange={function(e) { setVenda(e.target.value); }} inputMode="decimal" placeholder="55" autoFocus
-                      style={{ fontFamily: "'Manrope',sans-serif" }} />
+                      style={{ fontFamily: "var(--font)" }} />
                   </div>
                   <div>
                     <label className="pm-label">Custos extra</label>
                     <input className="pm-input" value={extra} onChange={function(e) { setExtra(e.target.value); }} inputMode="decimal"
-                      style={{ fontFamily: "'Manrope',sans-serif" }} />
+                      style={{ fontFamily: "var(--font)" }} />
                   </div>
                 </div>
                 <div className="acts">
@@ -957,17 +957,17 @@ export function ProjectStock(props) {
                   <div>
                     <label className="pm-label">Compra</label>
                     <input className="pm-input" value={editCompra} onChange={function(e) { setEditCompra(e.target.value); }} inputMode="decimal"
-                      style={{ fontFamily: "'Manrope',sans-serif" }} />
+                      style={{ fontFamily: "var(--font)" }} />
                   </div>
                   <div>
                     <label className="pm-label">Custos extra</label>
                     <input className="pm-input" value={editExtra} onChange={function(e) { setEditExtra(e.target.value); }} inputMode="decimal"
-                      style={{ fontFamily: "'Manrope',sans-serif" }} />
+                      style={{ fontFamily: "var(--font)" }} />
                   </div>
                   <div>
                     <label className="pm-label">Venda (vazio = em stock)</label>
                     <input className="pm-input" value={venda} onChange={function(e) { setVenda(e.target.value); }} inputMode="decimal"
-                      style={{ fontFamily: "'Manrope',sans-serif" }} />
+                      style={{ fontFamily: "var(--font)" }} />
                   </div>
                   <label className="ps-check">
                     <input type="checkbox" checked={aChegar} onChange={function(e) { setAChegar(e.target.checked); }} />
@@ -1003,11 +1003,11 @@ export function ProjectStock(props) {
                               compra {fmtShort(item.compra)}
                               {item.custo_adicional ? " · extra " + fmtShort(item.custo_adicional) : ""}
                               {linha == null ? "" : " · "}
-                              {linha == null ? null : <span style={{ color: linha >= 0 ? "#8FB39B" : "#C08C8C" }}>{(linha >= 0 ? "+" : "") + fmtShort(linha)}</span>}
+                              {linha == null ? null : <span style={{ color: linha >= 0 ? "#5FD08A" : "#F2778A" }}>{(linha >= 0 ? "+" : "") + fmtShort(linha)}</span>}
                             </p>
                           </div>
                           <input className="pm-input" value={raw} onChange={function(e) { setExpect(item.id, e.target.value); }} inputMode="decimal" placeholder="0€"
-                            style={{ fontFamily: "'Manrope',sans-serif" }} />
+                            style={{ fontFamily: "var(--font)" }} />
                         </div>
                       );
                     })}
@@ -1015,7 +1015,7 @@ export function ProjectStock(props) {
                 )}
                 <p className="ps-expect-sum">
                   Retorno esperado{" "}
-                  <b style={{ color: draftRetorno == null ? "#6E6E76" : draftRetorno >= 0 ? "#8FB39B" : "#C08C8C" }}>
+                  <b style={{ color: draftRetorno == null ? "#8A8A94" : draftRetorno >= 0 ? "#5FD08A" : "#F2778A" }}>
                     {draftRetorno == null ? "—" : (draftRetorno >= 0 ? "+" : "") + fmtShort(draftRetorno)}
                   </b>
                 </p>
@@ -1032,7 +1032,7 @@ export function ProjectStock(props) {
                   <div>
                     <label className="pm-label">Objetivo de lucro €</label>
                     <input className="pm-input" value={metaVal} onChange={function(e) { setMetaVal(e.target.value); }} inputMode="decimal" placeholder="500"
-                      style={{ fontFamily: "'Manrope',sans-serif" }} />
+                      style={{ fontFamily: "var(--font)" }} />
                   </div>
                 </div>
                 <div className="acts">

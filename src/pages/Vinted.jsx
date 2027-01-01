@@ -4,7 +4,7 @@ import { PageLoader } from "../components/PageLoader";
 import { MODULE_ENTRY_CSS } from "../lib/pageMotion";
 import { MICRO_CSS, trackSpotlight } from "../lib/microUi";
 import { GLASS_CSS } from "../lib/glassUi";
-import { moduleGlow, COLORS } from "../lib/theme";
+import { COLORS } from "../lib/theme";
 import { useVintedPonte } from "../lib/useVintedPonte";
 import { contarPropostas, filtrarConversasAtivas } from "../lib/vintedConversas";
 import {
@@ -23,79 +23,73 @@ var VIN_CSS = [
   MODULE_ENTRY_CSS,
   MICRO_CSS,
   GLASS_CSS,
-  ".vin-root{height:100%;max-height:100%;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:none;overscroll-behavior-y:none;touch-action:pan-y;position:relative;background:transparent;color:" + COLORS.text + ";font-family:'Manrope',sans-serif;width:100%;max-width:100%}",
+  ".vin-root{height:100%;max-height:100%;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:none;overscroll-behavior-y:none;touch-action:pan-y;position:relative;background:transparent;color:" + COLORS.text + ";font-family:var(--font);width:100%;max-width:100%}",
   ".vin-inner{max-width:1080px;width:100%;margin:0 auto;padding:40px 28px 96px;position:relative;z-index:1;box-sizing:border-box;min-width:0}",
-  ".vin-glow{position:absolute;border-radius:50%;pointer-events:none;filter:blur(70px);z-index:0;max-width:none}",
   ".vin-top{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;margin-bottom:36px}",
-  ".vin-kicker{margin:0 0 12px;font-size:10px;letter-spacing:2.4px;text-transform:uppercase;color:" + COLORS.faint + ";display:flex;align-items:center;gap:8px}",
+  ".vin-kicker{margin:0 0 12px;font-size:12px;color:" + COLORS.faint + ";display:flex;align-items:center;gap:8px}",
   ".vin-live{width:6px;height:6px;border-radius:50%;background:var(--mc);flex-shrink:0;animation:hubPulse 2.2s ease-in-out infinite}",
   "@keyframes hubPulse{0%,100%{opacity:1}50%{opacity:.35}}",
-  ".vin-hello{margin:0;font-family:'Syne',sans-serif;font-weight:700;font-size:clamp(32px,5vw,56px);letter-spacing:-.05em;line-height:.95;color:" + COLORS.text + "}",
-  ".vin-hello span{display:block;margin-top:10px;font-size:.42em;font-weight:500;letter-spacing:-.02em;color:" + COLORS.muted + ";max-width:28ch}",
+  ".vin-hello{margin:0;font-family:var(--font);font-weight:500;font-size:clamp(32px,5vw,56px);line-height:.95;color:" + COLORS.text + "}",
+  ".vin-hello span{display:block;margin-top:10px;font-size:.42em;font-weight:500;color:" + COLORS.muted + ";max-width:28ch}",
   ".vin-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}",
-  ".vin-glass-btn{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:10px 16px;border-radius:18px;border:1px solid transparent;background:rgba(255,255,255,.12);backdrop-filter:blur(40px) saturate(1.9);-webkit-backdrop-filter:blur(40px) saturate(1.9);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -1px 1px rgba(0,0,0,.3),0 10px 28px rgba(0,0,0,.28);color:" + COLORS.text + ";cursor:pointer;font-family:'Manrope',sans-serif;font-size:12px;letter-spacing:.3px;text-decoration:none;overflow:hidden;transition:background .2s ease,transform .15s ease}",
-  ".vin-glass-btn::after{content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;background:linear-gradient(145deg,rgba(255,255,255,.55),rgba(255,255,255,.1) 40%,rgba(255,255,255,.2));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;z-index:3}",
+  ".vin-glass-btn{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:10px 16px;border-radius:18px;border:1px solid var(--line);background:rgba(255,255,255,.12);color:" + COLORS.text + ";cursor:pointer;font-family:var(--font);font-size:12px;text-decoration:none;overflow:hidden;transition:background .2s ease,transform .15s ease}",
   ".vin-glass-btn:hover{background:rgba(255,255,255,.09)}",
   ".vin-glass-btn:disabled{opacity:.45;cursor:default}",
   ".vin-glass-btn.primary{background:color-mix(in srgb,var(--mc) 14%,rgba(255,255,255,.04));color:var(--mc)}",
   ".vin-glass-btn.soft{color:" + COLORS.muted + "}",
   ".vin-glass-btn > *{position:relative;z-index:4}",
   ".vin-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 28px}",
-  ".vin-stat{position:relative;isolation:isolate;padding:18px 16px 16px;border:1px solid transparent;background:linear-gradient(168deg,rgba(255,255,255,.14),rgba(255,255,255,.04) 40%,rgba(8,8,14,.42));text-align:left;cursor:pointer;color:inherit;font-family:inherit;min-width:0;backdrop-filter:blur(48px) saturate(1.9);-webkit-backdrop-filter:blur(48px) saturate(1.9);overflow:hidden;border-radius:24px;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -1px 1px rgba(0,0,0,.4),0 14px 36px rgba(0,0,0,.32)}",
-  ".vin-stat::before{content:'';position:absolute;inset:1px 1px auto 1px;height:46%;pointer-events:none;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.16),transparent 75%);z-index:1}",
-  ".vin-stat::after{content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:3;background:linear-gradient(145deg,rgba(255,255,255,.62),rgba(255,255,255,.12) 30%,rgba(255,255,255,.04) 50%,rgba(255,255,255,.2) 78%,rgba(255,255,255,.08));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}",
+  ".vin-stat{position:relative;isolation:isolate;padding:18px 16px 16px;border:1px solid var(--line);background:var(--card);text-align:left;cursor:pointer;color:inherit;font-family:inherit;min-width:0;overflow:hidden;border-radius:24px;}",
   ".vin-stat:hover{background:rgba(255,255,255,.08)}",
   ".vin-stat.is-on{background:color-mix(in srgb,var(--mc) 12%,rgba(255,255,255,.05))}",
   ".vin-stat > *{position:relative;z-index:4}",
-  ".vin-stat b{display:block;font-family:'Syne',sans-serif;font-size:clamp(22px,3vw,28px);font-weight:700;letter-spacing:-.04em;line-height:1}",
-  ".vin-stat i{display:block;margin-top:8px;font-style:normal;font-size:11px;letter-spacing:.35px;color:" + COLORS.faint + ";text-transform:uppercase}",
+  ".vin-stat b{display:block;font-family:var(--font);font-size:clamp(22px,3vw,28px);font-weight:500;line-height:1}",
+  ".vin-stat i{display:block;margin-top:8px;font-style:normal;font-size:12px;color:" + COLORS.faint + ";}",
   ".vin-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin:0 0 28px}",
-  ".vin-day{position:relative;isolation:isolate;text-align:center;padding:12px 0;border-radius:14px;border:1px solid transparent;background:rgba(255,255,255,.05);backdrop-filter:blur(24px) saturate(1.5);-webkit-backdrop-filter:blur(24px) saturate(1.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 1px rgba(0,0,0,.2);overflow:hidden}",
-  ".vin-day::after{content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;background:linear-gradient(145deg,rgba(255,255,255,.4),rgba(255,255,255,.06) 50%,rgba(255,255,255,.16));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}",
-  ".vin-day b{display:block;font-family:'Syne',sans-serif;font-size:16px;position:relative;z-index:1}",
-  ".vin-day span{display:block;margin-top:4px;font-size:10px;letter-spacing:1px;color:" + COLORS.faint + ";position:relative;z-index:1}",
-  ".vin-card{position:relative;isolation:isolate;padding:18px 18px 8px;border-radius:28px;border:1px solid transparent;background:linear-gradient(168deg,rgba(255,255,255,.13),rgba(255,255,255,.035) 42%,rgba(8,8,14,.45));backdrop-filter:blur(48px) saturate(1.9);-webkit-backdrop-filter:blur(48px) saturate(1.9);box-shadow:inset 0 1px 0 rgba(255,255,255,.58),inset 0 -1px 1px rgba(0,0,0,.4),0 16px 40px rgba(0,0,0,.35);margin-bottom:18px;overflow:hidden}",
-  ".vin-card::after{content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:3;background:linear-gradient(145deg,rgba(255,255,255,.55),rgba(255,255,255,.1) 35%,rgba(255,255,255,.04) 55%,rgba(255,255,255,.18));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}",
+  ".vin-day{position:relative;isolation:isolate;text-align:center;padding:12px 0;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.05);overflow:hidden}",
+  ".vin-day b{display:block;font-family:var(--font);font-size:16px;position:relative;z-index:1}",
+  ".vin-day span{display:block;margin-top:4px;font-size:12px;color:" + COLORS.faint + ";position:relative;z-index:1}",
+  ".vin-card{position:relative;isolation:isolate;padding:18px 18px 8px;border-radius:28px;border:1px solid var(--line);background:var(--card);margin-bottom:18px;overflow:hidden}",
   ".vin-card > *{position:relative;z-index:4}",
-  ".vin-card h2{margin:0 0 4px;font-family:'Syne',sans-serif;font-size:18px;letter-spacing:-.03em}",
+  ".vin-card h2{margin:0 0 4px;font-family:var(--font);font-size:18px;}",
   ".vin-card .lead{margin:0 0 14px;font-size:13px;line-height:1.5;color:" + COLORS.muted + "}",
   ".vin-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;width:100%;max-width:100%;min-width:0;padding:12px 0;border:none;border-bottom:1px solid rgba(255,255,255,.06);background:none;color:inherit;text-align:left;text-decoration:none;font-family:inherit;box-sizing:border-box}",
   ".vin-row:last-child{border-bottom:none}",
   ".vin-row>div{min-width:0;flex:1 1 140px}",
-  ".vin-row h3{margin:0;font-size:14px;font-weight:600;color:" + COLORS.text + ";overflow:hidden;text-overflow:ellipsis}",
+  ".vin-row h3{margin:0;font-size:14px;font-weight:500;color:" + COLORS.text + ";overflow:hidden;text-overflow:ellipsis}",
   ".vin-row p{margin:3px 0 0;font-size:12px;color:" + COLORS.faint + ";line-height:1.4;overflow:hidden;text-overflow:ellipsis}",
   ".vin-foto{width:44px;height:44px;object-fit:cover;flex-shrink:0;border-radius:10px;background:rgba(255,255,255,.04)}",
-  ".vin-field{width:100%;max-width:100%;box-sizing:border-box;margin-top:8px;padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.03);color:" + COLORS.text + ";font-family:'Manrope',sans-serif;font-size:14px;outline:none}",
+  ".vin-field{width:100%;max-width:100%;box-sizing:border-box;margin-top:8px;padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.03);color:" + COLORS.text + ";font-family:var(--font);font-size:14px;outline:none}",
   ".vin-field:focus{border-color:color-mix(in srgb,var(--mc) 55%,#fff 20%)}",
   ".vin-seg{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}",
-  ".vin-chip{min-height:36px;padding:8px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.03);color:" + COLORS.muted + ";cursor:pointer;font-family:'Manrope',sans-serif;font-size:11px;letter-spacing:.3px}",
+  ".vin-chip{min-height:36px;padding:8px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.03);color:" + COLORS.muted + ";cursor:pointer;font-family:var(--font);font-size:12px;}",
   ".vin-chip.is-on{color:var(--mc);border-color:color-mix(in srgb,var(--mc) 45%,transparent);background:color-mix(in srgb,var(--mc) 12%,transparent)}",
   ".vin-sw{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.06)}",
   ".vin-sw:last-child{border-bottom:none}",
-  ".vin-sw strong{display:block;font-weight:600}",
+  ".vin-sw strong{display:block;font-weight:500}",
   ".vin-sw span{display:block;margin-top:4px;font-size:12px;color:" + COLORS.faint + "}",
   ".vin-empty{margin:8px 0 14px;font-size:13px;color:" + COLORS.faint + ";line-height:1.5}",
   ".vin-note{margin:0 0 16px;font-size:13px;color:" + COLORS.muted + ";line-height:1.5}",
   ".vin-note.err{color:" + COLORS.negative + "}",
   ".vin-age{border-radius:14px;border:1px solid rgba(255,255,255,.08);padding:2px 0;margin:0 0 8px;transition:border-color .25s var(--ease),background .25s var(--ease)}",
-  ".vin-age.is-verde{border-color:color-mix(in srgb,#8FB39B 45%,transparent);background:color-mix(in srgb,#8FB39B 8%,transparent)}",
-  ".vin-age.is-amarelo{border-color:color-mix(in srgb,#C4A57C 50%,transparent);background:color-mix(in srgb,#C4A57C 10%,transparent)}",
-  ".vin-age.is-vermelho{border-color:color-mix(in srgb,#C08C8C 55%,transparent);background:color-mix(in srgb,#C08C8C 12%,transparent)}",
+  ".vin-age.is-verde{border-color:color-mix(in srgb,#5FD08A 45%,transparent);background:color-mix(in srgb,#5FD08A 8%,transparent)}",
+  ".vin-age.is-amarelo{border-color:color-mix(in srgb,#F0B75E 50%,transparent);background:color-mix(in srgb,#F0B75E 10%,transparent)}",
+  ".vin-age.is-vermelho{border-color:color-mix(in srgb,#F2778A 55%,transparent);background:color-mix(in srgb,#F2778A 12%,transparent)}",
   ".vin-age.is-oculto{border-color:rgba(255,255,255,.1);background:rgba(255,255,255,.02);opacity:.72}",
-  ".vin-legenda{display:flex;flex-wrap:wrap;gap:10px 14px;margin:0 0 14px;font-size:11px;color:" + COLORS.faint + "}",
+  ".vin-legenda{display:flex;flex-wrap:wrap;gap:10px 14px;margin:0 0 14px;font-size:12px;color:" + COLORS.faint + "}",
   ".vin-legenda span{display:inline-flex;align-items:center;gap:6px}",
   ".vin-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}",
   ".vin-cal{margin:0 0 18px}",
   ".vin-cal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}",
   ".vin-cal-dow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:0 0 6px}",
-  ".vin-cal-dow span{text-align:center;font-size:10px;letter-spacing:.4px;color:" + COLORS.faint + "}",
+  ".vin-cal-dow span{text-align:center;font-size:12px;color:" + COLORS.faint + "}",
   ".vin-cal-week{margin:0 0 10px}",
   ".vin-cal-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}",
   ".vin-cal-cell{min-height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;color:" + COLORS.muted + "}",
   ".vin-cal-cell.is-out{opacity:.28}",
-  ".vin-cal-cell.is-today{color:var(--mc);font-weight:700}",
+  ".vin-cal-cell.is-today{color:var(--mc);font-weight:500}",
   ".vin-cal-lane{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:4px;min-height:22px}",
-  ".vin-cal-bar{height:22px;border-radius:999px;display:flex;align-items:center;padding:0 8px;font-size:11px;font-weight:600;color:#0c0c0e;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-decoration:none;min-width:0}",
+  ".vin-cal-bar{height:22px;border-radius:999px;display:flex;align-items:center;padding:0 8px;font-size:12px;font-weight:500;color:#111214;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-decoration:none;min-width:0}",
   "@media(max-width:1199px){.vin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.vin-top{flex-direction:column}}",
   "@media(max-width:1199px){.vin-root{overflow-x:hidden;overscroll-behavior:none;touch-action:pan-y}.vin-inner{padding:22px 16px max(96px,env(safe-area-inset-bottom));overflow-x:hidden}.vin-actions{width:100%;justify-content:stretch}.vin-glass-btn{flex:1 1 auto;min-width:0}.vin-stats{grid-template-columns:1fr 1fr;gap:10px}.vin-stat:last-child:nth-child(odd){grid-column:1/-1}.vin-week{gap:4px}.vin-day{padding:10px 0;min-width:0}.vin-day b{font-size:14px}.vin-glow{opacity:.7}}",
 ].join("");
@@ -125,8 +119,6 @@ export default function Vinted() {
   return (
     <div className="vin-root" data-scrollable style={{ "--mc": ACCENT }}>
       <style>{VIN_CSS}</style>
-      <div className="vin-glow" style={{ width: "min(520px,70vw)", height: "min(520px,70vw)", top: "-8%", right: "-10%", background: moduleGlow(ACCENT, "55") }} aria-hidden="true" />
-      <div className="vin-glow" style={{ width: "min(380px,50vw)", height: "min(380px,50vw)", top: "18%", left: "-14%", background: moduleGlow("#8FA8C4", "40"), animationDelay: "-8s" }} aria-hidden="true" />
 
       <div className="vin-inner ui-fade-in">
         <header className="vin-top">
@@ -746,7 +738,7 @@ function EnviosCalendario(props) {
   var y = mes.getFullYear();
   var m = mes.getMonth();
   var hoje = chaveDia(Date.now());
-  var cores = ["#8FA8C4", "#8FB39B", "#C4A57C", "#C08C8C", "#A0A0A8", "#7BA3B8", "#D4A0B0", "#9BB8A4"];
+  var cores = ["#82B4FF", "#5FD08A", "#F0B75E", "#F2778A", "#A2A2AB", "#82B4FF", "#F2778A", "#5FD08A"];
   var envios = itens.map(function(e, idx) {
     var a = Number(e.inicioTs) || Number(e.fimTs) || 0;
     var b = Number(e.fimTs) || Number(e.inicioTs) || 0;

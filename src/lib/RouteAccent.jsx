@@ -1,23 +1,13 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
-import { moduleFromPath, moduleColor, COLORS } from "./theme";
+import { moduleFromPath } from "./theme";
 
-/** Injeta --mc / --accent no documento consoante a rota activa. */
+/** Marca no documento o módulo aberto (data-module). O acento é o mesmo em toda a app. */
 export default function RouteAccent() {
   var loc = useLocation();
   useEffect(function() {
-    var id = moduleFromPath(loc.pathname);
-    var c = moduleColor(id);
-    var root = document.documentElement;
-    root.style.setProperty("--mc", c);
-    root.style.setProperty("--accent", c);
-    if (id) root.dataset.module = id;
-    else delete root.dataset.module;
-    return function() {
-      root.style.setProperty("--mc", COLORS.accent);
-      root.style.setProperty("--accent", COLORS.accent);
-      delete root.dataset.module;
-    };
+    document.documentElement.dataset.module = moduleFromPath(loc.pathname);
+    return function() { delete document.documentElement.dataset.module; };
   }, [loc.pathname]);
   return null;
 }
