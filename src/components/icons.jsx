@@ -38,6 +38,14 @@ export function ChipIcon(p) { return <Stroke size={p.size} d="M7 7h10v10H7zM10 3
 export function CodeIcon(p) { return <Stroke size={p.size} d="M8.5 7.500L4 12l4.5 4.500M15.5 7.500L20 12l-4.5 4.500M13.5 5.500l-3 13" />; }
 export function UploadIcon(p) { return <Stroke size={p.size} d="M12 15.500V5M7.5 9L12 4.5 16.5 9M5 19.500h14" />; }
 export function EyeIcon(p) { return <Stroke size={p.size} d="M2.8 12S6 5.5 12 5.5 21.2 12 21.2 12 18 18.5 12 18.5 2.8 12 2.8 12zM12 14.700a2.7 2.7 0 1 0 0-5.4 2.7 2.7 0 0 0 0 5.400z" />; }
+export function LinkIcon(p) { return <Stroke size={p.size} d="M10 14a3.8 3.8 0 0 0 5.400 0l3-3a3.800 3.800 0 0 0-5.400-5.400l-1 1M14 10a3.800 3.800 0 0 0-5.400 0l-3 3A3.800 3.800 0 0 0 11 18.400l1-1" />; }
+export function FileIcon(p) { return <Stroke size={p.size} d="M7 4h6.500L18 8.500V19c0 .6-.4 1-1 1H7c-.6 0-1-.4-1-1V5c0-.6.400-1 1-1zM13.500 4v4.500H18" />; }
+export function CursorIcon(p) { return <Stroke size={p.size} d="M5.500 4.500l13 6.200-5.600 1.900-2.300 5.900-5.100-14z" />; }
+export function JoinIcon(p) { return <Stroke size={p.size} d="M7 4.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM17 14.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM8.800 8.800l6.400 6.400" />; }
+export function BranchIcon(p) { return <Stroke size={p.size} d="M6.500 4v9.500c0 1.700 1.300 3 3 3H15M17.500 14a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5z" />; }
+export function PaletteIcon(p) { return <Stroke size={p.size} d="M12 4a8 8 0 1 0 0 16c1.300 0 1.900-.9 1.700-1.900-.3-1.500.5-2.600 2-2.600H17a3 3 0 0 0 3-3C20 7.600 16.400 4 12 4zM8.500 12h.01M10.500 8.300h.01M14.800 8.500h.01" />; }
+export function FitIcon(p) { return <Stroke size={p.size} d="M4.500 9V5.500c0-.6.4-1 1-1H9M15 4.500h3.500c.6 0 1 .4 1 1V9M19.500 15v3.500c0 .6-.4 1-1 1H15M9 19.500H5.500c-.6 0-1-.4-1-1V15" />; }
+export function HelpIcon(p) { return <Stroke size={p.size} d="M9.200 9a2.900 2.900 0 0 1 5.700.7c0 2-2.900 2.300-2.900 4.300M12 17.500h.01" />; }
 
 /** Ícones dos módulos de um projeto, por id. */
 var MODULE_ICONS = {

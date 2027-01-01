@@ -237,7 +237,7 @@ export default function ProjectWorkspace() {
 
   function renderModule() {
     if (moduleId === "documents") {
-      return <Synapse projectId={projectId} embedded />;
+      return <Synapse projectId={projectId} />;
     }
     if (moduleId === "investments") return <ProjectInvestments projectId={projectId} />;
     if (moduleId === "notes") return <ProjectNotes projectId={projectId} />;
