@@ -6,8 +6,10 @@ import * as tasksStore from "../lib/tasksStore";
 import { dueDayLabel, indexTasksByDue, tasksWithDueOn } from "../lib/taskDue";
 import { useCloudSync } from "../lib/useCloudSync";
 import { MICRO_CSS, attachSwipe } from "../lib/microUi";
+import Segmented from "../components/Segmented";
+import { CheckIcon, CloseIcon, LeftIcon, PlusIcon, RightIcon, TrashIcon } from "../components/icons";
 import { PageLoader } from "../components/PageLoader";
-import { HubBack, HUB_BACK_CSS } from "../components/HubBack";
+import { HubBack } from "../components/HubBack";
 import { moduleColor, tint } from "../lib/theme";
 import { carryOver, dayGap, eventEnd, layoutAllDaySpans, shiftDayKey, spanMinutes } from "../lib/calendarSpans";
 import { isCloudPullPaused } from "../lib/cloudSyncGuard";
@@ -26,245 +28,180 @@ var WK_START = 6;
 var SNAP = 15;
 var MIN_DURS = [15, 30, 45, 60, 90, 120, 180];
 
-var CHRO_CSS_END = ".ch-end-hint{margin:8px 0 0;font-size:12px;color:#A2A2AB;line-height:1.45}.ch-wk-ev--cont{opacity:.78}";
 var CHRO_CSS = [
   MICRO_CSS,
-  "@keyframes chIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}",
-  "@keyframes chSlideL{from{opacity:0;transform:translateX(32px)}to{opacity:1;transform:none}}",
-  "@keyframes chSlideR{from{opacity:0;transform:translateX(-32px)}to{opacity:1;transform:none}}",
-  "@keyframes chNow{0%,100%{opacity:1}50%{opacity:.6}}",
-  "@keyframes chDrift{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-4%,4%) scale(1.08)}}",
-  ".ch-root{height:100%;min-height:0;display:flex;flex-direction:column;background:transparent;color:#F3F3F5;font-family:var(--font);overflow:clip;position:relative}",
-  ".ch-head{flex-shrink:0;padding:14px 22px 12px;display:flex;flex-direction:column;gap:10px;border-bottom:none;z-index:30;position:relative;background:rgba(255,255,255,.1);border-radius:0}",
+  ".ch-wk-grid,.ch-wk-col{min-height:" + (HOURS * WK_HOUR_H) + "px}",
+  "@keyframes chSlideL{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}",
+  "@keyframes chSlideR{from{opacity:0;transform:translateX(-18px)}to{opacity:1;transform:none}}",
+  ".ch-root{height:100%;min-height:0;display:flex;flex-direction:column;color:var(--text);overflow:clip;position:relative}",
+  ".ch-head{flex-shrink:0;z-index:30}",
   ".ch-head-top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}",
   ".ch-brand{display:flex;align-items:center;gap:12px;min-width:0}",
   ".ch-brand-txt{min-width:0}",
-  ".ch-brand h1{margin:0;font-family:var(--font);font-size:22px;font-weight:500;line-height:1.15;color:#fff;text-transform:none}",
-  ".ch-head-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
-  ".ch-new{padding:8px 14px;border:1px solid color-mix(in srgb,var(--mc) 40%,transparent);background:color-mix(in srgb,var(--mc) 12%,transparent);color:var(--mc);font-family:var(--font);font-size:13px;font-weight:500;cursor:pointer;border-radius:999px}",
-  ".ch-new:hover{background:color-mix(in srgb,var(--mc) 20%,transparent)}",
-  ".ch-hero{min-width:0}",
-  ".ch-day-num,.ch-month-title,.ch-week-hero{display:none}",
-  ".ch-day-meta{margin:4px 0 0;font-size:13px;color:#A2A2AB;text-transform:capitalize;line-height:1.35}",
-  ".ch-day-meta em{font-style:normal;color:var(--mc);font-size:12px;margin-right:8px;font-weight:500}",
-  ".ch-hero-nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}",
-  ".ch-nav{display:inline-flex;align-items:center;gap:6px;flex-shrink:0}",
-  ".ch-nav-btn{width:36px;height:36px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#A2A2AB;border-radius:50%;cursor:pointer;font-size:18px;line-height:1;padding:0}",
-  ".ch-nav-btn:hover{color:#F3F3F5;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.18)}",
-  ".ch-nav-today{padding:7px 12px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#A2A2AB;border-radius:999px;cursor:pointer;font-family:var(--font);font-size:12.5px;font-weight:500}",
-  ".ch-nav-today:hover{color:var(--mc);border-color:color-mix(in srgb,var(--mc) 45%,transparent)}",
-  ".ch-modes{display:flex;gap:3px;padding:3px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);border-radius:999px}",
-  ".ch-mode{padding:8px 14px;border:none;background:transparent;color:#8A8A94;font-family:var(--font);font-size:13px;font-weight:500;cursor:pointer;border-radius:999px}",
-  ".ch-mode:hover{color:#F3F3F5}",
-  ".ch-mode.is-on{color:#fff;background:rgba(255,255,255,.22);font-weight:500;}",
-  ".ch-mode:active{transform:scale(.96)}",
-  ".ch-btn{padding:11px 16px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);color:#A2A2AB;font-family:var(--font);font-size:13px;cursor:pointer;border-radius:var(--radius-sm)}",
-  ".ch-rail{flex-shrink:0;display:flex;gap:4px;overflow-x:auto;padding:10px 18px 12px;-webkit-overflow-scrolling:touch;scrollbar-width:none;border-bottom:1px solid rgba(255,255,255,.06)}",
+  ".ch-head-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}",
+  ".ch-day-meta{margin:3px 0 0;font-size:14.5px;color:var(--muted);line-height:1.35}",
+  ".ch-nav{display:inline-flex;align-items:center;gap:2px;flex-shrink:0}",
+  ".ch-nav-today{min-height:36px;padding:0 13px;border:none;border-radius:10px;background:transparent;color:var(--muted);cursor:pointer;font-size:13.5px}",
+  ".ch-nav-today:hover{color:var(--text);background:var(--hover)}",
+  ".ch-rail{flex-shrink:0;display:flex;gap:2px;overflow-x:auto;padding:0 28px 14px;scrollbar-width:none}",
   ".ch-rail::-webkit-scrollbar{display:none}",
-  ".ch-rail-day{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 8px;border:none;background:transparent;color:#8A8A94;cursor:pointer;font-family:var(--font)}",
-  ".ch-rail-day:hover{color:#A2A2AB}",
-  ".ch-rail-day.is-on{color:var(--mc)}",
-  ".ch-rail-day.is-today .ch-rail-n{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--mc) 55%,transparent)}",
-  ".ch-rail-dow{font-size:12px;opacity:.7;font-weight:500;}",
-  ".ch-rail-n{width:38px;height:38px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:500;font-family:var(--font);line-height:1;border-radius:50%}",
-  ".ch-rail-day.is-on .ch-rail-n{background:var(--mc);color:#111214}",
-  ".ch-rail-dot{width:4px;height:4px;border-radius:50%;background:var(--mc);opacity:0}",
-  ".ch-rail-day.has-ev .ch-rail-dot{opacity:.75}",
-  ".ch-rail-day.is-on .ch-rail-dot{opacity:0}",
-  ".ch-body{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}",
+  ".ch-rail-day{flex:1 0 46px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 4px;border:none;border-radius:14px;background:transparent;color:var(--muted);cursor:pointer}",
+  ".ch-rail-day:hover{background:var(--hover)}",
+  ".ch-rail-day.is-on{background:rgba(215,139,247,.16);color:#dea0fa}",
+  ".ch-rail-dow{font-size:12px;color:var(--faint)}",
+  ".ch-rail-day.is-on .ch-rail-dow{color:inherit}",
+  ".ch-rail-row{position:relative;display:flex}",
+  ".ch-rail-n{min-width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:16px;line-height:1;color:var(--text);border-radius:50%;font-variant-numeric:tabular-nums}",
+  ".ch-rail-day.is-on .ch-rail-n{color:inherit}",
+  ".ch-rail-day.is-today .ch-rail-n{background:var(--mc);color:#1b1020}",
+  ".ch-rail-dot{width:4px;height:4px;border-radius:50%;background:var(--faint);opacity:0}",
+  ".ch-rail-day.has-ev .ch-rail-dot{opacity:1}",
+  ".ch-body{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding:0 32px 24px}",
   ".ch-stage{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column}",
-  ".ch-stage--left{animation:chSlideL .36s var(--ease) both}",
-  ".ch-stage--right{animation:chSlideR .36s var(--ease) both}",
-  ".ch-stream-wrap{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:8px 18px 88px}",
-  ".ch-allday{padding:4px 0 10px;margin-bottom:8px;display:flex;flex-direction:column;gap:6px}",
-  ".ch-allday-lbl{margin:0 0 2px;font-size:12px;font-family:var(--font);color:rgba(255,255,255,.4);font-weight:500}",
-  ".ch-allday-row{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:0 12px;border:none;border-radius:12px;background:color-mix(in srgb,var(--ec) 22%,rgba(255,255,255,.04));text-align:left;cursor:pointer}",
-  ".ch-allday-row:hover{background:color-mix(in srgb,var(--ec) 32%,rgba(255,255,255,.06))}",
+  ".ch-stage--left{animation:chSlideL .3s var(--ease) both}",
+  ".ch-stage--right{animation:chSlideR .3s var(--ease) both}",
+  ".ch-wk,.ch-dayfocus,.ch-stage>.ch-stream-wrap{flex:1;min-height:0;border:1px solid var(--line);border-radius:var(--radius-lg);background:#17181b}",
+  ".ch-wk,.ch-dayfocus{display:flex;flex-direction:column;overflow:hidden}",
+  ".ch-stream-wrap{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:18px 22px 40px}",
+  ".ch-allday{padding:0 0 14px;display:flex;flex-direction:column;gap:6px}",
+  ".ch-allday-lbl{font-size:13px;color:var(--faint)}",
+  ".ch-allday-row{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:0 13px;border:none;border-radius:11px;background:color-mix(in srgb,var(--ec) 20%,#1b1c1f);text-align:left;cursor:pointer}",
+  ".ch-allday-row:hover{background:color-mix(in srgb,var(--ec) 30%,#1b1c1f)}",
   ".ch-allday-bar{width:8px;height:8px;flex-shrink:0;background:var(--ec);border-radius:50%}",
-  ".ch-allday-title{margin:0;font-size:13.5px;font-weight:500;color:#fff;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-  ".ch-track{position:relative;margin-left:52px;min-height:" + (HOURS * HOUR_H) + "px}",
-  ".ch-hour{position:absolute;left:-52px;right:0;height:" + HOUR_H + "px;border-top:1px solid rgba(255,255,255,.05);cursor:ns-resize;pointer-events:none}",
-  ".ch-hour-lbl{position:absolute;left:-52px;top:-8px;width:44px;text-align:right;font-size:12px;font-family:var(--font);font-variant-numeric:tabular-nums;color:#8A8A94;pointer-events:none;font-weight:500}",
-  ".ch-track{touch-action:pan-y}",
+  ".ch-allday-title{font-size:14px;color:var(--text);line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+  ".ch-track{position:relative;margin-left:56px;touch-action:pan-y}",
+  ".ch-hour{position:absolute;left:0;right:0;border-top:1px solid var(--line);pointer-events:none}",
+  ".ch-hour-lbl{position:absolute;left:-56px;top:-9px;width:44px;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--faint)}",
   ".ch-track.is-paint{cursor:ns-resize;user-select:none;touch-action:none}",
-  ".ch-draft{position:absolute;left:0;right:0;z-index:12;pointer-events:none;border-radius:10px;overflow:hidden;border:1px dashed color-mix(in srgb,var(--mc) 55%,transparent);background:color-mix(in srgb,var(--mc) 16%,transparent)}",
-  ".ch-draft-lbl{margin:0;padding:8px 12px;font-size:12px;font-family:var(--font);font-weight:500;color:var(--mc)}",
-  ".ch-now{position:absolute;left:-56px;right:0;height:2px;background:var(--mc);z-index:20;pointer-events:none;animation:chNow 2.4s ease infinite;filter:drop-shadow(0 0 6px var(--mc))}",
-  ".ch-now-dot{position:absolute;left:0;top:-4px;width:8px;height:8px;border-radius:50%;background:var(--mc)}",
-  ".ch-now-time{position:absolute;left:-52px;top:-9px;font-size:12px;font-family:var(--font);font-variant-numeric:tabular-nums;color:var(--mc);font-weight:500}",
-  ".ch-ev{position:absolute;left:0;right:auto;z-index:10;display:flex;align-items:stretch;min-height:32px;cursor:grab;touch-action:pan-y;border-radius:10px;overflow:hidden;font-family:var(--font)}",
-  ".ch-ev.is-drag{touch-action:none;cursor:grabbing}",
-  ".ch-ev:hover{filter:brightness(1.08);z-index:15}",
-  ".ch-ev.is-edit{outline:1px solid var(--mc);outline-offset:2px;z-index:25}",
-  ".ch-ev--open{min-height:36px}",
-  ".ch-ev--open .ch-ev-body{background:linear-gradient(180deg,color-mix(in srgb,var(--ec) 18%,transparent),color-mix(in srgb,var(--ec) 4%,transparent))}",
-  ".ch-ev-bar{width:4px;flex-shrink:0;background:var(--ec)}",
-  ".ch-ev-body{flex:1;min-width:0;padding:8px 12px 9px;background:color-mix(in srgb,var(--ec) 14%,rgba(255,255,255,.03))}",
-  ".ch-ev-time{margin:0;font-size:12px;font-weight:500;color:var(--ec);font-variant-numeric:tabular-nums}",
-  ".ch-ev-title{margin:3px 0 0;font-size:14px;font-weight:500;color:#F3F3F5;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}",
+  ".ch-draft{position:absolute;left:0;right:0;z-index:12;pointer-events:none;border-radius:11px;overflow:hidden;background:rgba(215,139,247,.22);box-shadow:inset 0 0 0 1.5px var(--mc)}",
+  ".ch-draft-lbl{padding:6px 12px;font-size:13px;color:#eac4fb}",
+  ".ch-now,.ch-wk-now{position:absolute;left:0;right:0;height:2px;border-radius:2px;background:var(--mc);z-index:18;pointer-events:none}",
+  ".ch-now-dot,.ch-wk-now-dot{position:absolute;left:-4px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--mc);box-shadow:0 0 0 3px rgba(215,139,247,.22)}",
+  ".ch-now-time{position:absolute;left:-56px;top:-9px;padding-right:8px;background:#17181b;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--mc)}",
+  ".ch-ev,.ch-wk-ev{position:absolute;z-index:10;cursor:grab;touch-action:pan-y;overflow:hidden;border-radius:11px;background:color-mix(in srgb,var(--ec) 30%,#191a1d);transition:background-color var(--dur) var(--ease)}",
+  ".ch-wk-ev{border-radius:10px}",
+  ".ch-ev.is-drag,.ch-wk-ev.is-drag{touch-action:none;cursor:grabbing}",
+  ".ch-ev:hover,.ch-wk-ev:hover{background:color-mix(in srgb,var(--ec) 40%,#191a1d);z-index:16}",
+  ".ch-ev.is-edit,.ch-wk-ev.is-edit{z-index:25;box-shadow:0 0 0 1.5px var(--ec)}",
+  ".ch-ev--open,.ch-wk-ev--open{background:linear-gradient(180deg,color-mix(in srgb,var(--ec) 26%,#1a1b1e),color-mix(in srgb,var(--ec) 6%,#17181b))}",
+  ".ch-ev--cont,.ch-wk-ev--cont{opacity:.72}",
+  ".ch-ev-body{padding:8px 13px}",
+  ".ch-ev-title{font-size:14.5px;color:#fff;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}",
+  ".ch-ev-time{margin-top:2px;font-size:13px;color:color-mix(in srgb,var(--ec) 74%,#fff);font-variant-numeric:tabular-nums}",
+  ".ch-wk-ev-body{padding:6px 9px}",
+  ".ch-wk-ev-n{font-size:13.5px;color:#fff;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}",
+  ".ch-wk-ev-t{margin-top:2px;font-size:12.5px;color:color-mix(in srgb,var(--ec) 74%,#fff);line-height:1.2;font-variant-numeric:tabular-nums}",
+  ".is-short>.ch-ev-body,.is-short>.ch-wk-ev-body{display:flex;align-items:center;gap:8px;height:100%;padding-top:0;padding-bottom:0}",
+  ".is-short .ch-ev-title,.is-short .ch-wk-ev-n{display:block;min-width:0;white-space:nowrap;text-overflow:ellipsis}",
+  ".is-short .ch-ev-time,.is-short .ch-wk-ev-t{margin:0;flex-shrink:0}",
+  ".ch-wk-ev--ghost{opacity:.75;pointer-events:none;z-index:30}",
   ".ch-resize{position:absolute;left:0;right:0;bottom:0;height:10px;cursor:ns-resize;z-index:4}",
-  ".ch-resize:hover{background:linear-gradient(transparent,color-mix(in srgb,var(--ec) 28%,transparent))}",
-  ".ch-wk{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}",
   ".ch-wk-board{min-width:100%}",
   ".ch-wk-board--mob{min-width:640px}",
-  ".ch-wk-strip-row{display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr));position:relative;z-index:14;background:transparent;border-bottom:none}",
-  ".ch-wk-strip-gap{grid-column:1}",
-  ".ch-wk-strip-cell{grid-column:span 1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:62px;padding:10px 0 8px;border:none;background:transparent;cursor:pointer;font-family:var(--font);position:relative;border-radius:0}",
-  ".ch-wk-strip-cell:hover .ch-wk-strip-num{background:rgba(255,255,255,.1)}",
-  ".ch-wk-strip-dow{font-size:12px;color:rgba(255,255,255,.48);font-weight:500;}",
-  ".ch-wk-strip-cell.is-on .ch-wk-strip-dow{color:#fff}",
-  ".ch-wk-strip-num{width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:14px;color:#fff;line-height:1;font-weight:500;font-family:var(--font);border-radius:50%;background:transparent}",
-  ".ch-wk-strip-cell.is-today:not(.is-on) .ch-wk-strip-num{box-shadow:inset 0 0 0 1.5px var(--mc)}",
-  ".ch-wk-strip-cell.is-on .ch-wk-strip-num,.ch-wk-strip-cell.is-on:hover .ch-wk-strip-num{background:#fff;color:#1D1E21;box-shadow:0 6px 16px rgba(0,0,0,.22)}",
-  ".ch-wk-load{display:none}",
-  ".ch-wk-scroll{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}",
-  ".ch-wk-pin{position:sticky;top:0;z-index:14;background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.03));border-bottom:none;border-radius:0 0 32px 32px;overflow:hidden;}",
-  ".ch-wk-pin .ch-wk-strip-row{position:relative;top:auto;border-bottom:none}",
-  ".ch-wk-allday{display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr));gap:0;padding:0 0 8px;align-items:stretch;background:transparent;border-top:1px solid rgba(255,255,255,.08)}",
-  ".ch-wk-allday-lbl{grid-column:1;align-self:center;font-size:12px;font-family:var(--font);color:rgba(255,255,255,.42);text-align:right;padding:0 8px 0 0;font-weight:500;}",
-  ".ch-wk-allday-col{min-width:0;pointer-events:none;align-self:stretch;min-height:100%}",
-  ".ch-wk-allday-col.is-on{background:rgba(255,255,255,.08)}",
-  ".ch-wk-allday-chip{position:relative;z-index:1;margin:4px 6px;padding:0 12px;height:24px;border:none;background:color-mix(in srgb,var(--ec) 38%,rgba(22,26,38,.72));color:#fff;font-family:var(--font);font-size:12.5px;font-weight:500;text-transform:none;text-align:left;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;border-radius:999px;align-self:center}",
-  ".ch-wk-allday-chip.is-span{border-radius:999px}",
-  ".ch-wk-allday-chip:hover{filter:brightness(1.06)}",
-  ".ch-wk-grid{display:grid;grid-template-columns:52px repeat(7,minmax(0,1fr));min-height:" + (HOURS * WK_HOUR_H) + "px}",
-  ".ch-wk-gutter{position:relative;grid-column:1;border-right:1px solid rgba(255,255,255,.06)}",
-  ".ch-wk-gutter-lbl{position:absolute;right:8px;font-size:12px;font-family:var(--font);font-variant-numeric:tabular-nums;color:#8A8A94;font-weight:500}",
+  ".ch-wk-strip-row{display:grid;grid-template-columns:56px repeat(7,minmax(0,1fr));position:relative}",
+  ".ch-wk-strip-row--plain{grid-template-columns:repeat(7,minmax(0,1fr));flex-shrink:0;border-bottom:1px solid var(--line)}",
+  ".ch-wk-strip-cell{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;padding:0 4px;border:none;background:transparent;cursor:pointer;color:var(--muted)}",
+  ".ch-wk-strip-cell:hover{color:var(--text)}",
+  ".ch-wk-strip-dow{font-size:13.5px}",
+  ".ch-wk-strip-head{display:flex;align-items:center;gap:6px}",
+  ".ch-wk-strip-num{min-width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:17px;color:var(--text);line-height:1;border-radius:50%;font-variant-numeric:tabular-nums}",
+  ".ch-wk-strip-cell.is-on .ch-wk-strip-dow{color:var(--text)}",
+  ".ch-wk-strip-cell.is-on .ch-wk-strip-num{background:var(--raise)}",
+  ".ch-wk-strip-cell.is-today .ch-wk-strip-num{background:var(--mc);color:#1b1020}",
+  ".ch-wk-scroll{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}",
+  ".ch-wk-scroll-h{overflow-x:auto}",
+  ".ch-wk-pin{position:sticky;top:0;z-index:19;background:#1b1c1f;border-bottom:1px solid var(--line)}",
+  ".ch-wk-allday{display:grid;grid-template-columns:56px repeat(7,minmax(0,1fr));padding:0 0 7px;align-items:stretch}",
+  ".ch-wk-allday-lbl{align-self:center;padding-left:14px;font-size:12px;line-height:1.1;color:var(--faint)}",
+  ".ch-wk-allday-col{min-width:0;pointer-events:none}",
+  ".ch-wk-allday-chip{position:relative;z-index:1;align-self:center;height:26px;min-height:0;min-width:0;margin:0 3px;padding:0 11px;border:none;border-radius:9px;background:color-mix(in srgb,var(--ec) 28%,#1b1c1f);color:#fff;font-size:13px;text-align:left;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+  ".ch-wk-allday-chip:hover{background:color-mix(in srgb,var(--ec) 38%,#1b1c1f)}",
+  ".ch-wk-grid{display:grid;grid-template-columns:56px repeat(7,minmax(0,1fr))}",
+  ".ch-wk-gutter{position:relative}",
+  ".ch-wk-gutter-lbl{position:absolute;left:14px;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--faint)}",
   ".ch-wk-cols{grid-column:2/-1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));position:relative;min-width:0}",
-  ".ch-wk-col{position:relative;border-left:1px solid rgba(255,255,255,.06);min-height:" + (HOURS * WK_HOUR_H) + "px}",
-  ".ch-wk-col:first-child{border-left:none}",
-  ".ch-wk-col.is-on{background:rgba(255,255,255,.04)}",
-  ".ch-wk-col.is-today:not(.is-on){background:transparent}",
-  ".ch-wk-hour{position:absolute;left:0;right:0;border-top:1px solid rgba(255,255,255,.05);cursor:ns-resize;touch-action:pan-y}",
-  ".ch-wk-col{touch-action:pan-y}",
-  ".ch-wk-strip-row--plain{grid-template-columns:repeat(7,minmax(0,1fr))}",
-  ".ch-dayfocus{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}",
-  ".ch-dayfocus .ch-wk-strip-row{position:relative;top:auto;flex-shrink:0}",
-  ".ch-dayfocus .ch-stream-wrap{flex:1}",
+  ".ch-wk-col{position:relative;border-left:1px solid var(--line);touch-action:pan-y}",
+  ".ch-wk-col.is-on{background:rgba(255,255,255,.018)}",
+  ".ch-wk-col.is-today{background:rgba(215,139,247,.045)}",
+  ".ch-wk-hour{position:absolute;left:0;right:0;border-top:1px solid rgba(255,255,255,.045);touch-action:pan-y}",
+  ".ch-wk-hour:hover{background:rgba(255,255,255,.025)}",
+  ".ch-wk-col.is-paint{cursor:ns-resize;user-select:none;touch-action:none}",
   ".ch-halves-wrap{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}",
+  ".ch-halves-wrap>.ch-allday{margin:14px 22px 0}",
   ".ch-halves{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr);overflow:auto}",
-  ".ch-half{min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;border-left:1px solid rgba(255,255,255,.08)}",
+  ".ch-half{min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;border-left:1px solid var(--line)}",
   ".ch-half:first-child{border-left:none}",
-  ".ch-half-h{flex-shrink:0;display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:12px 16px 8px}",
-  ".ch-half-h b{font-family:var(--font);font-size:13px;font-weight:500;color:#F3F3F5}",
-  ".ch-half-h span{font-family:var(--font);font-size:12px;color:#8A8A94}",
-  ".ch-half .ch-stream-wrap{flex:1;min-height:0;padding:14px 12px 28px 8px;overflow-x:hidden}",
-  ".ch-half .ch-track{margin-left:46px}",
-  ".ch-half .ch-hour{left:-46px}",
-  ".ch-half .ch-hour-lbl{left:0;top:6px;width:40px;text-align:right}",
-  ".ch-half .ch-now{left:0}",
-  ".ch-half .ch-now-time{left:-44px;top:4px;width:40px;text-align:right}",
-  ".ch-ev--cont{opacity:.72}",
-  "@media(max-width:1199px){.ch-halves{grid-template-columns:1fr;grid-template-rows:none}.ch-half{min-height:68vh;border-left:none;border-top:1px solid rgba(255,255,255,.08)}.ch-half:first-child{border-top:none}}",
+  ".ch-half-h{flex-shrink:0;display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:16px 22px 4px}",
+  ".ch-half-h b{font-size:17px;font-weight:400}",
+  ".ch-half-h span{font-size:13.5px;color:var(--faint)}",
   ".ch-root.is-pad .ch-wk-hour,.ch-root.is-pad .ch-wk-col,.ch-root.is-pad .ch-track{touch-action:none;-webkit-user-select:none;user-select:none}",
   ".ch-root.is-pad .ch-wk-gutter,.ch-root.is-pad .ch-wk-strip-row{touch-action:pan-y}",
-  ".ch-wk-col.is-paint{cursor:ns-resize;user-select:none;touch-action:none}",
-  ".ch-wk-now{position:absolute;left:0;right:0;height:2px;background:var(--mc);z-index:18;pointer-events:none;animation:chNow 2.4s ease infinite;filter:drop-shadow(0 0 6px var(--mc))}",
-  ".ch-wk-now-dot{position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;background:var(--mc)}",
-  ".ch-wk-ev{position:absolute;z-index:10;display:flex;min-height:28px;cursor:grab;touch-action:pan-y;overflow:hidden;border-radius:8px;font-family:var(--font)}",
-  ".ch-wk-ev.is-drag{touch-action:none;cursor:grabbing}",
-  ".ch-wk-ev:hover{filter:brightness(1.08);z-index:16}",
-  ".ch-wk-ev.is-edit{z-index:24;outline:1px solid var(--mc);outline-offset:1px}",
-  ".ch-wk-ev-bar{width:3px;flex-shrink:0;background:var(--ec)}",
-  ".ch-wk-ev-body{flex:1;min-width:0;padding:6px 8px;background:color-mix(in srgb,var(--ec) 16%,rgba(255,255,255,.03))}",
-  ".ch-wk-ev-t{margin:0;font-size:12px;font-weight:500;color:var(--ec);line-height:1.2;font-variant-numeric:tabular-nums}",
-  ".ch-wk-ev-n{margin:2px 0 0;font-size:12.5px;font-weight:500;color:#F3F3F5;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}",
-  ".ch-wk-ev--open .ch-wk-ev-body{background:linear-gradient(180deg,color-mix(in srgb,var(--ec) 18%,transparent),color-mix(in srgb,var(--ec) 4%,transparent))}",
-  ".ch-wk-resize{position:absolute;left:0;right:0;bottom:0;height:8px;cursor:ns-resize;z-index:4}",
-  ".ch-wk-ev--ghost{opacity:.55;pointer-events:none;z-index:30}",
-  ".ch-wk-scroll-h{overflow-x:auto;overflow-y:auto}",
-  ".ch-week-hero span{display:none}",
-  ".ch-month{flex:1;overflow-y:auto;padding:12px 18px 40px;-webkit-overflow-scrolling:touch}",
-  ".ch-month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:4px}",
-  ".ch-month-wd{text-align:center;font-size:12px;font-family:var(--font);color:#8A8A94;padding:6px 0 8px;font-weight:500}",
-  ".ch-month-cell{min-height:104px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:6px;padding:8px;border:1px solid var(--line);background:var(--card);color:rgba(255,255,255,.78);font-family:var(--font);cursor:pointer;border-radius:18px;position:relative;text-align:left;overflow:hidden}",
-  ".ch-month-cell:hover{color:#fff;background:var(--card)}",
-  ".ch-month-cell.is-out{opacity:.28}",
-  ".ch-month-cell.is-today{border-color:color-mix(in srgb,var(--mc) 40%,transparent)}",
-  ".ch-month-cell.is-today .ch-month-n{color:var(--mc)}",
-  ".ch-month-cell.is-on{background:color-mix(in srgb,var(--mc) 14%,transparent);border-color:color-mix(in srgb,var(--mc) 35%,transparent)}",
-  ".ch-month-cell.is-on.is-today{background:color-mix(in srgb,var(--mc) 22%,transparent)}",
-  ".ch-month-cell.is-on.is-today .ch-month-n{color:var(--mc)}",
+  ".ch-month{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column}",
+  ".ch-month-grid{flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:minmax(104px,1fr);grid-template-rows:auto;gap:8px}",
+  ".ch-month-wd{align-self:center;padding:0 0 2px 10px;font-size:13.5px;color:var(--faint)}",
+  ".ch-month-cell{display:flex;flex-direction:column;gap:5px;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--card);cursor:pointer;min-width:0;overflow:hidden;transition:border-color var(--dur) var(--ease)}",
+  ".ch-month-cell:hover{border-color:var(--line-2)}",
+  ".ch-month-cell.is-out{opacity:.4;background:transparent}",
+  ".ch-month-cell.is-on{border-color:rgba(215,139,247,.55)}",
   ".ch-month-top{display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%}",
-  ".ch-month-n{font-size:14px;line-height:1;width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:50%;font-family:var(--font);font-weight:500;flex-shrink:0}",
-  ".ch-day-tasks{width:22px;height:22px;padding:0;border:none;border-radius:8px;background:rgba(95,208,138,.18);color:#5FD08A;font-size:12px;line-height:1;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center}",
-  ".ch-day-tasks:hover{background:rgba(95,208,138,.32);color:#fff}",
-  ".ch-wk-strip-head{display:flex;align-items:center;justify-content:center;gap:5px;width:100%}",
-  ".ch-rail-row{display:flex;align-items:center;gap:4px}",
-  ".ch-task-sheet-bg{position:fixed;inset:0;z-index:80;background:rgba(4,4,8,.55);display:flex;align-items:flex-end;justify-content:center;padding:16px}",
-  ".ch-task-sheet{width:min(420px,100%);max-height:70vh;overflow:auto;border-radius:24px 24px 20px 20px;padding:18px 18px 14px;background:var(--card);border:1px solid rgba(255,255,255,.12)}",
-  ".ch-task-sheet h3{margin:0;font-family:var(--font);font-size:20px}",
-  ".ch-task-sheet p{margin:6px 0 14px;font-size:13px;color:#A2A2AB}",
-  ".ch-task-row{width:100%;text-align:left;padding:10px 12px;margin:0 0 6px;border:1px solid rgba(255,255,255,.08);border-radius:14px;background:rgba(255,255,255,.04);color:#F3F3F5;font-family:var(--font);cursor:pointer}",
-  ".ch-task-row strong{display:block;font-size:15px;font-weight:560}",
-  ".ch-task-row span{font-size:12px;color:#5FD08A;margin-top:4px;display:block}",
-  ".ch-task-actions{display:flex;gap:8px;margin-top:12px}",
-  ".ch-task-actions button{flex:1;padding:10px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#F3F3F5;font-family:var(--font);cursor:pointer}",
-  ".ch-month-cell.is-today .ch-month-n{background:var(--mc);color:#111214}",
-  ".ch-month-cell.is-on.is-today .ch-month-n{background:var(--mc);color:#111214}",
-  ".ch-month-dots{display:flex;gap:3px;height:4px;align-items:center;min-height:4px}",
-  ".ch-month-dot{width:5px;height:5px;border-radius:50%;background:var(--ec);opacity:.9}",
+  ".ch-month-n{min-width:27px;height:27px;display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1;border-radius:50%;font-variant-numeric:tabular-nums}",
+  ".ch-month-cell.is-today .ch-month-n{background:var(--mc);color:#1b1020}",
+  ".ch-month-dots{display:flex;gap:3px;align-items:center;min-height:5px}",
+  ".ch-month-dot{width:5px;height:5px;border-radius:50%;background:var(--ec)}",
   ".ch-month-evs{display:flex;flex-direction:column;gap:3px;width:100%;min-width:0}",
-  ".ch-month-ev{display:block;width:100%;max-width:100%;text-align:left;font-size:12.5px;line-height:1.25;padding:3px 6px;border:none;border-radius:7px;background:color-mix(in srgb,var(--ec) 22%,transparent);color:#F3F3F5;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer;font-family:var(--font);font-weight:500}",
-  ".ch-month-more{font-size:12px;color:#8A8A94;padding:0 4px;font-weight:500}",
-  ".ch-month-bars{display:flex;gap:2px;height:3px;align-items:flex-end}",
-  ".ch-month-bar{width:3px;background:var(--ec);opacity:.7}",
-  ".ch-sheet-bg{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;animation:chIn var(--dur-fast) var(--ease) both;}",
-  ".ch-sheet-bg--desk{align-items:center;padding:20px}",
-  ".ch-sheet{position:relative;isolation:isolate;width:100%;max-height:88vh;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-bottom:none;padding:24px 22px max(28px,env(safe-area-inset-bottom));animation:uiSlideUp var(--dur-slow) var(--ease) both;border-radius:28px 28px 0 0}",
-  ".ch-sheet--desk{width:min(440px,94vw);max-height:90vh;border-radius:18px;border-bottom:1px solid rgba(255,255,255,.12)}",
-  ".ch-sheet-lbl{margin:0 0 18px;font-size:22px;font-family:var(--font);color:#F3F3F5;font-weight:500;text-transform:none}",
-  ".ch-field{margin-bottom:16px}",
-  ".ch-lbl{display:block;font-size:12px;font-family:var(--font);color:#8A8A94;margin-bottom:8px;font-weight:500}",
-  ".ch-in{width:100%;box-sizing:border-box;background:transparent;border:none;border-bottom:1px solid rgba(255,255,255,.14);color:#F3F3F5;padding:12px 2px;font-size:16px;font-family:inherit;outline:none}",
-  ".ch-in:focus{border-bottom-color:var(--mc)}",
-  ".ch-row2{display:grid;grid-template-columns:1fr 1fr;gap:16px}",
-  "@media(max-width:1199px){.ch-row2{grid-template-columns:1fr}}",
+  ".ch-month-ev{display:block;max-width:100%;padding:3px 8px;border-radius:7px;background:color-mix(in srgb,var(--ec) 22%,#1b1c1f);color:#fff;font-size:12.5px;line-height:1.35;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}",
+  ".ch-month-ev:hover{background:color-mix(in srgb,var(--ec) 34%,#1b1c1f)}",
+  ".ch-month-more{padding-left:8px;font-size:12.5px;color:var(--faint)}",
+  ".ch-day-tasks{display:inline-flex;align-items:center;gap:3px;height:22px;min-height:0;padding:0 7px 0 5px;border:none;border-radius:999px;background:rgba(185,220,60,.15);color:#c3e24f;font-size:12px;line-height:1;cursor:pointer;flex-shrink:0;font-variant-numeric:tabular-nums}",
+  ".ch-day-tasks:hover{background:rgba(185,220,60,.28)}",
+  ".ch-rail .ch-day-tasks,.ch-month-org .ch-day-tasks{position:absolute;justify-content:center;width:17px;height:17px;padding:0}",
+  ".ch-rail .ch-day-tasks{right:-9px;top:-5px}",
+  ".ch-rail .ch-day-tasks span,.ch-month-org .ch-day-tasks span{display:none}",
+  ".ch-task-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:50px;padding:8px 0;border:none;border-top:1px solid var(--line);background:transparent;color:var(--text);font-size:15px;text-align:left;cursor:pointer}",
+  ".ch-task-row:first-child{border-top:none}",
+  ".ch-task-row span{font-size:13.5px;color:var(--faint)}",
+  ".ch-row2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}",
+  ".ch-row2 .ui-lbl{margin-top:18px}",
+  ".ch-title-in{margin-bottom:2px}",
+  "#root .ch-title-in{min-height:50px;font-size:17px}",
+  ".ch-tog{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:46px;padding:0;border:none;background:transparent;color:var(--text);font-size:15px;text-align:left;cursor:pointer}",
+  ".ch-tog+.ch-tog{border-top:1px solid var(--line)}",
+  ".ch-tog:disabled{opacity:.4;cursor:default}",
+  ".ch-togs{margin-top:12px}",
+  ".ch-hint{margin-top:8px;font-size:13.5px;line-height:1.45;color:var(--faint)}",
   ".ch-colors{display:flex;gap:12px;flex-wrap:wrap}",
-  ".ch-color{width:26px;height:26px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}",
-  ".ch-color:hover{transform:scale(1.12)}",
-  ".ch-color.is-on{border-color:#F3F3F5;transform:scale(1.08)}",
-  ".ch-rep{display:flex;gap:6px;position:relative;z-index:2}",
-  ".ch-rep-btn{flex:1;min-height:40px;padding:8px 4px;border:1px solid rgba(255,255,255,.14)!important;border-radius:10px!important;background:rgba(255,255,255,.04)!important;color:#8A8A94;font-family:var(--font);font-size:12.5px;font-weight:500;cursor:pointer;touch-action:manipulation;position:relative;z-index:2}",
-  ".ch-rep-btn:hover:not(.is-base){color:#F3F3F5;border-color:rgba(255,255,255,.24)!important}",
-  ".ch-rep-btn.is-on{color:var(--rc)!important;border-color:color-mix(in srgb,var(--rc) 55%,transparent)!important;background:color-mix(in srgb,var(--rc) 18%,transparent)!important}",
-  ".ch-rep-btn.is-base{color:var(--rc)!important;border-color:color-mix(in srgb,var(--rc) 70%,transparent)!important;background:color-mix(in srgb,var(--rc) 24%,transparent)!important;cursor:default!important;opacity:1!important}",
-  ".ch-dup{padding:10px 4px;border:none;border-bottom:1px solid rgba(255,255,255,.18);background:transparent;color:#A2A2AB;font-family:var(--font);font-size:13px;font-weight:500;cursor:pointer}",
-  ".ch-dup:hover{color:var(--mc);border-bottom-color:var(--mc)}",
-  ".ch-mins{display:flex;flex-wrap:wrap;gap:6px}",
-  ".ch-min{padding:8px 12px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:#8A8A94;font-family:var(--font);font-size:12.5px;font-weight:500;cursor:pointer;border-radius:999px}",
-  ".ch-min.is-on{color:#111214;background:var(--mc);border-color:var(--mc)}",
-  ".ch-sheet-actions{display:flex;gap:14px;margin-top:22px;flex-wrap:wrap;align-items:center}",
-  ".ch-save{padding:10px 16px;border:none;background:var(--mc);color:#111214;font-family:var(--font);font-size:13.5px;font-weight:500;cursor:pointer;border-radius:999px}",
-  ".ch-del{padding:10px 4px;border:none;border-bottom:1px solid rgba(242,119,138,.4);background:transparent;color:#F2778A;font-size:13px;cursor:pointer;font-family:inherit;font-weight:500}",
-  ".ch-cancel{padding:10px 4px;border:none;background:transparent;color:#8A8A94;font-size:13px;cursor:pointer;font-family:inherit;font-weight:500}",
-  ".ch-month-org{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column}",
-  ".ch-month-org .ch-month{flex:none;overflow:visible;padding:8px 14px 0}",
-  ".ch-month-org .ch-month-cell{min-height:52px;align-items:center;padding:6px 4px}",
-  ".ch-month-org .ch-month-evs{display:none}",
-  ".ch-month-org .ch-agenda{flex:none;overflow:visible;padding:6px 16px 110px}",
-  ".ch-ag-daylbl{margin:18px 4px 12px;padding:0 2px;font-family:var(--font);font-size:16px;color:#F3F3F5;font-weight:500;text-transform:none}",
-  ".ch-agenda{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 16px 110px}",
-  ".ch-ag-empty{margin:8px 0 0;padding:28px 8px;text-align:left;border:none;color:#8A8A94;font-size:15px;line-height:1.55}",
-  ".ch-ag-card{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px 12px;margin-bottom:8px;border:1px solid var(--line);border-radius:18px;background:var(--card);cursor:pointer;color:inherit}",
-  ".ch-ag-card:hover{border-color:rgba(255,255,255,.14);background:rgba(255,255,255,.05)}",
-  ".ch-ag-when{flex-shrink:0;width:52px;font-family:var(--font);font-size:12.5px;font-weight:500;color:var(--ec);line-height:1.3;font-variant-numeric:tabular-nums}",
-  ".ch-ag-bar{width:3px;align-self:stretch;min-height:28px;border-radius:3px;background:var(--ec);flex-shrink:0}",
-  ".ch-ag-title{margin:0;font-size:16px;font-weight:500;color:#F3F3F5;line-height:1.35}",
-  ".ch-ag-notes{margin:4px 0 0;font-size:13px;color:#8A8A94;line-height:1.4}",
-  ".ch-ag-add{width:100%;min-height:48px;margin-top:8px;border:1px dashed color-mix(in srgb,var(--mc) 40%,transparent);border-radius:14px;background:color-mix(in srgb,var(--mc) 8%,transparent);color:var(--mc);font-family:var(--font);font-size:13.5px;font-weight:500;cursor:pointer}",
-  ".ch-fab{position:fixed;z-index:50;right:20px;bottom:max(20px,env(safe-area-inset-bottom));width:56px;height:56px;border:none;border-radius:50%;background:var(--mc);color:#111214;font-size:28px;font-weight:400;line-height:1;cursor:pointer}",
-  ".ch-fab:hover{transform:scale(1.06)}",
-  ".ch-fab:active{transform:scale(.94)}",
-  "@media(max-width:1199px){.ch-head{padding:12px 14px 10px;padding-top:max(12px,env(safe-area-inset-top));gap:10px}.ch-brand h1{font-size:22px}.ch-head-top{flex-direction:column;align-items:stretch;gap:10px}.ch-head-tools{width:100%;justify-content:space-between}.ch-mode{flex:1;text-align:center;padding:9px 10px;font-size:13px}.ch-modes{flex:1}.ch-rail{padding:8px 10px 10px}.ch-month-cell{min-height:48px;align-items:center;justify-content:center;padding:6px 2px;border-radius:12px}.ch-month-n{font-size:14px}.ch-ag-title{font-size:15.5px}.ch-month{padding:8px 10px 24px}.ch-month-grid{gap:4px}}",
-  "@media(pointer:coarse){",
-  ".ch-nav-btn{width:44px;height:44px;font-size:20px}",
-  ".ch-new{min-height:44px;font-size:14px;padding:10px 14px}",
-  ".ch-mode{min-height:42px;padding:10px 14px}",
-  ".ch-resize,.ch-wk-resize{height:22px}",
-  ".ch-ev,.ch-wk-ev{min-height:36px}",
-  ".ch-fab{display:flex;align-items:center;justify-content:center}",
-  "}",
+  ".ch-color{width:30px;height:30px;min-height:0;border:none;border-radius:50%;cursor:pointer;padding:0}",
+  ".ch-color.is-on{box-shadow:0 0 0 3px var(--pop),0 0 0 5px currentColor}",
+  ".ch-rep{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}",
+  ".ch-rep .ui-chip{justify-content:center;padding:0;touch-action:manipulation}",
+  ".ch-rep .is-base{border-color:transparent;background:var(--mc);color:#1b1020;cursor:default}",
+  ".ch-foot-del{margin-right:auto}",
+  ".ch-month-org{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column}",
+  ".ch-month-org .ch-month{flex:none;overflow:visible}",
+  ".ch-month-org .ch-month-grid{gap:2px;grid-auto-rows:54px}",
+  ".ch-month-org .ch-month-wd{padding:0 0 4px;text-align:center}",
+  ".ch-month-org .ch-month-cell{align-items:center;gap:4px;padding:6px 2px;border:none;border-radius:13px;background:transparent;position:relative}",
+  ".ch-month-org .ch-month-cell.is-on{background:rgba(215,139,247,.16)}",
+  ".ch-month-org .ch-month-top{justify-content:center}",
+  ".ch-month-org .ch-day-tasks{right:2px;top:2px}",
+  ".ch-month-org .ch-agenda{flex:none;overflow:visible}",
+  ".ch-ag-daylbl{margin:20px 2px 12px;font-size:20px;line-height:1.25}",
+  ".ch-agenda{flex:1;min-height:0;overflow-y:auto;padding-bottom:96px}",
+  ".ch-ag-empty{padding:30px 16px;border:1px dashed var(--line-2);border-radius:var(--radius-lg);text-align:center;color:var(--muted);font-size:15px}",
+  ".ch-ag-list{border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--card);padding:4px 16px}",
+  ".ch-ag-card{display:flex;align-items:center;gap:13px;width:100%;min-height:58px;padding:10px 0;border:none;border-top:1px solid var(--line);background:transparent;color:var(--text);text-align:left;cursor:pointer}",
+  ".ch-ag-card:first-child{border-top:none}",
+  ".ch-ag-bar{width:9px;height:9px;border-radius:50%;background:var(--ec);flex-shrink:0}",
+  ".ch-ag-txt{flex:1;min-width:0}",
+  ".ch-ag-title{font-size:16px;line-height:1.3;overflow-wrap:anywhere}",
+  ".ch-ag-notes{margin-top:2px;font-size:13.5px;color:var(--faint);line-height:1.4}",
+  ".ch-ag-when{flex-shrink:0;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}",
+  ".ch-ag-add{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;margin-top:12px;border:1px dashed var(--line-2);border-radius:var(--radius-lg);background:transparent;color:var(--muted);font-size:14.5px;cursor:pointer}",
+  "#root .ch-fab{position:fixed;z-index:50;right:18px;bottom:max(20px,env(safe-area-inset-bottom));width:56px;height:56px;padding:0;border-radius:18px;box-shadow:0 12px 30px rgba(0,0,0,.45)}",
+  "@media(max-width:1399px) and (min-width:1200px){.ch-wk-strip-cell .ch-day-tasks svg{display:none}.ch-wk-strip-cell .ch-day-tasks{padding:0 7px}}",
+  "@media(max-width:1199px){.ch-body{padding:0 22px 12px}.ch-rail{padding:0 18px 12px}.ch-head-tools{width:100%;justify-content:space-between}.ch-halves{grid-template-columns:1fr;grid-template-rows:none}.ch-half{min-height:68vh;border-left:none;border-top:1px solid var(--line)}.ch-half:first-child{border-top:none}.ch-month-grid{gap:5px}.ch-month-cell{min-height:54px}}",
+  "@media(max-width:719px){.ch-body{padding:0 14px 6px}.ch-rail{padding:0 8px 12px}.ch-month-org .ch-month-grid{grid-auto-rows:50px}.ch-rep .ui-chip{font-size:13px}}",
+  "@media(pointer:coarse){.ch-resize{height:22px}}",
 ].join("");
 
 
@@ -428,7 +365,7 @@ function eventTimeLabel(ev, dur) {
   if (ev.carry) return carryLabel(ev);
   if (isOpenEnd(ev)) return (ev.time || "") + " →";
   if (nightTail(ev)) return ev.time + " – " + eventEndTime(ev) + nightTail(ev);
-  return (ev.time || "") + " · " + durationLabel(dur);
+  return (ev.time || "") + ", " + durationLabel(dur);
 }
 
 function evBlockStyle(seg, hourH, gapPx) {
@@ -814,16 +751,15 @@ function DayStream(props) {
           var open = isOpenEnd(ev);
           var box = evBlockStyle(seg, hourH, 2);
           return (
-            <div key={ev.id} className={"ch-ev" + (isEdit ? " is-edit" : "") + (open ? " ch-ev--open" : "") + (seg.anchor ? "" : " ch-ev--cont")} style={{
+            <div key={ev.id} className={"ch-ev" + (isEdit ? " is-edit" : "") + (open ? " ch-ev--open" : "") + (seg.anchor ? "" : " ch-ev--cont") + (h < 50 ? " is-short" : "")} style={{
               "--ec": c, top: top, height: h, left: box.left, width: box.width,
             }} onPointerDown={function(e) {
               if (!seg.anchor) { e.stopPropagation(); props.onEventClick(ev, dayKey); return; }
               onEvPointerDown(e, ev);
             }}>
-              <span className="ch-ev-bar" />
               <div className="ch-ev-body">
-                <p className="ch-ev-time">{eventTimeLabel(ev, seg.dur)}</p>
                 <p className="ch-ev-title">{ev.title || "Sem título"}</p>
+                <p className="ch-ev-time">{eventTimeLabel(ev, seg.dur)}</p>
               </div>
               {seg.anchor && !open ? <span className="ch-resize" onPointerDown={function(e) { onResizePointerDown(e, ev); }} /> : null}
             </div>
@@ -841,6 +777,8 @@ function DayStream(props) {
     </div>
   );
 }
+
+function eventCount(n) { return n === 0 ? "Livre" : n === 1 ? "1 evento" : n + " eventos"; }
 
 function DayHalves(props) {
   var allDay = sortEvents((props.events[props.dayKey] || []).filter(function(ev) { return ev.allDay; }));
@@ -868,7 +806,7 @@ function DayHalves(props) {
   return (
     <div className="ch-halves-wrap">
       {allDay.length > 0 ? (
-        <div className="ch-allday" style={{ margin: "0 16px" }}>
+        <div className="ch-allday">
           <p className="ch-allday-lbl">Dia todo</p>
           {allDay.map(function(ev) {
             var c = tint(ev.color || ACCENT);
@@ -884,11 +822,11 @@ function DayHalves(props) {
       ) : null}
       <div className="ch-halves">
         <section className="ch-half">
-          <header className="ch-half-h"><b>MANHÃ</b><span>até 12:00 · {countFrom(0)}</span></header>
+          <header className="ch-half-h"><b>Manhã</b><span>{eventCount(countFrom(0))}</span></header>
           <DayStream {...shared} fromHour={0} toHour={12} />
         </section>
         <section className="ch-half">
-          <header className="ch-half-h"><b>TARDE</b><span>desde 12:00 · {countFrom(12)}</span></header>
+          <header className="ch-half-h"><b>Tarde</b><span>{eventCount(countFrom(12))}</span></header>
           <DayStream {...shared} fromHour={12} toHour={24} />
         </section>
       </div>
@@ -896,32 +834,21 @@ function DayHalves(props) {
   );
 }
 
-function dayLoadMinutes(dayKey, events) {
-  return (events[dayKey] || []).reduce(function(sum, ev) {
-    if (ev.allDay) return sum + 240;
-    return sum + Math.min(evDuration(ev), 1440 - timeToMin(ev.time));
-  }, 0);
+function longDate(key, options) {
+  var p = parseKey(key);
+  return new Date(p.y, p.m, p.d).toLocaleDateString("pt-PT", options);
 }
+
+function firstUpper(s) { return s.charAt(0).toLocaleUpperCase("pt-PT") + s.slice(1); }
 
 function formatWeekRange(weekDays) {
   var a = parseKey(weekDays[0]), b = parseKey(weekDays[6]);
-  var da = new Date(a.y, a.m, a.d), db = new Date(b.y, b.m, b.d);
-  if (a.m === b.m) return da.getDate() + "–" + db.getDate() + " " + da.toLocaleDateString("pt-PT", { month: "short" });
-  return da.toLocaleDateString("pt-PT", { day: "numeric", month: "short" }) + " – " + db.toLocaleDateString("pt-PT", { day: "numeric", month: "short" });
-}
-
-function eventFace(title) {
-  var raw = String(title || "").replace(/\s+/g, " ").trim();
-  if (!raw) return "·";
-  var lower = raw.toLocaleLowerCase("pt-PT");
-  return lower.charAt(0).toLocaleUpperCase("pt-PT") + lower.slice(1);
+  var end = longDate(weekDays[6], { day: "numeric", month: "long", year: "numeric" });
+  return (a.m === b.m ? a.d : longDate(weekDays[0], { day: "numeric", month: "long" })) + " a " + end;
 }
 
 function WeekStrip(props) {
   var tapRef = useRef({ key: "", at: 0 });
-  var maxLoad = useMemo(function() {
-    return Math.max(60, Math.max.apply(null, props.weekDays.map(function(k) { return dayLoadMinutes(k, props.events); })));
-  }, [props.weekDays, props.events]);
 
   function openFocused(k) {
     tapRef.current = { key: "", at: 0 };
@@ -944,7 +871,6 @@ function WeekStrip(props) {
       {props.plain ? null : <div className="ch-wk-strip-gap" aria-hidden="true" />}
       {props.weekDays.map(function(k, i) {
         var p = parseKey(k);
-        var load = dayLoadMinutes(k, props.events);
         var isOn = k === props.selected;
         var isToday = k === props.todayKey;
         return (
@@ -958,7 +884,6 @@ function WeekStrip(props) {
               <span className="ch-wk-strip-num">{p.d}</span>
               <DayTaskBtn count={(props.tasksByDue[k] || []).length} onOpen={function() { props.onTasksDay(k); }} />
             </span>
-            <span className="ch-wk-load"><i style={{ width: Math.round(load / maxLoad * 100) + "%", opacity: load ? 1 : 0.12 }} /></span>
           </button>
         );
       })}
@@ -1145,7 +1070,7 @@ function WeekPlanner(props) {
           <WeekStrip weekDays={weekDays} selected={props.selected} todayKey={props.todayKey} events={props.events} tasksByDue={props.tasksByDue} onTasksDay={props.onTasksDay} onSelectDay={props.onSelectDay} onFocusDay={props.onFocusDay} />
           {hasAllDay ? (
             <div className="ch-wk-allday" style={{ gridTemplateRows: "repeat(" + allDayLayout.lanes + ", 30px)" }}>
-              <span className="ch-wk-allday-lbl" style={{ gridColumn: 1, gridRow: "1 / -1" }}>todo</span>
+              <span className="ch-wk-allday-lbl" style={{ gridColumn: 1, gridRow: "1 / -1" }}>Dia todo</span>
               {weekDays.map(function(day, i) {
                 var colOn = day === props.selected;
                 return <div key={day} className={"ch-wk-allday-col" + (colOn ? " is-on" : "")} style={{ gridColumn: i + 2, gridRow: "1 / -1" }} />;
@@ -1171,7 +1096,7 @@ function WeekPlanner(props) {
                       props.onSelectDay(day);
                       props.onEventClick(match || span.ev, day);
                     }}>
-                    {eventFace(span.ev.title)}
+                    {span.ev.title || "Sem título"}
                   </button>
                 );
               })}
@@ -1182,7 +1107,7 @@ function WeekPlanner(props) {
             <div className="ch-wk-gutter">
               {Array.from({ length: HOURS }, function(_, h) {
                 return (
-                  <span key={h} className="ch-wk-gutter-lbl" style={{ top: h * WK_HOUR_H - 5 }}>{pad(h)}</span>
+                  <span key={h} className="ch-wk-gutter-lbl" style={{ top: h * WK_HOUR_H - 9, display: h ? "block" : "none" }}>{pad(h)}:00</span>
                 );
               })}
             </div>
@@ -1212,13 +1137,13 @@ function WeekPlanner(props) {
                     var c = tint(ev.color || ACCENT);
                     var top = (seg.start / 60) * WK_HOUR_H;
                     var h = Math.max(20, (Math.min(seg.dur, 1440 - seg.start) / 60) * WK_HOUR_H - 1);
-                    var compact = h < 26;
+                    var compact = h < 42;
                     var isEdit = props.editId === ev.id;
                     var open = isOpenEnd(ev);
                     var cols = Math.max(1, seg.cols);
                     var span = Math.max(1, seg.span || 1);
                     return (
-                      <div key={ev.id} className={"ch-wk-ev" + (isEdit ? " is-edit" : "") + (open ? " ch-wk-ev--open" : "") + (ev.carry ? " ch-wk-ev--cont" : "")} style={{
+                      <div key={ev.id} className={"ch-wk-ev" + (isEdit ? " is-edit" : "") + (open ? " ch-wk-ev--open" : "") + (ev.carry ? " ch-wk-ev--cont" : "") + (compact ? " is-short" : "")} style={{
                         "--ec": c, top: top, height: h,
                         left: "calc(" + (seg.col / cols * 100) + "% + 1px)",
                         width: "calc(" + (span / cols * 100) + "% - 2px)",
@@ -1226,10 +1151,9 @@ function WeekPlanner(props) {
                         if (ev.carry) { e.stopPropagation(); props.onEventClick(ev, k); return; }
                         onEvPointerDown(e, ev, k, dayIdx);
                       }}>
-                        <span className="ch-wk-ev-bar" />
                         <div className="ch-wk-ev-body">
+                          <p className="ch-wk-ev-n">{ev.title || "Sem título"}</p>
                           {!compact ? <p className="ch-wk-ev-t">{ev.carry ? carryLabel(ev) : open ? (ev.time + " →") : ev.time + nightTail(ev)}</p> : null}
-                          <p className="ch-wk-ev-n">{ev.title || "·"}</p>
                         </div>
                       </div>
                     );
@@ -1241,7 +1165,6 @@ function WeekPlanner(props) {
                       height: Math.max(20, (preview.dur / 60) * WK_HOUR_H - 1),
                       left: 1, right: 1,
                     }}>
-                      <span className="ch-wk-ev-bar" />
                       <div className="ch-wk-ev-body"><p className="ch-wk-ev-n">{preview.title || "Mover"}</p></div>
                     </div>
                   ) : null}
@@ -1260,14 +1183,14 @@ function DayTaskBtn(props) {
   var n = props.count || 0;
   if (!n) return null;
   return (
-    <button type="button" className="ch-day-tasks ui-tap" title={n + " tarefa(s) com prazo neste dia"}
+    <button type="button" className="ch-day-tasks ui-tap" title={n + (n === 1 ? " tarefa" : " tarefas") + " com prazo neste dia"}
       aria-label={"Ver " + n + " tarefas"}
       onClick={function(e) {
         e.stopPropagation();
         e.preventDefault();
         if (props.onOpen) props.onOpen();
       }}>
-      ☑
+      <CheckIcon size={12} /><span>{n}</span>
     </button>
   );
 }
@@ -1276,21 +1199,24 @@ function DayTasksSheet(props) {
   if (!props.open) return null;
   var label = dueDayLabel(props.dayKey, props.todayKey);
   return (
-    <div className="ch-task-sheet-bg" onClick={props.onClose}>
-      <div className="ch-task-sheet" role="dialog" aria-modal="true" onClick={function(e) { e.stopPropagation(); }}>
-        <h3>Tarefas · {label}</h3>
-        <p>Prazo neste dia. Os eventos do calendário ficam na grelha.</p>
-        {(props.tasks || []).map(function(t) {
-          return (
-            <button key={t.id} type="button" className="ch-task-row ui-tap" onClick={props.onOpenTasks}>
-              <strong>{t.title || "Sem título"}</strong>
-              <span>{t.column === "today" ? "Hoje" : t.column === "inbox" ? "Inbox" : t.column}</span>
-            </button>
-          );
-        })}
-        <div className="ch-task-actions">
-          <button type="button" className="ui-tap" onClick={props.onOpenTasks}>Abrir Tarefas</button>
-          <button type="button" className="ui-tap" onClick={props.onClose}>Fechar</button>
+    <div className="ui-sheet-bg" onClick={function(e) { if (e.target === e.currentTarget) props.onClose(); }}>
+      <div className="ui-sheet" role="dialog" aria-modal="true" aria-label={"Tarefas, " + label}>
+        <div className="ui-sheet-hd">
+          <h2>Tarefas para {label.toLocaleLowerCase("pt-PT")}</h2>
+          <button type="button" className="ui-x" aria-label="Fechar" onClick={props.onClose}><CloseIcon size={18} /></button>
+        </div>
+        <div className="ui-sheet-body">
+          {(props.tasks || []).map(function(t) {
+            return (
+              <button key={t.id} type="button" className="ch-task-row" onClick={props.onOpenTasks}>
+                {t.title || "Sem título"}
+                <span>{t.column === "today" ? "Hoje" : t.column === "inbox" ? "Entrada" : t.column === "week" ? "Esta semana" : ""}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="ui-sheet-foot">
+          <button type="button" className="is-primary" onClick={props.onOpenTasks}>Abrir tarefas</button>
         </div>
       </div>
     </div>
@@ -1390,21 +1316,25 @@ function MobileAgenda(props) {
   return (
     <div className="ch-agenda">
       {list.length === 0 ? (
-        <p className="ch-ag-empty">Nada neste dia.</p>
-      ) : list.map(function(ev) {
-        return (
-          <button key={ev.id} type="button" className="ch-ag-card" style={{ "--ec": tint(ev.color || ACCENT) }}
-            onClick={function() { props.onEventClick(ev, props.dayKey); }}>
-            <span className="ch-ag-when">{ev.allDay ? "dia" : ev.carry ? carryLabel(ev) : isOpenEnd(ev) ? ((ev.time || "") + " →") : (ev.time || "") + nightTail(ev)}</span>
-            <span className="ch-ag-bar" />
-            <span>
-              <p className="ch-ag-title">{ev.title || "Sem título"}</p>
-              {ev.notes ? <p className="ch-ag-notes">{ev.notes}</p> : null}
-            </span>
-          </button>
-        );
-      })}
-      <button type="button" className="ch-ag-add" onClick={function() { props.onAdd(); }}>+ Novo evento neste dia</button>
+        <p className="ch-ag-empty">Dia livre, sem nada marcado.</p>
+      ) : (
+        <div className="ch-ag-list">
+          {list.map(function(ev) {
+            return (
+              <button key={ev.id} type="button" className="ch-ag-card" style={{ "--ec": tint(ev.color || ACCENT) }}
+                onClick={function() { props.onEventClick(ev, props.dayKey); }}>
+                <span className="ch-ag-bar" />
+                <span className="ch-ag-txt">
+                  <p className="ch-ag-title">{ev.title || "Sem título"}</p>
+                  {ev.notes ? <p className="ch-ag-notes">{ev.notes}</p> : null}
+                </span>
+                <span className="ch-ag-when">{ev.allDay ? "Dia todo" : ev.carry ? carryLabel(ev) : isOpenEnd(ev) ? ((ev.time || "") + " →") : (ev.time || "") + nightTail(ev)}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <button type="button" className="ch-ag-add" onClick={function() { props.onAdd(); }}><PlusIcon size={16} />Novo evento neste dia</button>
     </div>
   );
 }
@@ -1415,12 +1345,11 @@ function EventSheet(props) {
   var ev = p.draft;
   var baseDow = weekdayIndex(p.dayKey);
   var repeatDays = p.repeatDays || emptyRepeatDays();
-  var accent = tint(ev.color || ACCENT);
   var endDay = ev.endDay || p.dayKey;
   var span = spanMinutes(p.dayKey, ev.time || "09:00", endDay, ev.endTime || "10:00");
   var ends = eventEnd(p.dayKey, ev.time || "09:00", span);
   var endHint = ends.days
-    ? "Acaba " + (ends.days === 1 ? "no dia seguinte" : new Date(ends.day + "T12:00:00").toLocaleDateString("pt-PT", { weekday: "long", day: "numeric", month: "short" })) + " às " + ends.time + " · " + durationLabel(span)
+    ? "Acaba " + (ends.days === 1 ? "no dia seguinte" : new Date(ends.day + "T12:00:00").toLocaleDateString("pt-PT", { weekday: "long", day: "numeric", month: "short" })) + " às " + ends.time + ", " + durationLabel(span)
     : "";
 
   /** Um fim antes do início passa para o dia seguinte; se deixar de ser preciso, volta. */
@@ -1439,124 +1368,121 @@ function EventSheet(props) {
   }
 
   return (
-    <div className={"ch-sheet-bg" + (p.isMobile ? "" : " ch-sheet-bg--desk")} onClick={p.onClose}>
-      <div className={"ch-sheet" + (p.isMobile ? "" : " ch-sheet--desk")} onClick={function(e) { e.stopPropagation(); }}>
-        <p className="ch-sheet-lbl">{p.isEdit ? "Editar evento" : "Novo evento"}</p>
-        <div className="ch-field">
-          <input className="ch-in ui-in" value={ev.title} onChange={function(e) { p.setDraft(Object.assign({}, ev, { title: e.target.value })); }}
-            placeholder="Título" autoFocus onKeyDown={function(e) { if (e.key === "Enter") p.onSave(); if (e.key === "Escape") p.onClose(); }} />
+    <div className="ui-sheet-bg" onClick={function(e) { if (e.target === e.currentTarget) p.onClose(); }}>
+      <div className="ui-sheet" role="dialog" aria-modal="true" aria-label={p.isEdit ? "Editar evento" : "Novo evento"}>
+        <div className="ui-sheet-hd">
+          <h2>{p.isEdit ? "Editar evento" : "Novo evento"}</h2>
+          <button type="button" className="ui-x" aria-label="Fechar" onClick={p.onClose}><CloseIcon size={18} /></button>
         </div>
-        <div className="ch-field">
-          <label className="ch-lbl">Data</label>
-          <input type="date" className="ch-in ui-in" value={p.dayKey}
-            onChange={function(e) { if (e.target.value) p.onDayChange(e.target.value); }} />
-        </div>
-        <div className="ch-field" style={{ display: "flex", flexWrap: "wrap", gap: 18, marginBottom: 16 }}>
-          <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, color: "#A2A2AB", cursor: "pointer" }}>
-            <input type="checkbox" checked={ev.allDay} onChange={function(e) {
-              p.setDraft(Object.assign({}, ev, { allDay: e.target.checked, openEnd: e.target.checked ? false : ev.openEnd }));
-            }} />
-            Dia todo
-          </label>
-          <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, color: ev.allDay ? "#8A8A94" : "#A2A2AB", cursor: ev.allDay ? "default" : "pointer" }}>
-            <input type="checkbox" checked={!!ev.openEnd && !ev.allDay} disabled={ev.allDay} onChange={function(e) {
-              var on = e.target.checked;
-              var dur = Math.max(SNAP, Number(ev.duration) || durationFromTimes(ev.time, ev.endTime) || 30);
-              p.setDraft(Object.assign({}, ev, {
-                openEnd: on,
-                allDay: false,
-                duration: dur,
-                endTime: on ? ev.endTime : addMinutes(ev.time || "09:00", dur),
-              }));
-            }} />
-            Sem hora de fim
-          </label>
-        </div>
-        {!ev.allDay ? (
-          <div className={ev.openEnd ? "ch-field" : "ch-row2 ch-field"}>
-            <div>
-              <label className="ch-lbl">Início</label>
-              <input type="time" className="ch-in ui-in" value={ev.time || "09:00"}
-                onChange={function(e) { p.setDraft(ev.openEnd ? Object.assign({}, ev, { time: e.target.value }) : withTimes({ time: e.target.value })); }} />
-            </div>
-            {!ev.openEnd ? (
-              <div>
-                <label className="ch-lbl">Fim</label>
-                <input type="time" className="ch-in ui-in" value={ev.endTime || "10:00"}
-                  onChange={function(e) { p.setDraft(withTimes({ endTime: e.target.value })); }} />
-              </div>
-            ) : (
-              <div>
-                <label className="ch-lbl">Duração mínima</label>
-                <div className="ch-mins">
-                  {MIN_DURS.map(function(m) {
-                    var on = Math.max(SNAP, Number(ev.duration) || 30) === m;
-                    return (
-                      <button key={m} type="button" className={"ch-min ui-tap" + (on ? " is-on" : "")}
-                        onClick={function() { p.setDraft(Object.assign({}, ev, { duration: m })); }}>
-                        {durationLabel(m)}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+        <div className="ui-sheet-body">
+          <input className="ch-in ui-in ch-title-in" value={ev.title} onChange={function(e) { p.setDraft(Object.assign({}, ev, { title: e.target.value })); }}
+            placeholder="O que vais marcar?" aria-label="Título" autoFocus onKeyDown={function(e) { if (e.key === "Enter") p.onSave(); if (e.key === "Escape") p.onClose(); }} />
+
+          <div className="ch-togs">
+            <button type="button" role="switch" aria-checked={!!ev.allDay} className={"ch-tog" + (ev.allDay ? " is-on" : "")} onClick={function() {
+              p.setDraft(Object.assign({}, ev, { allDay: !ev.allDay, openEnd: ev.allDay ? ev.openEnd : false }));
+            }}>Dia todo<i className="ui-switch" aria-hidden="true" /></button>
+            {!ev.allDay ? (
+              <button type="button" role="switch" aria-checked={!!ev.openEnd} className={"ch-tog" + (ev.openEnd ? " is-on" : "")} onClick={function() {
+                var on = !ev.openEnd;
+                var dur = Math.max(SNAP, Number(ev.duration) || durationFromTimes(ev.time, ev.endTime) || 30);
+                p.setDraft(Object.assign({}, ev, {
+                  openEnd: on,
+                  allDay: false,
+                  duration: dur,
+                  endTime: on ? ev.endTime : addMinutes(ev.time || "09:00", dur),
+                }));
+              }}>Sem hora de fim<i className="ui-switch" aria-hidden="true" /></button>
+            ) : null}
           </div>
-        ) : null}
-        {!ev.allDay && !ev.openEnd ? (
-          <div className="ch-field">
-            <label className="ch-lbl">Acaba no dia</label>
-            <input type="date" className="ch-in ui-in ch-end-day" value={endDay} min={p.dayKey}
-              onChange={function(e) { if (e.target.value) p.setDraft(Object.assign({}, ev, { endDay: e.target.value < p.dayKey ? p.dayKey : e.target.value, autoEnd: false })); }} />
-            {endHint ? <p className="ch-end-hint">{endHint}</p> : null}
+
+          <div className="ch-row2">
+            <label style={ev.allDay ? { gridColumn: "1 / -1" } : null}>
+              <span className="ui-lbl">{ev.allDay || ev.openEnd ? "Dia" : "Começa"}</span>
+              <input type="date" className="ch-in ui-in" value={p.dayKey}
+                onChange={function(e) { if (e.target.value) p.onDayChange(e.target.value); }} />
+            </label>
+            {!ev.allDay ? (
+              <label>
+                <span className="ui-lbl">Às</span>
+                <input type="time" className="ch-in ui-in" value={ev.time || "09:00"}
+                  onChange={function(e) { p.setDraft(ev.openEnd ? Object.assign({}, ev, { time: e.target.value }) : withTimes({ time: e.target.value })); }} />
+              </label>
+            ) : null}
+            {!ev.allDay && !ev.openEnd ? (
+              <>
+                <label>
+                  <span className="ui-lbl">Acaba</span>
+                  <input type="date" className="ch-in ui-in ch-end-day" value={endDay} min={p.dayKey}
+                    onChange={function(e) { if (e.target.value) p.setDraft(Object.assign({}, ev, { endDay: e.target.value < p.dayKey ? p.dayKey : e.target.value, autoEnd: false })); }} />
+                </label>
+                <label>
+                  <span className="ui-lbl">Às</span>
+                  <input type="time" className="ch-in ui-in" value={ev.endTime || "10:00"}
+                    onChange={function(e) { p.setDraft(withTimes({ endTime: e.target.value })); }} />
+                </label>
+              </>
+            ) : null}
           </div>
-        ) : null}
-        <div className="ch-field">
-          <label className="ch-lbl">Notas</label>
-          <textarea className="ch-in ui-in" rows={3} value={ev.notes || ""} placeholder="Opcional…"
-            onChange={function(e) { p.setDraft(Object.assign({}, ev, { notes: e.target.value })); }}
-            style={{ resize: "vertical", lineHeight: 1.55 }} />
-        </div>
-        <div className="ch-field">
-          <label className="ch-lbl">Cor</label>
+          {!ev.allDay && !ev.openEnd && endHint ? <p className="ch-hint">{endHint}</p> : null}
+
+          {!ev.allDay && ev.openEnd ? (
+            <>
+              <p className="ui-lbl">Duração mínima</p>
+              <div className="ui-chips">
+                {MIN_DURS.map(function(m) {
+                  var on = Math.max(SNAP, Number(ev.duration) || 30) === m;
+                  return (
+                    <button key={m} type="button" className={"ui-chip" + (on ? " is-on" : "")} aria-pressed={on}
+                      onClick={function() { p.setDraft(Object.assign({}, ev, { duration: m })); }}>
+                      {durationLabel(m)}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : null}
+
+          <p className="ui-lbl">Cor</p>
           <div className="ch-colors">
             {COLORS.map(function(c) {
               return (
-                <button key={c} type="button" className={"ch-color ui-tap" + (ev.color === c ? " is-on" : "")}
+                <button key={c} type="button" className={"ch-color" + (ev.color === c ? " is-on" : "")} aria-pressed={ev.color === c}
                   style={{ background: tint(c), color: tint(c) }} onClick={function() { p.setDraft(Object.assign({}, ev, { color: c })); }} aria-label="Cor" />
               );
             })}
           </div>
-        </div>
-        <div className="ch-field">
-          <label className="ch-lbl">Copiar para outros dias da semana</label>
-          <p style={{ margin: "0 0 10px", fontSize: 12, color: "#8A8A94", lineHeight: 1.45 }}>
-            {ev.allDay
-              ? "O dia base fica marcado. Dias seguidos de um evento de dia todo aparecem como uma faixa contínua no topo da semana."
-              : "O dia base fica marcado. Toca nos outros dias para duplicar o evento na mesma semana."}
-          </p>
-          <div className="ch-rep" style={{ "--rc": accent }}>
+
+          <label>
+            <span className="ui-lbl">Notas</span>
+            <textarea className="ch-in ui-in" rows={3} value={ev.notes || ""} placeholder="Opcional"
+              onChange={function(e) { p.setDraft(Object.assign({}, ev, { notes: e.target.value })); }}
+              style={{ resize: "vertical", lineHeight: 1.5 }} />
+          </label>
+
+          <p className="ui-lbl">Repetir noutros dias desta semana</p>
+          <div className="ch-rep">
             {WEEKDAYS.map(function(w, i) {
               var isBase = i === baseDow;
               var on = repeatDays[i];
               return (
                 <button key={w} type="button" aria-pressed={isBase || on}
-                  className={"ch-rep-btn ui-tap" + (isBase ? " is-base" : on ? " is-on" : "")}
-                  title={isBase ? "Dia base" : "Copiar para " + w}
+                  className={"ui-chip" + (isBase ? " is-base" : on ? " is-on" : "")}
+                  title={isBase ? "Dia do evento" : "Copiar para " + w}
                   onPointerDown={function(e) { e.stopPropagation(); }}
                   onClick={function(e) {
                     e.stopPropagation();
                     if (!isBase) p.toggleRepeat(i);
-                  }}>{w.slice(0, 1)}</button>
+                  }}>{w}</button>
               );
             })}
           </div>
+          {ev.allDay ? <p className="ch-hint">Dias seguidos aparecem como uma só faixa no topo da semana.</p> : null}
         </div>
-        <div className="ch-sheet-actions">
-          <button type="button" className="ch-save ui-tap" onClick={p.onSave}>{p.isEdit ? "Guardar" : "Criar"}</button>
-          {p.isEdit ? <button type="button" className="ch-dup ui-tap" onClick={p.onDuplicate}>Duplicar neste dia</button> : null}
-          {p.isEdit ? <button type="button" className="ch-del ui-tap" onClick={p.onDelete}>Apagar</button> : null}
-          <button type="button" className="ch-cancel ui-tap" onClick={p.onClose}>Cancelar</button>
+        <div className="ui-sheet-foot">
+          {p.isEdit ? <button type="button" className="ui-x is-del ch-foot-del" onClick={p.onDelete} aria-label="Apagar evento" title="Apagar evento"><TrashIcon size={18} /></button> : null}
+          {p.isEdit ? <button type="button" className="ui-line-btn" onClick={p.onDuplicate}>Duplicar</button> : null}
+          <button type="button" className="is-primary" onClick={p.onSave}>{p.isEdit ? "Guardar" : "Criar evento"}</button>
         </div>
       </div>
     </div>
@@ -1980,7 +1906,7 @@ export default function Calendar() {
   if (!loaded) {
     return (
       <div className="ch-root">
-        <style>{HUB_BACK_CSS + CHRO_CSS}</style>
+        <style>{CHRO_CSS}</style>
         <div className="pl-screen"><PageLoader accent={ACCENT} label="Calendário" /></div>
       </div>
     );
@@ -1988,16 +1914,11 @@ export default function Calendar() {
 
   var stageClass = "ch-stage" + (navDir > 0 ? " ch-stage--left" : navDir < 0 ? " ch-stage--right" : "");
   var monthName = new Date(view.y, view.m, 1).toLocaleDateString("pt-PT", { month: "long" });
-  var headTitle = mode === "week" && !focusDay
+  var headText = mode === "week" && !focusDay
     ? weekRangeLabel
     : mode === "month"
-      ? monthName
-      : (selected === todayKey ? "Hoje" : dayDate.toLocaleDateString("pt-PT", { weekday: "long" }));
-  var headMeta = mode === "week" && !focusDay
-    ? dayDate.toLocaleDateString("pt-PT", { month: "long", year: "numeric" })
-    : mode === "month"
-      ? (String(view.y) + (selected === todayKey ? " · hoje" : " · " + dayDate.toLocaleDateString("pt-PT", { weekday: "long", day: "numeric" })))
-      : dayDate.toLocaleDateString("pt-PT", { day: "numeric", month: "long", year: "numeric" });
+      ? firstUpper(monthName) + " de " + view.y
+      : (selected === todayKey ? "Hoje, " : "") + dayDate.toLocaleDateString("pt-PT", { weekday: "long", day: "numeric", month: "long" });
   var navPrev = mode === "week" && !focusDay ? function() { shiftWeek(-1); } : mode === "month" ? function() { shiftMonth(-1); } : function() { shiftDay(-1); };
   var navNext = mode === "week" && !focusDay ? function() { shiftWeek(1); } : mode === "month" ? function() { shiftMonth(1); } : function() { shiftDay(1); };
   var navBackLabel = mode === "week" && !focusDay ? "Semana anterior" : mode === "month" ? "Mês anterior" : "Dia anterior";
@@ -2005,7 +1926,7 @@ export default function Calendar() {
 
   return (
     <div className={"ch-root" + (isPad ? " is-pad" : "")} data-scrollable style={{ "--mc": ACCENT }}>
-      <style>{HUB_BACK_CSS + CHRO_CSS + CHRO_CSS_END}</style>
+      <style>{CHRO_CSS}</style>
 
       <header className="ch-head">
         <div className="ch-head-top">
@@ -2013,30 +1934,20 @@ export default function Calendar() {
             <HubBack />
             <div className="ch-brand-txt">
               <h1 className="mod-h1">Calendário</h1>
-              <p className="ch-day-meta">{headTitle} · {headMeta}</p>
+              <p className="ch-day-meta">{firstUpper(headText)}</p>
             </div>
           </div>
           <div className="ch-head-tools">
             <div className="ch-nav" aria-label="Navegar calendário">
-              <button type="button" className="ch-nav-btn ui-tap" onClick={navPrev} aria-label={navBackLabel}>‹</button>
-              <button type="button" className="ch-nav-btn ui-tap" onClick={navNext} aria-label={navFwdLabel}>›</button>
-              <button type="button" className="ch-nav-today ui-tap" onClick={goToday}>Hoje</button>
-              {focusDay ? <button type="button" className="ch-nav-today ui-tap" onClick={closeDayFocus}>Semana</button> : null}
+              <button type="button" className="ui-x" onClick={navPrev} aria-label={navBackLabel} title={navBackLabel}><LeftIcon size={18} /></button>
+              <button type="button" className="ch-nav-today" onClick={goToday}>Hoje</button>
+              <button type="button" className="ui-x" onClick={navNext} aria-label={navFwdLabel} title={navFwdLabel}><RightIcon size={18} /></button>
+              {focusDay ? <button type="button" className="ch-nav-today" onClick={closeDayFocus}>Voltar à semana</button> : null}
             </div>
-            <div className="ch-modes" role="tablist">
-              {(isMobile
-                ? [{ id: "line", label: "Dia" }, { id: "month", label: "Mês" }]
-                : [{ id: "line", label: "Dia" }, { id: "week", label: "Semana" }, { id: "month", label: "Mês" }]
-              ).map(function(m) {
-                return (
-                  <button key={m.id} type="button" role="tab" aria-selected={mode === m.id}
-                    className={"ch-mode ui-tap ch-mode--" + m.id + (mode === m.id ? " is-on" : "")}
-                    onClick={function() { setFocusDay(null); setMode(m.id); setNavDir(0); }}>{m.label}</button>
-                );
-              })}
-            </div>
+            <Segmented label="Vista" value={mode} onChange={function(id) { setFocusDay(null); setMode(id); setNavDir(0); }}
+              options={[{ id: "line", label: "Dia" }].concat(isMobile ? [] : [{ id: "week", label: "Semana" }], [{ id: "month", label: "Mês" }])} />
             {!isMobile ? (
-              <button type="button" className="ch-new ui-tap" onClick={function() { openCreate(); }}>+ Evento</button>
+              <button type="button" className="is-primary" onClick={function() { openCreate(); }}><PlusIcon size={16} />Novo evento</button>
             ) : null}
           </div>
         </div>
@@ -2052,7 +1963,7 @@ export default function Calendar() {
             isMobile ? (
               <div className="ch-month-org">
                 <MonthBoard view={view} selected={selected} todayKey={todayKey} events={shown} tasksByDue={tasksByDue} onTasksDay={openTasksDay} onSelectDay={selectDay} compactDots />
-                <p className="ch-ag-daylbl">{dayDate.toLocaleDateString("pt-PT", { weekday: "long", day: "numeric" })}</p>
+                <h2 className="ch-ag-daylbl">{firstUpper(dayDate.toLocaleDateString("pt-PT", { weekday: "long", day: "numeric", month: "long" }))}</h2>
                 <MobileAgenda dayKey={selected} events={shown} onEventClick={openEdit} onAdd={function() { openCreate(); }} />
               </div>
             ) : (
@@ -2080,7 +1991,7 @@ export default function Calendar() {
       </div>
 
       {isMobile || isTouch ? (
-        <button type="button" className="ch-fab ui-tap" onClick={function() { openCreate(); }} aria-label="Novo evento">+</button>
+        <button type="button" className="ch-fab ui-tap" onClick={function() { openCreate(); }} aria-label="Novo evento"><PlusIcon size={24} /></button>
       ) : null}
 
       <DayTasksSheet open={!!taskDayKey} dayKey={taskDayKey || todayKey} todayKey={todayKey} tasks={taskSheetList} onClose={closeTasksDay} onOpenTasks={goTasksModule} />
@@ -2088,7 +1999,6 @@ export default function Calendar() {
       {sheet ? (
         <EventSheet
           open={true}
-          isMobile={isMobile || isTouch}
           isEdit={sheet.isEdit}
           dayKey={sheet.dayKey}
           draft={sheet.draft}
