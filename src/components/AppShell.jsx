@@ -477,7 +477,7 @@ export default function AppShell(props) {
 var SHELL_CSS = [
   ".shell{display:flex;flex-direction:row;isolation:isolate;height:100vh;height:100dvh;max-height:100dvh;width:100%;max-width:100%;background:radial-gradient(120% 70% at 78% 0%,#191a1d 0%,transparent 62%),var(--bg);color:var(--text);overflow:clip;position:relative;overscroll-behavior:none;touch-action:manipulation;box-sizing:border-box}",
   ".shell-stage{position:relative;flex:1;min-width:0;min-height:0;height:100%;max-width:100%;overflow-x:hidden;overflow-y:auto;overscroll-behavior:none;-webkit-overflow-scrolling:touch;touch-action:pan-y;isolation:isolate}",
-  ".shell:has(.ui-sheet-bg,.ch-sheet-bg,.fs-modal-bg) .shell-stage{z-index:50}",
+  ".shell:has(.ui-sheet-bg,.ch-sheet-bg) .shell-stage{z-index:50}",
   ".shell-stage>.ch-root,.shell-stage>.pw,.shell-stage>.fs-root,.shell-stage>.hub-scroll,.shell-stage>.nt-root,.shell-stage>.vin-root{height:100%!important;max-height:100%!important;min-height:0!important}",
 
   ".sh-side{display:flex;flex-direction:column;width:236px;flex-shrink:0;height:100%;padding:24px 16px 20px 20px;z-index:40;overflow:hidden;box-sizing:border-box}",
@@ -563,7 +563,6 @@ var SHELL_CSS = [
   ".sh-dock .sh-sub-ic{display:none}",
   ".sh-dock .sh-sub-name{flex:0 1 auto;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;color:var(--faint);padding:0 6px 0 10px}",
   ".ch-fab{bottom:calc(var(--sh-dock,112px) + 12px)!important}",
-  ".fs-immersive-bar{bottom:var(--sh-dock,112px)!important}",
   "}",
   "@media(min-width:720px) and (max-width:1199px){.sh-dock{align-self:center;width:min(640px,calc(100% - 32px));margin:10px 16px max(14px,env(safe-area-inset-bottom))}}",
 ].join("");

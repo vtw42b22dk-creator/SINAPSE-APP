@@ -57,3 +57,21 @@ var MODULE_ICONS = {
 export function ModuleIcon(props) {
   return <Stroke size={props.size} d={MODULE_ICONS[props.id] || MODULE_ICONS.notes} />;
 }
+
+/** Ícones dos projetos de foco. A chave é o símbolo que já está guardado em cada projeto. */
+var FOCUS_ICONS = {
+  "◈": "M12 6.500C10 5 7.500 4.700 5 5.600v12.800c2.500-.9 5-.6 7 .9 2-1.500 4.500-1.800 7-.9V5.600c-2.500-.9-5-.6-7 .9zM12 6.500v12.800",
+  "◷": "M12 4.200a7.800 7.800 0 1 0 0 15.600 7.800 7.800 0 0 0 0-15.600zM12 8v4.300l2.800 1.700",
+  "✦": "M12 4l1.900 6.100L20 12l-6.100 1.900L12 20l-1.900-6.100L4 12l6.100-1.900L12 4z",
+  "◇": "M9.500 4h5M10.500 4v5.500l-4.700 8.100A1.600 1.600 0 0 0 7.200 20h9.600a1.600 1.600 0 0 0 1.400-2.400l-4.700-8.100V4M8 15h8",
+  "⌘": "M8.500 7.500L4 12l4.500 4.500M15.500 7.500L20 12l-4.500 4.500M13.500 5.500l-3 13",
+  "€": "M17 7.200a6.500 6.500 0 1 0 0 9.600M4.500 10.500h8M4.500 13.500h7",
+  "▦": "M5 5h5.500v5.500H5zM13.500 5H19v5.500h-5.500zM5 13.500h5.500V19H5zM13.500 13.500H19V19h-5.500z",
+  "◉": "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 12h.01",
+  "✎": "M4 20l1-4.200L16.600 4.200a1.700 1.700 0 0 1 2.400 0l.8.8a1.700 1.700 0 0 1 0 2.400L8.200 19 4 20z",
+  "◆": "M7 4.500h10V20l-5-4-5 4V4.500z",
+};
+
+export function FocusGlyph(props) {
+  return <Stroke size={props.size} d={FOCUS_ICONS[props.glyph] || FOCUS_ICONS["◈"]} />;
+}
