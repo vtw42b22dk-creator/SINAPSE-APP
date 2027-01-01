@@ -4,10 +4,9 @@ import * as financeStore from "../lib/financeStore";
 import * as incomeStore from "../lib/incomeStore";
 import FinanceLedger from "../components/FinanceLedger";
 import { PageLoader } from "../components/PageLoader";
-import { HubBack, HUB_BACK_CSS } from "../components/HubBack";
+import Segmented from "../components/Segmented";
+import Donut from "../components/hub/Donut";
 import { MODULE_ENTRY_CSS } from "../lib/pageMotion";
-import { pageText } from "../lib/ThemeContext";
-import { moduleColor } from "../lib/theme";
 import {
   financeStats,
   monthKeyFromDate,
@@ -15,26 +14,43 @@ import {
   shiftMonthKey,
 } from "../lib/financeSequences";
 import { onSync } from "../lib/syncEvents";
-import { COMPACT_BP, PHONE_BP } from "../lib/mobileUi";
 
-var MODULE_ACCENT = moduleColor("finance");
 var EXPENSE_ACCENT = "#F2778A";
 var INCOME_ACCENT = "#5FD08A";
 
 var FIN_CSS = [
-  ".fin-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:8px 2px;",
-  "background:transparent;border:none;border-bottom:1px solid currentColor;color:var(--fin-fg,#A2A2AB);",
-  "cursor:pointer;font-family:var(--font);font-size:12px;}",
-  ".fin-btn:hover{color:#F3F3F5}",
-  ".fin-lbl{margin:0;font-family:var(--font);font-size:12px;line-height:1.5;color:#8A8A94}",
-  ".fin-num{font-family:var(--font);font-variant-numeric:tabular-nums}",
-  ".fin-seq{width:100%;text-align:left;padding:14px 0;border:none;border-bottom:1px solid rgba(255,255,255,.08);background:none;color:#A2A2AB;cursor:pointer}",
-  ".fin-seq.on{color:#F3F3F5;border-bottom-color:rgba(255,255,255,.28)}",
-  ".fin-seq h3{margin:0;font-family:var(--font);font-size:13px;font-weight:500;}",
-  ".fin-seq p{margin:6px 0 0;font-size:12px;color:#8A8A94}",
-  ".fin-line{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:13px}",
-  ".fin-line:last-child{border-bottom:none}",
-  "@media(max-width:1199px){.fin-btn{min-height:44px;font-size:12px}.fin-seq{min-height:72px}}",
+  ".fin{min-height:100%;color:var(--text)}",
+  ".fin-top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:16px;margin-bottom:26px}",
+  ".fin-bal{padding:20px 22px}",
+  ".fin-k{font-size:13.5px;color:var(--muted)}",
+  ".fin-big{margin:8px 0 14px;font-size:38px;font-weight:350;line-height:1.1;letter-spacing:-.03em;white-space:nowrap}",
+  ".fin-num{font-variant-numeric:tabular-nums}",
+  ".fin-flow{display:flex;gap:8px;flex-wrap:wrap}",
+  ".fin-seq{display:flex;flex-direction:column;padding:20px 22px;cursor:pointer}",
+  ".fin-seq:hover{border-color:var(--line-2)}",
+  ".fin-seq.on{border-color:rgba(215,139,247,.5);background:linear-gradient(180deg,#221d27,#19181b)}",
+  ".fin-seq h3{display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:450}",
+  ".fin-seq p{margin-top:2px;font-size:13px;color:var(--faint)}",
+  ".fin-seq b{margin-top:auto;padding-top:14px;font-size:24px;font-weight:400;letter-spacing:-.02em}",
+  ".fin-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}",
+  ".fin-month{min-width:130px;text-align:center;font-size:16px}",
+  ".fin-month::first-letter{text-transform:uppercase}",
+  "#root .fin-step{width:38px;height:38px;padding:0;font-size:18px}",
+  ".fin-trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}",
+  ".fin-trio .ui-card{padding:16px 18px}",
+  ".fin-trio b{display:block;margin-top:8px;font-size:24px;font-weight:400;letter-spacing:-.02em}",
+  ".fin-two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;align-items:start}",
+  ".fin-sec{padding:20px 22px 12px}",
+  ".fin-sec h2{margin-bottom:10px;font-size:18px;font-weight:400}",
+  ".fin-line{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}",
+  ".fin-line>span:first-child{min-width:0;overflow-wrap:anywhere}",
+  ".fin-line .fin-num{white-space:nowrap}",
+  ".fin-line small{margin-left:8px;font-size:13px;color:var(--faint)}",
+  ".fin-none{padding:14px 0;font-size:14px;color:var(--faint)}",
+  ".is-pos-t{color:var(--pos)}",
+  ".is-neg-t{color:var(--neg)}",
+  "@media(max-width:1199px){.fin-top{grid-template-columns:1fr 1fr}.fin-bal{grid-column:1/-1}.fin-two{grid-template-columns:1fr}}",
+  "@media(max-width:719px){.fin-top{gap:10px;margin-bottom:20px}.fin-bal,.fin-seq,.fin-sec{padding:16px}.fin-big{font-size:34px}.fin-seq b{font-size:19px}.fin-trio{gap:8px}.fin-trio .ui-card{padding:12px}.fin-trio b{font-size:16px}.fin-head .ui-head-tools{margin-left:0;width:100%}.fin-head .ui-seg{flex:1}.fin-head .ui-seg button,.fin-bar>.ui-seg button{flex:1}.fin-bar>.ui-seg{width:100%}}",
 ].join("");
 
 function eur(v) {
@@ -75,10 +91,6 @@ var incomeAdapter = {
 
 export default function Finance() {
   var navigate = useNavigate();
-  var vwS = useState(window.innerWidth);
-  var viewportW = vwS[0], setViewportW = vwS[1];
-  var isMobile = viewportW < COMPACT_BP;
-  var isPhone = viewportW < PHONE_BP;
   var viewS = useState("move");
   var view = viewS[0], setView = viewS[1];
   var seqS = useState("geral");
@@ -106,6 +118,11 @@ export default function Finance() {
     return function() { alive = false; };
   }, [tick]);
 
+  /* O livro aberto só vai buscar o seu lado; sem isto o saldo ficava sem os recursos. */
+  useEffect(function() {
+    Promise.all([financeStore.pullExpenses(), incomeStore.pullIncomes()]).then(refreshData, refreshData);
+  }, [refreshData]);
+
   useEffect(function() {
     function onFocus() { refreshData(); }
     window.addEventListener("focus", onFocus);
@@ -121,68 +138,44 @@ export default function Finance() {
     });
   }, [refreshData]);
 
-  useEffect(function() {
-    function onResize() { setViewportW(window.innerWidth); }
-    window.addEventListener("resize", onResize);
-    return function() { window.removeEventListener("resize", onResize); };
-  }, []);
-
   var stats = useMemo(function() {
     return financeStats(data.expenses, data.incomes, month);
   }, [data, month]);
 
   var accent = tab === "income" ? INCOME_ACCENT : EXPENSE_ACCENT;
-  var text = pageText();
   var saldo = stats.saldo;
 
   return (
-    <div style={{ minHeight: "100vh", background: "transparent", color: text, fontFamily: "var(--font)", position: "relative", overflowX: "hidden" }}>
-      <style>{MODULE_ENTRY_CSS + HUB_BACK_CSS + FIN_CSS}</style>
-      <header className="fin-head" style={{ position: "sticky", top: 0, zIndex: 20, background: "linear-gradient(168deg, rgba(255,255,255,.12), rgba(8,8,14,.4))", backdropFilter: "blur(40px) saturate(1.8)", WebkitBackdropFilter: "blur(40px) saturate(1.8)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.5), inset 0 -1px 1px rgba(0,0,0,.35)", borderBottom: "1px solid transparent", padding: isMobile ? "12px" : "14px 20px", borderRadius: "0 0 24px 24px" }}>
-        <div style={{ maxWidth: 920, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <HubBack />
-            <h1 className="mod-h1">Financeiro</h1>
-          </div>
-          <div style={{ display: "flex", gap: 8, width: isMobile ? "100%" : "auto", flexWrap: "wrap" }}>
-            <button className="fin-btn" onClick={function() { setView("move"); }} style={Object.assign({}, tabBtn(view === "move", MODULE_ACCENT), isMobile ? { flex: 1 } : null)}>Movimentos</button>
-            <button className="fin-btn" onClick={function() { setView("report"); }} style={Object.assign({}, tabBtn(view === "report", MODULE_ACCENT), isMobile ? { flex: 1 } : null)}>Relatório</button>
-            <button className="fin-btn" onClick={function() { navigate("/quick"); }} style={Object.assign({}, tabBtn(false, MODULE_ACCENT), isMobile ? { flex: 1 } : null)}>Atalhos</button>
-          </div>
+    <div className="fin">
+      <style>{MODULE_ENTRY_CSS + FIN_CSS}</style>
+      <div className="ui-page">
+      <header className="ui-head fin-head">
+        <h1 className="mod-h1">Financeiro</h1>
+        <div className="ui-head-tools">
+          <Segmented label="Vista" options={[{ id: "move", label: "Movimentos" }, { id: "report", label: "Relatório" }]} value={view} onChange={setView} />
+          <button type="button" className="fin-btn" onClick={function() { navigate("/quick"); }}>Atalhos</button>
         </div>
       </header>
 
-      <main className="mod-main" data-scrollable style={{ maxWidth: 920, margin: "0 auto", padding: isMobile ? "16px 12px 88px" : "24px 20px 56px" }}>
-        <div style={{ marginBottom: 28, padding: "4px 0 24px", borderBottom: "1px solid " + (saldo >= 0 ? "rgba(255,255,255,0.08)" : "rgba(242,119,138,0.35)") }}>
-          <p className="fin-lbl">Saldo vivo</p>
-          <p className="fin-num" style={{
-            margin: "10px 0 0",
-            fontSize: "clamp(34px, 8vw, 52px)",
-            fontWeight: 500,
-            lineHeight: 1.08,
-            color: data.loading ? "#8A8A94" : (saldo >= 0 ? "#F3F3F5" : "#F2778A"),
-          }}>
-            {data.loading ? "…" : eur(saldo)}
-          </p>
-          <p style={{ margin: "10px 0 0", fontSize: 13, color: "#8A8A94", maxWidth: "46ch" }}>
-            Nunca recomeça. Tudo o que entra e sai, para sempre — organizado em sequências.
-          </p>
-          {!data.loading && (
-            <div style={{ marginTop: 16, display: "flex", gap: 14, flexWrap: "wrap" }}>
-              <span className="fin-num" style={{ fontSize: 12, color: INCOME_ACCENT }}>+{eur(stats.earned)}</span>
-              <span className="fin-num" style={{ fontSize: 12, color: EXPENSE_ACCENT }}>−{eur(stats.spent)}</span>
-            </div>
-          )}
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: isPhone ? "1fr" : "1fr 1fr", gap: isPhone ? 0 : 28, marginBottom: 28 }}>
+      <main className="mod-main ui-page-body">
+        <div className="fin-top">
+          <section className="ui-card fin-bal" aria-label="Saldo vivo">
+            <p className="fin-k">Saldo vivo, desde sempre</p>
+            <p className={"fin-big fin-num" + (!data.loading && saldo < 0 ? " is-neg-t" : "")}>{data.loading ? "…" : eur(saldo)}</p>
+            {!data.loading ? (
+              <div className="fin-flow">
+                <span className="ui-pill is-pos">+{eur(stats.earned)}</span>
+                <span className="ui-pill is-neg">−{eur(stats.spent)}</span>
+              </div>
+            ) : null}
+          </section>
           {(stats.sequences || []).map(function(s) {
             var on = seq === s.id;
             return (
-              <button key={s.id} type="button" className={on ? "fin-seq on" : "fin-seq"} onClick={function() { setSeq(s.id); setView("move"); }}>
+              <button key={s.id} type="button" aria-pressed={on} className={"ui-card fin-seq" + (on ? " on" : "")} onClick={function() { setSeq(s.id); setView("move"); }}>
                 <h3>{s.name}</h3>
                 <p>{s.hint}</p>
-                <p className="fin-num" style={{ marginTop: 10, fontSize: 20, fontWeight: 500, color: s.net >= 0 ? "#F3F3F5" : EXPENSE_ACCENT }}>{eur(s.net)}</p>
+                <b className={"fin-num" + (s.net < 0 ? " is-neg-t" : "")}>{eur(s.net)}</b>
               </button>
             );
           })}
@@ -190,9 +183,9 @@ export default function Finance() {
 
         {view === "move" && (
           <div>
-            <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
-              <button className="fin-btn" onClick={function() { setTab("expense"); }} style={tabBtn(tab === "expense", EXPENSE_ACCENT)}>Gastos · {sequenceLabel(seq)}</button>
-              <button className="fin-btn" onClick={function() { setTab("income"); }} style={tabBtn(tab === "income", INCOME_ACCENT)}>Recursos · {sequenceLabel(seq)}</button>
+            <div className="fin-bar">
+              <Segmented label="Tipo de movimento" options={[{ id: "expense", label: "Gastos" }, { id: "income", label: "Recursos" }]} value={tab} onChange={setTab} />
+              <span className="fin-k">{sequenceLabel(seq)}</span>
             </div>
             <FinanceLedger
               key={tab + "-" + seq}
@@ -200,7 +193,6 @@ export default function Finance() {
               kind={tab}
               sequence={seq}
               accent={accent}
-              isMobile={isPhone}
               label={tab === "income" ? "Registar recurso" : "Registar gasto"}
               loader={<PageLoader accent={accent} lines={4} />}
               onDataChange={refreshData}
@@ -209,9 +201,10 @@ export default function Finance() {
         )}
 
         {view === "report" && (
-          <Report stats={stats} month={month} setMonth={setMonth} isMobile={isMobile} isPhone={isPhone} />
+          <Report stats={stats} month={month} setMonth={setMonth} />
         )}
       </main>
+      </div>
     </div>
   );
 }
@@ -221,105 +214,64 @@ function Report(props) {
   var month = props.month;
   var setMonth = props.setMonth;
 
+  function lines(rows, tone) {
+    return rows.map(function(c) {
+      return <div key={c.name} className="fin-line"><span>{c.name}</span><span className={"fin-num " + tone}>{eur(c.total)}</span></div>;
+    });
+  }
+
+  var moves = (stats.monthIncomes || []).map(function(r) { return { row: r, sign: 1 }; })
+    .concat((stats.monthExpenses || []).map(function(r) { return { row: r, sign: -1 }; }));
+
   return (
     <div>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 22, flexWrap: "wrap" }}>
-        <button type="button" className="fin-btn" onClick={function() { setMonth(shiftMonthKey(month, -1)); }} style={tabBtn(false, "#A2A2AB")}>‹</button>
-        <p className="fin-lbl" style={{ margin: 0, color: "#F3F3F5", textTransform: "capitalize" }}>{stats.monthLabel}</p>
-        <button type="button" className="fin-btn" onClick={function() { setMonth(shiftMonthKey(month, 1)); }} style={tabBtn(false, "#A2A2AB")}>›</button>
+      <div className="fin-bar">
+        <button type="button" className="fin-btn fin-step" aria-label="Mês anterior" onClick={function() { setMonth(shiftMonthKey(month, -1)); }}>‹</button>
+        <p className="fin-month">{stats.monthLabel}</p>
+        <button type="button" className="fin-btn fin-step" aria-label="Mês seguinte" onClick={function() { setMonth(shiftMonthKey(month, 1)); }}>›</button>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: props.isPhone ? "1fr" : "1fr 1fr 1fr", gap: 18, marginBottom: 28 }}>
+      <div className="fin-trio">
+        <div className="ui-card"><p className="fin-k">Ganhei</p><b className="fin-num is-pos-t">{eur(stats.monthEarned)}</b></div>
+        <div className="ui-card"><p className="fin-k">Gastei</p><b className="fin-num is-neg-t">{eur(stats.monthSpent)}</b></div>
+        <div className="ui-card"><p className="fin-k">Ficou</p><b className={"fin-num" + (stats.monthNet < 0 ? " is-neg-t" : "")}>{eur(stats.monthNet)}</b></div>
+      </div>
+
+      <div className="fin-two">
+        <section className="ui-card fin-sec">
+          <h2>Gastos por categoria</h2>
+          {(stats.monthExpenseCats || []).length ? <Donut items={stats.monthExpenseCats} format={eur} /> : <p className="fin-none">Sem gastos neste mês.</p>}
+        </section>
         <div>
-          <p className="fin-lbl">Ganhei</p>
-          <p className="fin-num" style={{ margin: "8px 0 0", fontSize: 26, fontWeight: 500, color: INCOME_ACCENT }}>{eur(stats.monthEarned)}</p>
-        </div>
-        <div>
-          <p className="fin-lbl">Gastei</p>
-          <p className="fin-num" style={{ margin: "8px 0 0", fontSize: 26, fontWeight: 500, color: EXPENSE_ACCENT }}>{eur(stats.monthSpent)}</p>
-        </div>
-        <div>
-          <p className="fin-lbl">Ficou</p>
-          <p className="fin-num" style={{ margin: "8px 0 0", fontSize: 26, fontWeight: 500, color: stats.monthNet >= 0 ? "#F3F3F5" : EXPENSE_ACCENT }}>{eur(stats.monthNet)}</p>
+          <section className="ui-card fin-sec" style={{ marginBottom: 16 }}>
+            <h2>Por sequência</h2>
+            {(stats.sequences || []).map(function(s) {
+              return (
+                <div key={s.id} className="fin-line">
+                  <span>{s.name}</span>
+                  <span className="fin-num"><span className="is-pos-t">+{eur(s.monthEarned)}</span>{"  "}<span className="is-neg-t">−{eur(s.monthSpent)}</span></span>
+                </div>
+              );
+            })}
+          </section>
+          <section className="ui-card fin-sec">
+            <h2>De onde veio</h2>
+            {(stats.monthIncomeCats || []).length ? lines(stats.monthIncomeCats, "is-pos-t") : <p className="fin-none">Sem recursos neste mês.</p>}
+          </section>
         </div>
       </div>
 
-      <p className="fin-lbl" style={{ marginBottom: 8 }}>Por sequência</p>
-      {(stats.sequences || []).map(function(s) {
-        return (
-          <div key={s.id} className="fin-line">
-            <span>{s.name}</span>
-            <span className="fin-num" style={{ color: "#A2A2AB" }}>
-              <span style={{ color: INCOME_ACCENT }}>+{eur(s.monthEarned)}</span>
-              {"  "}
-              <span style={{ color: EXPENSE_ACCENT }}>−{eur(s.monthSpent)}</span>
-            </span>
-          </div>
-        );
-      })}
-
-      <p className="fin-lbl" style={{ margin: "28px 0 8px" }}>Gastos · com o quê</p>
-      {(stats.monthExpenseCats || []).length === 0 ? (
-        <p style={{ margin: 0, fontSize: 13, color: "#8A8A94" }}>Sem gastos neste mês.</p>
-      ) : stats.monthExpenseCats.map(function(c) {
-        return (
-          <div key={c.name} className="fin-line">
-            <span>{c.name}</span>
-            <span className="fin-num" style={{ color: EXPENSE_ACCENT }}>{eur(c.total)}</span>
-          </div>
-        );
-      })}
-
-      <p className="fin-lbl" style={{ margin: "28px 0 8px" }}>Recursos · de onde</p>
-      {(stats.monthIncomeCats || []).length === 0 ? (
-        <p style={{ margin: 0, fontSize: 13, color: "#8A8A94" }}>Sem recursos neste mês.</p>
-      ) : stats.monthIncomeCats.map(function(c) {
-        return (
-          <div key={c.name} className="fin-line">
-            <span>{c.name}</span>
-            <span className="fin-num" style={{ color: INCOME_ACCENT }}>{eur(c.total)}</span>
-          </div>
-        );
-      })}
-
-      <p className="fin-lbl" style={{ margin: "28px 0 8px" }}>Movimentos do mês</p>
-      {!(stats.monthExpenses || []).length && !(stats.monthIncomes || []).length ? (
-        <p style={{ margin: 0, fontSize: 13, color: "#8A8A94" }}>Ainda não registaste nada neste mês.</p>
-      ) : (
-        <div>
-          {(stats.monthIncomes || []).map(function(r) {
-            return (
-              <div key={r.id} className="fin-line">
-                <span>
-                  <span style={{ color: INCOME_ACCENT, fontFamily: "var(--font)", fontSize: 12, marginRight: 8 }}>RECURSO</span>
-                  {r.title}
-                  <span style={{ color: "#8A8A94", marginLeft: 8 }}>{sequenceLabel(r.sequence)}</span>
-                </span>
-                <span className="fin-num" style={{ color: INCOME_ACCENT }}>+{eur(r.amount)}</span>
-              </div>
-            );
-          })}
-          {(stats.monthExpenses || []).map(function(r) {
-            return (
-              <div key={r.id} className="fin-line">
-                <span>
-                  <span style={{ color: EXPENSE_ACCENT, fontFamily: "var(--font)", fontSize: 12, marginRight: 8 }}>GASTO</span>
-                  {r.title}
-                  <span style={{ color: "#8A8A94", marginLeft: 8 }}>{sequenceLabel(r.sequence)}</span>
-                </span>
-                <span className="fin-num" style={{ color: EXPENSE_ACCENT }}>−{eur(r.amount)}</span>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      <section className="ui-card fin-sec">
+        <h2>Movimentos do mês</h2>
+        {moves.length ? moves.map(function(m) {
+          return (
+            <div key={m.sign + m.row.id} className="fin-line">
+              <span>{m.row.title}<small>{sequenceLabel(m.row.sequence)}</small></span>
+              <span className={"fin-num " + (m.sign > 0 ? "is-pos-t" : "is-neg-t")}>{m.sign > 0 ? "+" : "−"}{eur(m.row.amount)}</span>
+            </div>
+          );
+        }) : <p className="fin-none">Ainda não registaste nada neste mês.</p>}
+      </section>
     </div>
   );
-}
-
-function tabBtn(active, color) {
-  return {
-    "--fin-fg": active ? color : "#A2A2AB",
-    borderBottom: active ? "1px solid " + color : "1px solid rgba(255,255,255,0.12)",
-  };
 }
