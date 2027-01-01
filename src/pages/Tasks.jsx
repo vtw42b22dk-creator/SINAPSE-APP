@@ -2,10 +2,11 @@ import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useAuth } from "../lib/AuthContext";
 import * as taskStore from "../lib/tasksStore";
 import { PageLoader } from "../components/PageLoader";
-import { HubBack, HUB_BACK_CSS } from "../components/HubBack";
-import { fs, hasTouchPrimary, COMPACT_BP } from "../lib/mobileUi";
+import { HubBack } from "../components/HubBack";
+import { CheckIcon, ClockIcon, CloseIcon, InboxIcon, PencilIcon, PlusIcon, SunIcon, TrashIcon } from "../components/icons";
+import { hasTouchPrimary, COMPACT_BP } from "../lib/mobileUi";
 import { MICRO_CSS } from "../lib/microUi";
-import { moduleColor, moduleGlow, MODULE_GLOW_CSS } from "../lib/theme";
+import { moduleColor } from "../lib/theme";
 import { supabase } from "../lib/supabase";
 import { onSync } from "../lib/syncEvents";
 import { isCloudPullPaused } from "../lib/cloudSyncGuard";
@@ -13,168 +14,91 @@ import { dueDayLabel, splitHojeColumn, weekAheadTasks } from "../lib/taskDue";
 
 var ACCENT = moduleColor("tasks");
 var COLUMNS = [
-  { id: "inbox", label: "Inbox", icon: "◎", hint: "Captura rápida" },
-  { id: "today", label: "Hoje", icon: "◉", hint: "Foco do dia" },
-  { id: "done", label: "Concluído", icon: "✓", hint: "Vitórias" },
+  { id: "inbox", label: "Inbox" },
+  { id: "today", label: "Hoje" },
+  { id: "done", label: "Concluído" },
 ];
 var MOBILE_VIEWS = [
-  { id: "inbox", label: "Inbox", icon: "◎", hint: "Captura rápida", columns: ["inbox"] },
-  { id: "today", label: "Hoje", icon: "◉", hint: "Foco e progresso", columns: ["today"] },
-  { id: "done", label: "Concluídas", icon: "✓", hint: "Vitórias", columns: ["done"] },
+  { id: "inbox", label: "Inbox", Icon: InboxIcon, hint: "Tudo o que apanhaste", columns: ["inbox"] },
+  { id: "today", label: "Hoje", Icon: SunIcon, hint: "O foco do dia", columns: ["today"] },
+  { id: "done", label: "Concluídas", Icon: CheckIcon, hint: "O que já fechaste", columns: ["done"] },
 ];
 var PRIORITIES = [
-  { id: "low", label: "Baixa", color: "rgba(255,255,255,0.35)" },
-  { id: "med", label: "Média", color: "#C4A57C" },
-  { id: "high", label: "Alta", color: "#E6E6E9" },
+  { id: "low", label: "Baixa", tone: "" },
+  { id: "med", label: "Média", tone: " is-warn" },
+  { id: "high", label: "Alta", tone: " is-neg" },
 ];
 
 var SAVE_DEBOUNCE_MS = 900;
 
 var TASKS_CSS = [
   MICRO_CSS,
-  MODULE_GLOW_CSS,
-  "@keyframes taskIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}",
-  ".tk-page{min-height:100vh;background:transparent;color:#F4F2EF;font-family:'Manrope',sans-serif;position:relative;overflow-x:hidden}",
-  ".tk-head{position:sticky;top:0;z-index:20;padding:14px 20px;background:rgba(255,255,255,.08);backdrop-filter:blur(40px) saturate(1.85);-webkit-backdrop-filter:blur(40px) saturate(1.85);box-shadow:inset 0 1px 0 rgba(255,255,255,.4);border-bottom:1px solid rgba(255,255,255,.12);border-radius:0 0 24px 24px}",
-  ".tk-head-inner{width:100%;margin:0;display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:12px}",
-  ".tk-head-inner--mob{flex-direction:column;align-items:stretch;padding:12px}",
-  ".tk-back{padding:6px 2px;border:none;border-bottom:1px solid rgba(255,255,255,.14);background:transparent;color:#A0A0A8;font-size:12px;cursor:pointer;font-family:'Manrope',sans-serif;transition:color var(--dur) var(--ease),border-color var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}",
-  ".tk-back:hover{color:#EDEDEF;border-bottom-color:#EDEDEF}",
-  ".tk-back:active{transform:translateY(1px)}",
-  ".tk-search-row{display:flex;align-items:center;gap:10px;flex:0 0 auto;margin-left:auto}",
-  ".tk-search-row--full{max-width:none}",
-  ".tk-focus-btn{padding:8px 4px;border:none;border-bottom:1px solid rgba(255,255,255,.12);background:transparent;color:#6E6E76;font-size:11px;font-family:'Manrope',sans-serif;cursor:pointer;white-space:nowrap;transition:color var(--dur) var(--ease),border-color var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}",
-  ".tk-focus-btn.is-on{color:var(--mc);border-bottom-color:var(--mc)}",
-  ".tk-focus-btn:active{transform:scale(.96)}",
-  ".tk-zone-btn{padding:8px 4px;border:none;border-bottom:1px solid rgba(255,255,255,.2);background:transparent;color:#A0A0A8;font-size:11px;font-family:'Manrope',sans-serif;cursor:pointer;white-space:nowrap;transition:color var(--dur) var(--ease),border-color var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}",
-  ".tk-zone-btn:hover{color:var(--mc);border-bottom-color:var(--mc)}",
-  ".tk-zone-btn:active{transform:scale(.96)}",
-  ".tk-zone-entry{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;margin:0 0 22px;padding:14px 16px;border:none;border-radius:18px;background:linear-gradient(168deg,rgba(255,255,255,.1),rgba(8,8,14,.32));backdrop-filter:blur(24px);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -1px 1px rgba(0,0,0,.32);color:rgba(255,255,255,.7);cursor:pointer;text-align:left;font-family:inherit}",
-  ".tk-zone-entry strong{font-family:'Manrope',sans-serif;font-weight:600;font-size:14px;color:#fff}",
-  ".tk-zone-entry span{font-size:12px;color:rgba(255,255,255,.55)}",
-  ".tk-zone-entry:hover{background:rgba(255,255,255,.18)}",
-  ".tk-switch{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;padding:12px 14px;border:none;border-radius:16px;background:linear-gradient(168deg,rgba(255,255,255,.1),rgba(8,8,14,.3));box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -1px 1px rgba(0,0,0,.3);color:#fff;cursor:pointer;text-align:left;font-family:'Manrope',sans-serif}",
-  ".tk-switch b{display:block;font-weight:600;font-size:14px;color:#fff}",
-  ".tk-switch span span{display:block;margin-top:2px;font-size:12px;color:rgba(255,255,255,.55);font-weight:400}",
-  ".tk-switch i{position:relative;flex-shrink:0;width:46px;height:28px;border-radius:999px;background:rgba(255,255,255,.18)}",
-  ".tk-switch i::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s ease}",
-  ".tk-switch.is-on{background:rgba(255,255,255,.2)}",
-  ".tk-switch.is-on i{background:rgba(255,255,255,.85)}",
-  ".tk-switch.is-on i::after{transform:translateX(18px);background:#1a1c28}",
-  ".tk-horizon-hint{margin:8px 0 0;font-size:12px;line-height:1.5;color:rgba(255,255,255,.55)}",
-  ".tk-long-lead{margin:0 0 18px;max-width:56ch;font-size:13.5px;line-height:1.55;color:#A0A0A8}",
-  ".tk-long-list{display:flex;flex-direction:column;gap:10px;max-width:720px}",
-  ".tk-release{background:none;border:none;border-bottom:1px solid rgba(255,255,255,.16);color:#A0A0A8;cursor:pointer;font-size:10px;font-family:'Manrope',sans-serif;letter-spacing:.3px;padding:6px 2px;white-space:nowrap}",
-  ".tk-release:hover{color:var(--mc);border-bottom-color:var(--mc)}",
-  ".tk-new-btn{background:transparent;border:none;border-bottom:2px solid var(--mc);color:var(--mc);font-size:12px;padding:10px 4px;cursor:pointer;font-family:'Manrope',sans-serif;font-weight:500;transition:opacity var(--dur-fast) var(--ease),transform var(--dur-fast) var(--ease)}",
-  ".tk-new-btn:hover{opacity:.85}",
-  ".tk-new-btn:active{transform:scale(.96);opacity:.7}",
-  ".tk-body{max-width:1200px;margin:0 auto;padding:16px 20px 80px}",
-  ".tk-body--mob{padding:14px 12px 80px}",
-  ".tk-progress-wrap{display:flex;align-items:center;gap:16px;margin-bottom:24px;flex-wrap:wrap}",
-  ".tk-progress{flex:1;min-width:200px;height:4px;background:rgba(255,255,255,.08);overflow:hidden;border-radius:var(--radius-pill)}",
-  ".tk-progress i{display:block;height:100%;background:var(--mc);transition:width var(--dur-slow) var(--ease)}",
-  ".tk-stats{margin:0;font-size:11px;font-family:'Manrope',sans-serif;color:#6E6E76;letter-spacing:.3px}",
-  ".tk-form{margin-bottom:28px;padding:0 0 24px;border-bottom:1px solid rgba(255,255,255,.1);animation:taskIn var(--dur) var(--ease)}",
-  ".tk-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}",
-  ".tk-form-grid--mob{grid-template-columns:1fr}",
-  ".tk-form-actions{display:flex;align-items:center;gap:12px;margin-top:20px;flex-wrap:wrap}",
-  ".tk-save{padding:10px 4px;border:none;border-bottom:2px solid #EDEDEF;background:transparent;color:#EDEDEF;font-size:12px;font-weight:500;cursor:pointer;font-family:'Manrope',sans-serif;transition:transform var(--dur-fast) var(--ease),opacity var(--dur-fast) var(--ease)}",
-  ".tk-save:active{transform:scale(.96);opacity:.75}",
-  ".tk-cancel,.tk-quick-save{padding:10px 4px;border:none;border-bottom:1px solid rgba(255,255,255,.12);background:transparent;color:#A0A0A8;font-size:12px;cursor:pointer;font-family:inherit;transition:color var(--dur) var(--ease),border-color var(--dur) var(--ease)}",
-  ".tk-cancel:hover{color:#EDEDEF;border-bottom-color:rgba(255,255,255,.3)}",
-  ".tk-quick-save{margin-left:auto;color:#6E6E76;border:none}",
-  ".tk-quick-save:hover{color:#A0A0A8}",
-  ".tk-warn{margin:0 0 14px;padding:10px 0;border-bottom:1px solid rgba(196,165,124,.35);color:#C4A57C;font-size:11px;font-family:'Manrope',sans-serif;line-height:1.5}",
-  ".task-col{animation:taskIn var(--dur-slow) var(--ease) both}",
-  ".tk-card{position:relative;isolation:isolate;padding:14px 14px;background:linear-gradient(168deg,rgba(255,255,255,.12),rgba(255,255,255,.03) 42%,rgba(8,8,14,.4));border:1px solid transparent;border-radius:18px;margin-bottom:10px;backdrop-filter:blur(32px) saturate(1.7);-webkit-backdrop-filter:blur(32px) saturate(1.7);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 1px rgba(0,0,0,.38),0 10px 28px rgba(0,0,0,.28);overflow:hidden;transition:opacity var(--dur) var(--ease),background var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}",
-  ".tk-card:hover{background:rgba(255,255,255,.04);border-color:color-mix(in srgb,var(--mc) 30%,rgba(255,255,255,.1));transform:translateY(-2px)}",
-  ".tk-card:hover{padding-left:4px;border-bottom-color:rgba(255,255,255,.14)}",
-  ".tk-card:active{transform:scale(.995)}",
-  ".tk-card.is-done{opacity:.48}",
-  ".tk-card.is-late{border-bottom-color:rgba(192,140,140,.45)}",
-  ".tk-check{display:flex;align-items:center;justify-content:center;width:22px;height:22px;flex-shrink:0;margin-top:2px;border:1.5px solid rgba(255,255,255,.35);border-radius:50%;background:transparent;color:transparent;font-size:12px;line-height:1;cursor:pointer;padding:0;transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}",
-  ".tk-check:hover{border-color:rgba(255,255,255,.7);transform:scale(1.08)}",
-  ".tk-check.on{background:#E6E6E9;border-color:#E6E6E9;color:#070708;animation:uiPop .38s var(--ease)}",
-  ".tk-title{margin:0;line-height:1.45;color:#EDEDEF;overflow-wrap:anywhere;transition:color var(--dur) var(--ease)}",
-  ".tk-card.is-done .tk-title{text-decoration:line-through;color:#6E6E76}",
-  ".tk-notes{margin:7px 0 0;line-height:1.55;color:#A0A0A8;overflow-wrap:anywhere}",
+  ".tk-page{min-height:100%;color:var(--text);position:relative;overflow-x:hidden}",
+  ".tk-sum{display:flex;align-items:center;gap:14px;margin-bottom:18px;font-size:13.5px;color:var(--muted)}",
+  ".tk-progress{flex:0 0 200px;height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}",
+  ".tk-progress i{display:block;height:100%;border-radius:99px;background:var(--lime);transition:width var(--dur-slow) var(--ease)}",
+  ".tk-sum b{color:var(--text);font-weight:450}",
+  ".tk-focus-btn.is-on{border-color:transparent!important;background:rgba(215,139,247,.16)!important;color:#dea0fa!important}",
+  ".tk-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}",
+  ".tk-col{min-width:0;padding:14px;border:1px solid var(--line);border-radius:var(--radius-lg);background:rgba(255,255,255,.015)}",
+  ".tk-col.is-over{border-color:rgba(215,139,247,.5)}",
+  ".tk-col-head{display:flex;align-items:center;gap:9px;min-height:32px;margin-bottom:12px;padding:0 4px}",
+  ".tk-col-head h2{font-size:16.5px;font-weight:450}",
+  ".tk-clear{margin-left:auto;min-height:32px;padding:0 10px;border:none;border-radius:9px;background:transparent;color:var(--faint);cursor:pointer;font-size:13px}",
+  ".tk-clear:hover{background:rgba(242,119,138,.12);color:var(--neg)}",
+  ".tk-cards{display:flex;flex-direction:column;gap:9px;min-height:72px}",
+  ".tk-card{display:flex;align-items:flex-start;gap:12px;padding:14px;position:relative}",
+  ".tk-card.is-done{background:transparent!important}",
+  ".tk-card.is-done .tk-title{color:var(--faint);text-decoration:line-through;text-decoration-color:rgba(255,255,255,.25)}",
+  ".tk-check{position:relative;display:flex;align-items:center;justify-content:center;width:21px;height:21px;min-height:0;flex-shrink:0;margin-top:1px;padding:0;border:1.5px solid rgba(255,255,255,.3);border-radius:50%;background:transparent;color:var(--on-lime);cursor:pointer}",
+  ".tk-check::after{content:'';position:absolute;inset:-10px}",
+  ".tk-check:hover{border-color:var(--lime)}",
+  ".tk-check.on{background:var(--lime);border-color:var(--lime);animation:uiPop .3s var(--ease)}",
+  ".tk-main{flex:1;min-width:0}",
+  ".tk-title{font-size:15px;line-height:1.4;overflow-wrap:anywhere}",
+  ".tk-notes{margin-top:4px;font-size:13.5px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere;white-space:pre-line}",
   ".tk-notes.is-min{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-clamp:2}",
-  ".tk-notes-tog{margin:6px 0 0;padding:0;border:none;background:none;color:#6E6E76;font-family:'Manrope',sans-serif;font-size:10px;letter-spacing:.5px;cursor:pointer;min-height:0}",
-  ".tk-notes-tog:hover{color:var(--mc)}",
-  ".tk-subs{margin:10px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:7px}",
-  ".tk-sub{display:flex;align-items:center;gap:9px;font-size:12.5px}",
-  ".tk-sub>button{display:flex;align-items:center;justify-content:center;width:16px;height:16px;flex-shrink:0;padding:0;border:1.5px solid rgba(255,255,255,.28);border-radius:50%;background:transparent;color:transparent;font-size:10px;line-height:1;cursor:pointer;transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}",
-  ".tk-sub>button:hover{transform:scale(1.1)}",
-  ".tk-sub>button.on{background:#E6E6E9;border-color:#E6E6E9;color:#070708}",
-  ".tk-sub>span{color:#A0A0A8;line-height:1.4}",
-  ".tk-sub.on>span{color:#6E6E76;text-decoration:line-through}",
-  ".tk-draft-subs{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}",
-  ".tk-draft-sub{display:flex;align-items:center;gap:8px;min-width:0}",
-  ".tk-draft-sub span{flex:1;min-width:0;color:#EDEDEF;font-size:14px;line-height:1.4;overflow-wrap:anywhere}",
-  ".tk-draft-sub button{flex-shrink:0;border:none;background:transparent;color:#6E6E76;cursor:pointer;font-size:16px;line-height:1;padding:4px}",
-  ".tk-sub-add{display:flex;align-items:center;gap:10px;margin-top:8px}",
+  ".tk-notes-tog{min-height:0;margin-top:4px;padding:0;border:none;background:none;color:var(--mc);font-size:13px;cursor:pointer}",
+  ".tk-subs{display:flex;flex-direction:column;gap:7px;margin:11px 0 0;padding:0;list-style:none}",
+  ".tk-sub{display:flex;align-items:flex-start;gap:9px;font-size:13.5px;line-height:1.35;color:var(--muted)}",
+  ".tk-sub .tk-check{width:17px;height:17px;margin-top:0}",
+  ".tk-sub .tk-check::after{inset:-5px -8px}",
+  ".tk-sub.on>span{color:var(--faint);text-decoration:line-through}",
+  ".tk-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:11px}",
+  ".tk-move{width:100%;min-height:42px;margin-top:12px;padding:0 10px;border:1px solid var(--line-2);border-radius:10px;background:var(--inset);color:var(--text);color-scheme:dark}",
+  ".tk-week{padding-top:12px}",
+  ".tk-week-h{margin:0 4px 9px;font-size:13.5px;color:var(--muted)}",
+  ".tk-week>.tk-card+.tk-card{margin-top:9px}",
+  ".tk-act{display:flex;margin:-5px -6px 0 0}",
+  ".tk-act>button{display:flex;align-items:center;justify-content:center;min-width:30px;height:30px;min-height:0;padding:0 7px;border:none;border-radius:8px;background:transparent;color:var(--faint);font-size:13px;cursor:pointer}",
+  ".tk-act>button:hover{background:var(--hover);color:var(--text)}",
+  ".tk-act>.is-del:hover{background:rgba(242,119,138,.14);color:var(--neg)}",
+  "@media(hover:hover) and (pointer:fine){.tk-act{position:absolute;top:9px;right:9px;margin:0;border-radius:9px;background:#1d1e21;opacity:0;transition:opacity var(--dur) var(--ease)}.tk-card:hover .tk-act,.tk-card:focus-within .tk-act{opacity:1}}",
+  ".tk-empty{padding:26px 12px;border:1px dashed var(--line-2);border-radius:14px;text-align:center;font-size:14px;color:var(--faint)}",
+  ".tk-warn{margin-bottom:14px;padding:11px 14px;border-radius:12px;background:rgba(240,183,94,.1);color:var(--warn);font-size:13.5px}",
+  ".tk-long-lead{max-width:62ch;margin-bottom:16px;font-size:14.5px;color:var(--muted)}",
+  ".tk-long-list{display:flex;flex-direction:column;gap:9px;max-width:780px}",
+  ".tk-tabs{display:flex;flex-direction:column;gap:10px}",
+  ".tk-tab{display:flex;align-items:center;gap:14px;width:100%;padding:16px;cursor:pointer}",
+  ".tk-tab>i{display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:12px;background:var(--raise);color:var(--mc)}",
+  ".tk-tab p{font-size:17px}",
+  ".tk-tab small{display:block;margin-top:1px;font-size:13.5px;color:var(--faint)}",
+  ".tk-tab b{margin-left:auto;font-size:22px;font-weight:400;font-variant-numeric:tabular-nums}",
+  ".tk-fab{position:fixed;z-index:40;right:16px;bottom:calc(var(--sh-dock,0px) + 16px);display:flex;align-items:center;justify-content:center;width:56px;height:56px;border:none;border-radius:50%;background:var(--lime);color:var(--on-lime);box-shadow:0 10px 30px rgba(0,0,0,.5);cursor:pointer}",
+  "#root .tk-sheet-title{padding:13px 14px;font-size:16px}",
+  ".ui-sheet .tk-in{width:100%;color-scheme:dark}",
+  ".tk-switch{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;margin-top:12px;padding:11px 14px;border:1px solid var(--line-2);border-radius:12px;background:var(--inset);color:var(--text);text-align:left;cursor:pointer}",
+  ".tk-switch b{display:block;font-weight:450;font-size:14.5px}",
+  ".tk-switch span span{display:block;font-size:13px;color:var(--faint)}",
+  ".tk-draft-subs{list-style:none;margin:0 0 8px;padding:0}",
+  ".tk-draft-sub{display:flex;align-items:center;gap:8px;min-height:38px;border-bottom:1px solid var(--line);font-size:14.5px}",
+  ".tk-draft-sub span{flex:1;min-width:0;overflow-wrap:anywhere}",
+  ".tk-draft-sub button{width:34px;height:34px;display:flex;align-items:center;justify-content:center;border:none;border-radius:8px;background:transparent;color:var(--faint);cursor:pointer}",
+  ".tk-draft-sub button:hover{color:var(--neg)}",
+  ".tk-sub-add{display:flex;gap:8px}",
   ".tk-sub-add .tk-in{flex:1;min-width:0}",
-  ".tk-sub-go{flex-shrink:0;border:none;border-bottom:1px solid rgba(255,255,255,.2);background:transparent;color:#EDEDEF;font-family:'Manrope',sans-serif;font-size:13px;cursor:pointer;padding:8px 2px}",
-  ".tk-meta{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:11px;font-family:'Manrope',sans-serif;font-size:10px;letter-spacing:.6px}",
-  ".tk-dot{display:inline-block;width:5px;height:5px;margin-right:6px;vertical-align:middle}",
-  ".tk-due{color:#6E6E76}",
-  ".tk-due.late{color:#C08C8C}",
-  ".tk-tag{padding:0;color:#A0A0A8;letter-spacing:.3px}",
-  ".tk-move{margin-top:10px;width:100%;min-height:44px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);border-radius:10px;color:#EDEDEF;font-size:14px;font-family:inherit;padding:8px 10px;color-scheme:dark}",
-  ".tk-week{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08)}",
-  ".tk-week-h{margin:0 0 10px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#8A8A94;font-family:'Manrope',sans-serif;font-weight:600}",
-  ".tk-week-meta{display:block;margin-top:4px;font-size:11px;color:#7A9EAA;letter-spacing:.02em}",
-  ".tk-act{display:flex;flex-direction:column;gap:2px;opacity:0;transition:opacity var(--dur) var(--ease)}",
-  ".tk-card:hover .tk-act,.tk-card:focus-within .tk-act{opacity:1}",
-  ".tk-act>button{background:none;border:none;color:#6E6E76;cursor:pointer;font-size:12px;line-height:1;padding:5px 6px;transition:color var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}",
-  ".tk-act>button:hover{color:#EDEDEF;transform:scale(1.1)}",
-  "@media(hover:none){.tk-act{opacity:1}}",
-  ".tk-lbl{font-size:10px;letter-spacing:1.8px;text-transform:uppercase;color:#6E6E76;font-family:'Manrope',sans-serif}",
-  ".tk-count{font-family:'Manrope',sans-serif;font-size:11px;color:#6E6E76;padding:0}",
-  ".tk-empty{margin:0;padding:22px 0;text-align:left;font-size:12px;color:#6E6E76;line-height:1.5}",
-  ".tk-in{background:transparent;border:none;border-bottom:1px solid rgba(255,255,255,.12);color:#EDEDEF;outline:none;font-family:inherit;transition:border-color var(--dur) var(--ease),padding-left var(--dur) var(--ease)}",
-  ".tk-in:focus{border-bottom-color:rgba(255,255,255,.4);padding-left:4px}",
-  ".tk-col{padding:8px 0 18px;background:transparent;border:none}",
-  ".tk-col-head{display:flex;align-items:center;justify-content:space-between;min-height:36px;margin-bottom:14px;padding:0 2px;gap:8px;flex-wrap:nowrap}",
-  ".tk-col-title{display:flex;align-items:center;gap:9px}",
-  ".tk-clear{display:inline-flex;align-items:center;height:22px;padding:0 2px;border:none;border-bottom:1px solid rgba(192,140,140,.35);background:transparent;color:#C08C8C;cursor:pointer;font-size:11px;font-family:'Manrope',sans-serif;white-space:nowrap;line-height:1;transition:opacity var(--dur-fast) var(--ease),transform var(--dur-fast) var(--ease)}",
-  ".tk-clear:active{transform:scale(.96);opacity:.75}",
-  ".tk-tab{display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:20px 0;cursor:pointer;font-family:inherit;border:none;border-bottom:1px solid rgba(255,255,255,.08);background:transparent;transition:color var(--dur) var(--ease),padding-left var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}",
-  ".tk-tab:hover{padding-left:6px}",
-  ".tk-tab:active{transform:scale(.995)}",
-  ".tk-tab-icon{font-size:20px;line-height:1;color:#A0A0A8;flex-shrink:0;width:32px}",
-  ".tk-tab-count{font-size:15px;font-family:'Manrope',sans-serif;color:#EDEDEF;min-width:34px;text-align:right}",
-  ".tk-fab{position:fixed;z-index:40;right:18px;bottom:max(20px,env(safe-area-inset-bottom));width:58px;height:58px;border:none;border-radius:50%;background:color-mix(in srgb,var(--mc) 22%,#111);color:var(--mc);font-size:28px;font-weight:300;line-height:1;box-shadow:0 10px 28px rgba(0,0,0,.45);cursor:pointer;display:flex;align-items:center;justify-content:center}",
-  ".tk-sheet-bg{position:fixed;inset:0;z-index:80;background:rgba(6,8,16,.48);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:center;padding:24px}",
-  ".tk-sheet{position:relative;isolation:isolate;width:min(440px,100%);max-height:min(86vh,680px);overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(168deg,rgba(255,255,255,.16),rgba(255,255,255,.04) 38%,rgba(8,8,14,.58));backdrop-filter:blur(48px) saturate(1.9);-webkit-backdrop-filter:blur(48px) saturate(1.9);border:1px solid transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.62),inset 0 -1px 1px rgba(0,0,0,.42),0 28px 70px rgba(0,0,0,.45);padding:22px 0 12px;border-radius:28px}",
-  ".tk-sheet::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:2;background:linear-gradient(155deg,rgba(255,255,255,.7),rgba(255,255,255,.12) 32%,rgba(255,255,255,.04) 55%,rgba(255,255,255,.22));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}",
-  ".tk-sheet>*{position:relative;z-index:3}",
-  ".tk-sheet-scroll{flex:1;min-height:0;overflow:auto;padding:0 22px}",
-  ".tk-sheet-foot{flex:none;padding:4px 22px 0}",
-  ".tk-sheet-kicker{margin:0 0 4px;font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:rgba(255,255,255,.45);font-family:'Manrope',sans-serif}",
-  ".tk-sheet-h{margin:0 0 16px;font-family:'Syne',sans-serif;font-size:26px;font-weight:700;letter-spacing:-.04em;color:#fff}",
-  ".tk-sheet-handle{display:none}",
-  ".tk-sheet-title{width:100%;box-sizing:border-box;background:rgba(255,255,255,.12);border:none;border-radius:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.4);color:#fff;font-size:18px;font-family:'Manrope',sans-serif;outline:none;padding:14px 14px;margin-top:8px}",
-  ".tk-sheet-title::placeholder{color:rgba(255,255,255,.4)}",
-  ".tk-sheet .tk-in{width:100%;margin-top:10px;padding:12px 14px!important;border-radius:14px!important;background:rgba(255,255,255,.06)!important}",
-  ".tk-chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}",
-  ".tk-chip{min-height:40px;padding:8px 14px;border-radius:999px;border:none;background:rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.35);color:rgba(255,255,255,.7);font-family:'Manrope',sans-serif;font-size:13px;cursor:pointer}",
-  ".tk-chip.is-on{color:#fff;background:rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 1px rgba(0,0,0,.3)}",
-  ".tk-sheet-go{width:100%;min-height:50px;margin-top:16px;border:none;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 1px rgba(0,0,0,.35);font-family:'Manrope',sans-serif;font-size:15px;font-weight:700;cursor:pointer;backdrop-filter:blur(20px)}",
-  ".tk-sheet-cancel{width:100%;min-height:44px;margin-top:6px;border:none;background:transparent;color:rgba(255,255,255,.6);font-size:14px;cursor:pointer}",
-  "@media(max-width:1199px){.tk-sheet-bg{padding:16px}.tk-sheet{width:min(440px,100%);max-height:88vh;padding:18px 0 10px}.tk-sheet-scroll{padding:0 16px}.tk-sheet-foot{padding:4px 16px 0}}",
-  "@media(max-width:1199px){",
-  ".tk-head{padding:12px;padding-top:max(12px,env(safe-area-inset-top))}",
-  ".tk-head-inner{flex-direction:column;align-items:stretch}",
-  ".tk-check{width:20px;height:20px;margin-top:2px;border-width:1.5px;font-size:11px;flex-shrink:0}",
-  ".tk-sub{gap:8px;min-height:0}",
-  ".tk-sub>button{width:16px;height:16px;font-size:9px;border-width:1.5px}",
-  ".tk-act{opacity:1;flex-direction:row;align-items:center}",
-  ".tk-act>button{min-width:44px;min-height:44px;font-size:18px;padding:8px}",
-  ".tk-card{padding:14px 12px}",
-  ".tk-empty{padding:16px 0}",
-  "}",
+  "@media(max-width:1199px){.tk-board{grid-template-columns:1fr;gap:18px}.tk-col{padding:0;border:none;background:none}.tk-act>button{min-width:42px;height:42px}.tk-act{margin:-10px -8px 0 0}.tk-body{padding-bottom:96px}.tk-page .tk-search-row{order:5}}",
+  "@media(max-width:719px){.tk-progress{flex:1}}",
 ].join("");
 
 function uid() { return "t" + Date.now() + Math.random().toString(36).slice(2, 7); }
@@ -215,66 +139,66 @@ function TaskCard(props) {
       draggable={!props.readOnly && !props.lockDrag}
       onDragStart={function(e) { if (props.readOnly || props.lockDrag) return; e.dataTransfer.setData("text/task-id", t.id); }}
       style={{ cursor: props.readOnly || props.lockDrag ? "default" : "grab" }}>
-      <div style={{ display: "flex", alignItems: "flex-start", gap: 11 }}>
-        <button type="button" className={"tk-check" + (done ? " on" : "")} onClick={function() { props.onToggle(t.id); }}
-          title={done ? "Reabrir" : "Concluir"}>{done ? "✕" : ""}</button>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <p className="tk-title" style={{ fontSize: fs(mob, 13.5, 16) }}>{t.title}</p>
-          {notes ? (
-            <div>
-              <p ref={notesRef} className={"tk-notes" + (!notesOpen ? " is-min" : "")} style={{ fontSize: fs(mob, 12, 14) }}>{notes}</p>
-              {(overflow || notesOpen) ? (
-                <button type="button" className="tk-notes-tog" onClick={function(e) {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setNotesOpen(!notesOpen);
-                }}>{notesOpen ? "Mostrar menos" : "Mostrar mais"}</button>
-              ) : null}
-            </div>
-          ) : null}
-          {(t.subtasks || []).length > 0 && (
-            <ul className="tk-subs">
-              {t.subtasks.map(function(st) {
-                return (
-                  <li key={st.id} className={"tk-sub" + (st.done ? " on" : "")}>
-                    <button type="button" className={st.done ? "on" : ""}
-                      onClick={function(e) { e.stopPropagation(); if (props.onToggleSubtask) props.onToggleSubtask(st.id); }}>{st.done ? "✕" : ""}</button>
-                    <span>{st.title}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+      <button type="button" className={"tk-check" + (done ? " on" : "")} onClick={function() { props.onToggle(t.id); }}
+        aria-pressed={done} aria-label={(done ? "Reabrir " : "Concluir ") + t.title} title={done ? "Reabrir" : "Concluir"}>{done ? <CheckIcon size={13} /> : null}</button>
+      <div className="tk-main">
+        <p className="tk-title">{t.title}</p>
+        {notes ? (
+          <div>
+            <p ref={notesRef} className={"tk-notes" + (!notesOpen ? " is-min" : "")}>{notes}</p>
+            {(overflow || notesOpen) ? (
+              <button type="button" className="tk-notes-tog" onClick={function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                setNotesOpen(!notesOpen);
+              }}>{notesOpen ? "Mostrar menos" : "Mostrar mais"}</button>
+            ) : null}
+          </div>
+        ) : null}
+        {(t.subtasks || []).length > 0 && (
+          <ul className="tk-subs">
+            {t.subtasks.map(function(st) {
+              return (
+                <li key={st.id} className={"tk-sub" + (st.done ? " on" : "")}>
+                  <button type="button" className={"tk-check" + (st.done ? " on" : "")} aria-pressed={!!st.done} aria-label={st.title}
+                    onClick={function(e) { e.stopPropagation(); if (props.onToggleSubtask) props.onToggleSubtask(st.id); }}>{st.done ? <CheckIcon size={11} /> : null}</button>
+                  <span>{st.title}</span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {!done || t.due || (t.tags || []).length ? (
           <div className="tk-meta">
-            <span style={{ color: p.color }}><i className="tk-dot" style={{ background: p.color }} />{p.label.toUpperCase()}</span>
+            {!done ? <span className={"ui-pill" + p.tone}>{p.label}</span> : null}
             {t.due && (
-              <span className={"tk-due" + (overdue ? " late" : "")}>
-                {overdue ? "Atrasada · " : ""}{t.due.split("-").reverse().join("/")}
+              <span className={"ui-pill" + (overdue ? " is-neg" : "")}>
+                {props.when && !overdue ? props.when : (overdue ? "Atrasada, " : "") + t.due.split("-").reverse().join("/")}
               </span>
             )}
             {(t.tags || []).map(function(tag) {
-              return <span key={tag} className="tk-tag">{tag}</span>;
+              return <span key={tag} className="ui-pill">{tag}</span>;
             })}
           </div>
-          {props.onMove && props.lockDrag ? (
-            <select className="tk-move" value={props.col} aria-label="Mover tarefa"
-              onChange={function(e) { props.onMove(t.id, e.target.value); }}>
-              {COLUMNS.map(function(c) {
-                return <option key={c.id} value={c.id}>{c.label}</option>;
-              })}
-            </select>
-          ) : null}
-        </div>
-        {!props.readOnly && (
-          <div className="tk-act">
-            {props.onRelease ? (
-              <button type="button" className="tk-release" title="Voltar ao quadro" onClick={function() { props.onRelease(t.id); }}>Quadro</button>
-            ) : null}
-            <button type="button" title="Editar" onClick={function() { props.onEdit(t); }}>✎</button>
-            <button type="button" title="Apagar" onClick={function() { props.onDelete(t.id); }}>×</button>
-          </div>
-        )}
+        ) : null}
+        {props.onMove && props.lockDrag ? (
+          <select className="tk-move" value={props.col} aria-label="Mover tarefa"
+            onChange={function(e) { props.onMove(t.id, e.target.value); }}>
+            {COLUMNS.map(function(c) {
+              return <option key={c.id} value={c.id}>{c.label}</option>;
+            })}
+          </select>
+        ) : null}
       </div>
+      {!props.readOnly && (
+        <div className="tk-act">
+          {props.onRelease ? (
+            <button type="button" title="Voltar ao quadro" onClick={function() { props.onRelease(t.id); }}>Pôr no quadro</button>
+          ) : null}
+          <button type="button" aria-label={"Editar " + t.title} title="Editar" onClick={function() { props.onEdit(t); }}><PencilIcon /></button>
+          <button type="button" className="is-del" aria-label={"Apagar " + t.title} title="Apagar" onClick={function() { props.onDelete(t.id); }}><TrashIcon /></button>
+        </div>
+      )}
     </article>
   );
 }
@@ -753,102 +677,75 @@ export default function Tasks() {
 
   return (
     <div className="mod-main tk-page" style={{ "--mc": ACCENT }}>
-      <style>{HUB_BACK_CSS + TASKS_CSS}</style>
-      <div className="mod-glow" style={{ top: -100, right: "4%", background: moduleGlow(ACCENT) }} aria-hidden="true" />
-      <header className={"tk-head" + (isMobile ? " tk-head--mob" : "")}>
-        <div className={"tk-head-inner" + (isMobile ? " tk-head-inner--mob" : "")}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14, width: isMobile ? "100%" : "auto" }}>
-            {showLong ? (
-              <HubBack label="Tarefas" onClick={closeLong} />
-            ) : isMobile && mobileTab ? (
-              <HubBack label="Listas" onClick={function() { setMobileTab(null); }} />
-            ) : (
-              <HubBack />
-            )}
-            <h1 className="mod-h1">
-              {showLong ? "Longo prazo" : isMobile && activeMobileView ? activeMobileView.label : "Tarefas"}
-            </h1>
+      <style>{TASKS_CSS}</style>
+      <div className="ui-page">
+      <header className="ui-head">
+        {showLong ? (
+          <HubBack label="Tarefas" onClick={closeLong} />
+        ) : isMobile && mobileTab ? (
+          <HubBack label="Listas" onClick={function() { setMobileTab(null); }} />
+        ) : null}
+        <h1 className="mod-h1">
+          {showLong ? "Longo prazo" : isMobile && activeMobileView ? activeMobileView.label : "Tarefas"}
+        </h1>
+        {!(isMobile && !mobileTab) ? (
+          <div className="tk-search-row">
+            <input className="page-search" type="search" aria-label="Procurar tarefas" value={query} onChange={function(e) { setQuery(e.target.value); }} placeholder="Procurar" />
           </div>
-          {!(isMobile && !mobileTab) ? (
-          <div className={"tk-search-row" + (isMobile ? " tk-search-row--full" : "")}>
-            <input className="page-search" value={query} onChange={function(e) { setQuery(e.target.value); }} placeholder="Procurar..." />
-          </div>
-          ) : null}
-          {!(isMobile && !mobileTab) && !showLong ? (
-            <button type="button" className={"tk-focus-btn ui-tap" + (focusToday ? " is-on" : "")} onClick={function() { setFocusToday(!focusToday); }}>
-              Foco hoje
-            </button>
-          ) : null}
-          {isMobile && mobileTab && !showLong ? (
-          <button type="button" className="tk-zone-btn ui-tap" onClick={openLong}>
-            Longo prazo{stats.longTotal ? " · " + stats.longTotal : ""}
+        ) : null}
+        {!(isMobile && !mobileTab) && !showLong ? (
+          <button type="button" className={"tk-focus-btn" + (focusToday ? " is-on" : "")} aria-pressed={focusToday} onClick={function() { setFocusToday(!focusToday); }}>
+            Foco hoje
           </button>
-          ) : null}
-          {!isMobile ? (
-          <button type="button" className="tk-new-btn ui-tap" onClick={openComposer}>
-            + Nova
+        ) : null}
+        {!showLong && !(isMobile && !mobileTab) ? (
+          <button type="button" className="ui-line-btn" style={{ order: 3 }} onClick={openLong}>
+            Longo prazo {stats.longTotal ? <span className="ui-pill" style={{ height: 20, padding: "0 7px", marginRight: -5 }}>{stats.longTotal}</span> : null}
           </button>
-          ) : null}
-        </div>
+        ) : null}
+        {!isMobile ? (
+          <button type="button" className="tk-new-btn" onClick={openComposer}><PlusIcon />Nova tarefa</button>
+        ) : null}
       </header>
 
-      <div data-scrollable className={"tk-body" + (isMobile ? " tk-body--mob" : "")}>
-        {!loaded ? <PageLoader accent={ACCENT} lines={6} /> : (
+      <div data-scrollable className="ui-page-body tk-body">
+        {!loaded ? <PageLoader /> : (
         <>
         {syncWarn ? (
           <p className="tk-warn">{syncWarn}</p>
         ) : null}
-        {!(isMobile && !mobileTab) ? (
-        <div className="tk-progress-wrap">
-          <div className="tk-progress">
+        <div className="tk-sum">
+          <div className="tk-progress" role="progressbar" aria-label="Concluídas" aria-valuemin={0} aria-valuemax={100} aria-valuenow={showLong ? stats.longPct : stats.pct}>
             <i style={{ width: (showLong ? stats.longPct : stats.pct) + "%" }} />
           </div>
-          <p className="tk-stats">
-            {showLong
-              ? stats.longTotal + " a longo prazo · " + stats.longDone + " concluídas"
-              : stats.done + "/" + stats.total + " concluídas · " + stats.today + " em foco hoje"}
-          </p>
+          <p>{showLong
+            ? <><b>{stats.longDone} de {stats.longTotal}</b> concluídas</>
+            : <><b>{stats.done} de {stats.total}</b> concluídas, {stats.today} para hoje</>}</p>
         </div>
-        ) : null}
-
-        {!isMobile && !showLong ? (
-          <button type="button" className="tk-zone-entry ui-tap" onClick={openLong}>
-            <strong>Longo prazo</strong>
-            <span>{stats.longTotal ? stats.longTotal + " fora do quadro →" : "Abrir zona · não aparecem no quadro →"}</span>
-          </button>
-        ) : null}
 
         {isMobile && !mobileTab ? (
-          <div data-stagger style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 8 }}>
-            <p style={{ margin: "0 0 4px", fontSize: 13.5, color: "#A0A0A8", lineHeight: 1.5 }}>Onde queres começar?</p>
+          <div data-stagger className="tk-tabs">
             {MOBILE_VIEWS.map(function(v) {
-              var n = countMobileView(v.id);
               return (
-                <button key={v.id} type="button" className="tk-tab ui-tap" onClick={function() { setZone("board"); setMobileTab(v.id); }}>
-                  <span className="tk-tab-icon">{v.icon}</span>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <p style={{ margin: 0, fontSize: 17, fontFamily: "'Manrope',sans-serif", color: "#EDEDEF", fontWeight: 500 }}>{v.label}</p>
-                    <p style={{ margin: "5px 0 0", fontSize: 13, color: "#6E6E76", lineHeight: 1.4 }}>{v.hint}</p>
-                  </div>
-                  <span className="tk-tab-count">{n}</span>
+                <button key={v.id} type="button" className="ui-card tk-tab" onClick={function() { setZone("board"); setMobileTab(v.id); }}>
+                  <i><v.Icon size={20} /></i>
+                  <span><p>{v.label}</p><small>{v.hint}</small></span>
+                  <b>{countMobileView(v.id)}</b>
                 </button>
               );
             })}
-            <button type="button" className="tk-tab ui-tap" onClick={openLong}>
-              <span className="tk-tab-icon">◷</span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <p style={{ margin: 0, fontSize: 17, fontFamily: "'Manrope',sans-serif", color: "#EDEDEF", fontWeight: 500 }}>Longo prazo</p>
-                <p style={{ margin: "5px 0 0", fontSize: 13, color: "#6E6E76", lineHeight: 1.4 }}>Fora do quadro — não aparecem nas listas</p>
-              </div>
-              <span className="tk-tab-count">{stats.longTotal}</span>
+            <button type="button" className="ui-card tk-tab" onClick={openLong}>
+              <i><ClockIcon size={20} /></i>
+              <span><p>Longo prazo</p><small>Fora das listas do dia a dia</small></span>
+              <b>{stats.longTotal}</b>
             </button>
           </div>
         ) : showLong ? (
           <div>
-            <p className="tk-long-lead">Estas tarefas ficam só aqui. Não entram no quadro de Inbox, Hoje ou Concluído. Podes editá-las ou devolvê-las ao quadro.</p>
+            <p className="tk-long-lead">Estas tarefas ficam só aqui, fora do quadro. Podes editá-las ou pô-las no quadro quando chegar a altura.</p>
             {stats.longDone > 0 ? (
               <div style={{ marginBottom: 14 }}>
-                <button type="button" className="tk-clear ui-tap" onClick={function() {
+                <button type="button" className="tk-clear" style={{ margin: "0 0 0 -10px" }} onClick={function() {
                   var list = tasksRef.current.filter(function(t) { return t.column === "longdone"; });
                   if (!list.length) return;
                   if (!window.confirm("Apagar as " + list.length + " tarefas de longo prazo já concluídas?")) return;
@@ -876,36 +773,29 @@ export default function Tasks() {
             </div>
           </div>
         ) : (
-        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fit,minmax(240px,1fr))", gap: isMobile ? 18 : 16, alignItems: "start" }}>
-          {visibleColumns.map(function(col, ci) {
+        <div className="tk-board">
+          {visibleColumns.map(function(col) {
             var list = tasksInCol(col.id);
             var hoje = col.id === "today" ? hojeSections(list) : null;
             var mainList = hoje ? hoje.main : list;
             var weekList = hoje ? hoje.week : [];
             var colCount = mainList.length + weekList.length;
             return (
-              <div key={col.id} className="task-col tk-col" style={{ animationDelay: ci * 0.06 + "s" }}
-                onDragOver={function(e) { e.preventDefault(); }}
-                onDrop={function(e) { onDrop(col.id, e); }}>
+              <section key={col.id} className="tk-col" aria-label={col.label}
+                onDragOver={function(e) { e.preventDefault(); e.currentTarget.classList.add("is-over"); }}
+                onDragLeave={function(e) { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove("is-over"); }}
+                onDrop={function(e) { e.currentTarget.classList.remove("is-over"); onDrop(col.id, e); }}>
                 <div className="tk-col-head">
-                  <div className="tk-col-title">
-                    <span style={{ fontSize: fs(isMobile, 13, 15), color: "#6E6E76", lineHeight: 1 }}>{col.icon}</span>
-                    <span style={{ fontSize: fs(isMobile, 13, 15), fontFamily: "'Manrope',sans-serif", color: "#EDEDEF", fontWeight: 500, letterSpacing: 0.3 }}>{col.label}</span>
-                    <span className="tk-count">{colCount}</span>
-                  </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, marginLeft: "auto" }}>
-                    {(col.id === "inbox" || col.id === "done") && list.length > 0 ? (
-                      <button type="button" className="tk-clear ui-tap" onClick={function() { clearColumn(col.id); }}>
-                        Apagar tudo
-                      </button>
-                    ) : null}
-                    {!isMobile ? <span style={{ fontSize: 11, color: "#6E6E76", fontFamily: "'Manrope',sans-serif" }}>{col.hint}</span> : null}
-                  </div>
+                  {!isMobile ? <h2>{col.label}</h2> : null}
+                  <span className="ui-pill">{colCount}</span>
+                  {(col.id === "inbox" || col.id === "done") && list.length > 0 ? (
+                    <button type="button" className="tk-clear" onClick={function() { clearColumn(col.id); }}>Apagar tudo</button>
+                  ) : null}
                 </div>
-                <div data-stagger style={{ display: "flex", flexDirection: "column", gap: 10, minHeight: 80 }}>
+                <div data-stagger className="tk-cards">
                   {mainList.length === 0 && !weekList.length ? (
                     <p className="tk-empty">
-                      {isMobile ? "Ainda não há tarefas aqui." : "Arrasta tarefas para aqui"}
+                      {isMobile ? "Ainda não há tarefas aqui." : "Arrasta uma tarefa para aqui"}
                     </p>
                   ) : mainList.map(function(t) {
                     return (
@@ -917,16 +807,13 @@ export default function Tasks() {
                       <p className="tk-week-h">Esta semana</p>
                       {weekList.map(function(t) {
                         return (
-                          <div key={t.id}>
-                            <TaskCard task={t} col={t.column} isMobile={isMobile} lockDrag={touchCreate} onEdit={startEdit} onDelete={deleteTask} onToggle={toggleDone} onMove={moveTask} onToggleSubtask={function(sid) { toggleSubtask(t.id, sid); }} />
-                            <span className="tk-week-meta">{dueDayLabel(t.due, tk)}</span>
-                          </div>
+                          <TaskCard key={t.id} task={t} col={t.column} when={dueDayLabel(t.due, tk)} isMobile={isMobile} lockDrag={touchCreate} onEdit={startEdit} onDelete={deleteTask} onToggle={toggleDone} onMove={moveTask} onToggleSubtask={function(sid) { toggleSubtask(t.id, sid); }} />
                         );
                       })}
                     </div>
                   ) : null}
                 </div>
-              </div>
+              </section>
             );
           })}
         </div>
@@ -934,61 +821,64 @@ export default function Tasks() {
         </>
         )}
       </div>
+      </div>
 
       {showForm ? (
-        <div className="tk-sheet-bg" onClick={resetDraft}>
-          <div className="tk-sheet" role="dialog" aria-modal="true" aria-label={editId ? "Editar tarefa" : "Nova tarefa"} onClick={function(e) { e.stopPropagation(); }}>
-            <div className="tk-sheet-scroll">
-            <p className="tk-sheet-kicker">Tarefas</p>
-            <h2 className="tk-sheet-h">{editId ? "Editar tarefa" : "Nova tarefa"}</h2>
+        <div className="ui-sheet-bg" onClick={resetDraft}>
+          <div className="ui-sheet" role="dialog" aria-modal="true" aria-label={editId ? "Editar tarefa" : "Nova tarefa"} onClick={function(e) { e.stopPropagation(); }}>
+            <div className="ui-sheet-hd">
+              <h2>{editId ? "Editar tarefa" : "Nova tarefa"}</h2>
+              <button type="button" className="ui-x" aria-label="Fechar" onClick={resetDraft}><CloseIcon size={18} /></button>
+            </div>
+            <div className="ui-sheet-body">
             <input
-              className="tk-sheet-title"
+              className="tk-in tk-sheet-title"
               value={draft.title}
               autoFocus
               placeholder="O que tens de fazer?"
               onChange={function(e) { setDraft(Object.assign({}, draft, { title: e.target.value })); }}
             />
-            <p className="tk-lbl" style={{ margin: "16px 0 8px" }}>Onde</p>
+            <p className="ui-lbl">Onde</p>
             {!draft.horizon ? (
-              <div className="tk-chips">
+              <div className="ui-chips">
                 {COLUMNS.map(function(c) {
                   return (
-                    <button key={c.id} type="button" className={"tk-chip" + (draft.column === c.id ? " is-on" : "")}
+                    <button key={c.id} type="button" className={"ui-chip" + (draft.column === c.id ? " is-on" : "")}
                       onClick={function() { setDraft(Object.assign({}, draft, { column: c.id, horizon: false })); }}>
                       {c.label}
                     </button>
                   );
                 })}
               </div>
-            ) : <p className="tk-horizon-hint">Esta tarefa fica só na zona de longo prazo.</p>}
+            ) : null}
             <button type="button" className={"tk-switch" + (draft.horizon ? " is-on" : "")} onClick={function() { setHorizon(!draft.horizon); }}>
               <span><b>Longo prazo</b><span>Fora do quadro diário</span></span>
-              <i aria-hidden="true" />
+              <i className="ui-switch" aria-hidden="true" />
             </button>
-            <p className="tk-lbl" style={{ margin: "4px 0 0" }}>Prioridade</p>
-            <div className="tk-chips">
+            <p className="ui-lbl">Prioridade</p>
+            <div className="ui-chips">
               {PRIORITIES.map(function(p) {
                 return (
-                  <button key={p.id} type="button" className={"tk-chip" + (draft.priority === p.id ? " is-on" : "")}
+                  <button key={p.id} type="button" className={"ui-chip" + (draft.priority === p.id ? " is-on" : "")}
                     onClick={function() { setDraft(Object.assign({}, draft, { priority: p.id })); }}>
                     {p.label}
                   </button>
                 );
               })}
             </div>
-            <input className="tk-in ui-in" type="date" value={draft.due} onChange={function(e) { setDraft(Object.assign({}, draft, { due: e.target.value })); }}
-              style={{ width: "100%", padding: "12px 4px", fontSize: 16, marginTop: 4 }} />
-            <textarea className="tk-in ui-in" value={draft.notes} rows={2} placeholder="Notas (opcional)"
+            <p className="ui-lbl">Prazo e notas</p>
+            <input className="tk-in ui-in" type="date" aria-label="Prazo" value={draft.due} onChange={function(e) { setDraft(Object.assign({}, draft, { due: e.target.value })); }} />
+            <textarea className="tk-in ui-in" value={draft.notes} rows={2} placeholder="Notas" aria-label="Notas"
               onChange={function(e) { setDraft(Object.assign({}, draft, { notes: e.target.value })); }}
-              style={{ width: "100%", padding: "12px 4px", fontSize: 16, marginTop: 12, resize: "vertical" }} />
-            <p className="tk-lbl" style={{ margin: "16px 0 0" }}>Tarefas secundárias</p>
+              style={{ marginTop: 8, resize: "vertical" }} />
+            <p className="ui-lbl">Passos</p>
             {(draft.subtasks || []).length ? (
               <ul className="tk-draft-subs">
                 {(draft.subtasks || []).map(function(st) {
                   return (
                     <li key={st.id} className="tk-draft-sub">
                       <span>{st.title}</span>
-                      <button type="button" aria-label="Remover tarefa secundária" onClick={function() { removeSubtask(st.id); }}>×</button>
+                      <button type="button" aria-label="Remover passo" onClick={function() { removeSubtask(st.id); }}><CloseIcon /></button>
                     </li>
                   );
                 })}
@@ -999,21 +889,20 @@ export default function Tasks() {
                 onChange={function(e) { setSubDraft(e.target.value); }}
                 onKeyDown={function(e) {
                   if (e.key === "Enter") { e.preventDefault(); addSubtask(); }
-                }}
-                style={{ padding: "10px 4px", fontSize: 16 }} />
-              <button type="button" className="tk-sub-go" onClick={addSubtask}>Adicionar</button>
+                }} />
+              <button type="button" className="ui-line-btn" style={{ minHeight: 42 }} onClick={addSubtask}>Adicionar</button>
             </div>
             </div>
-            <div className="tk-sheet-foot">
-            <button type="button" className="tk-sheet-go" onClick={function() { saveTask(); }}>{editId ? "Guardar" : "Adicionar"}</button>
-            <button type="button" className="tk-sheet-cancel" onClick={resetDraft}>Cancelar</button>
+            <div className="ui-sheet-foot">
+              <button type="button" className="ui-line-btn" onClick={resetDraft}>Cancelar</button>
+              <button type="button" className="tk-save" onClick={function() { saveTask(); }}>{editId ? "Guardar" : "Adicionar"}</button>
             </div>
           </div>
         </div>
       ) : null}
 
       {touchCreate ? (
-        <button type="button" className="tk-fab" aria-label="Nova tarefa" onClick={openComposer}>+</button>
+        <button type="button" className="tk-fab" aria-label="Nova tarefa" onClick={openComposer}><PlusIcon size={24} /></button>
       ) : null}
     </div>
   );

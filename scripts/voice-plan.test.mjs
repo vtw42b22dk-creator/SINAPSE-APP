@@ -289,14 +289,14 @@ test("o menu resume e descreve cada coisa em português", function() {
   assert.equal(countLine({ evento: 3, mensagem: 2 }), "duas mensagens por mandar e 3 eventos");
   assert.equal(countLine({}), "");
   var today = "2026-12-17";
-  assert.equal(planMeta({ tipo: "lembrete", hora: "15:00", dia: "2026-12-18" }, today), "Às 15:00 · 18/12");
+  assert.equal(planMeta({ tipo: "lembrete", hora: "15:00", dia: "2026-12-18" }, today), "Às 15:00, 18/12");
   assert.equal(planMeta({ tipo: "lembrete", minutos: 20 }, today), "Daqui a 20 min");
-  assert.equal(planMeta({ tipo: "lembrete" }, today), "Sem hora · vai para as tarefas de hoje");
-  assert.equal(planMeta({ tipo: "evento", hora: "20:00", dia: today }, today), "Hoje · 20:00");
-  assert.equal(planMeta({ tipo: "evento", dia: "2026-12-19" }, today), "19/12 · dia todo");
+  assert.equal(planMeta({ tipo: "lembrete" }, today), "Sem hora, vai para as tarefas de hoje");
+  assert.equal(planMeta({ tipo: "evento", hora: "20:00", dia: today }, today), "Hoje, 20:00");
+  assert.equal(planMeta({ tipo: "evento", dia: "2026-12-19" }, today), "19/12, dia todo");
   assert.equal(planMeta({ tipo: "nota", caderno: "Diário" }, today), "Caderno Diário");
   assert.equal(planMeta({ tipo: "mensagem" }, today), "Hoje");
-  assert.equal(planMeta({ tipo: "tarefa", prazo: "2026-12-19" }, today), "Inbox · até 19/12");
+  assert.equal(planMeta({ tipo: "tarefa", prazo: "2026-12-19" }, today), "Inbox, até 19/12");
 });
 
 test("a fala longa sai em duas partes: a primeira frase logo, o resto ao mesmo tempo", function() {

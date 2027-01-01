@@ -1,40 +1,58 @@
 /**
- * Tema único: dark minimalista, sem neons.
- * Base neutra em cinzentos; cor apenas onde tem significado (positivo/negativo/aviso).
+ * Tema único: carvão quase preto, cartões macios e dois acentos.
+ * Orquídea marca onde estás; lima marca o que fazer e o dado principal.
+ * Verde e rosa ficam só para positivo e negativo.
  */
 
+var ORCHID = "#D78BF7";
+
 export var COLORS = {
-  bg: "#07070A",
-  bgSoft: "#0E0E11",
-  surface: "transparent",
-  surfaceHi: "#1C1C20",
-  border: "#2A2A2E",
-  borderSoft: "rgba(255,255,255,0.08)",
-  borderHi: "rgba(255,255,255,0.16)",
-  text: "#EDE8DF",
-  muted: "#A89F92",
-  faint: "#6E6A64",
-  accent: "#E8E1D4",
-  positive: "#7FBA96",
-  negative: "#C89191",
-  warning: "#C9A978",
+  bg: "#111214",
+  bgSoft: "#141517",
+  surface: "#18191B",
+  surfaceHi: "#212226",
+  border: "#2A2B2F",
+  borderSoft: "rgba(255,255,255,0.07)",
+  borderHi: "rgba(255,255,255,0.13)",
+  text: "#F3F3F5",
+  muted: "#A2A2AB",
+  faint: "#8A8A94",
+  accent: ORCHID,
+  positive: "#5FD08A",
+  negative: "#F2778A",
+  warning: "#F0B75E",
 };
 
-/** Paleta neutra para o utilizador escolher (projetos, notas, eventos). */
+/** Cores que o utilizador escolhe (projetos, notas, eventos). São valores guardados: mostram-se com tint(). */
 export var PALETTE = ["#E6E6E9", "#A0A0A8", "#7FBA96", "#C9A978", "#C89191", "#7BA3B8", "#6E6E76"];
 
-/** Cor decorativa por módulo — estilo wishlist (ponto + glow subtil). */
+var TINTS = {
+  "#E6E6E9": "#E8E8EE", "#EDEDEF": "#E8E8EE", "#D2D2D7": "#D5D5DE", "#B9B9C0": "#BFC0CC", "#B0AFA6": "#C9C7B4",
+  "#A0A0A8": "#A9ABB8", "#8A8A92": "#9294A3", "#6E6E76": "#7D7F8C",
+  "#7FBA96": "#B9DC3C", "#8FB39B": "#B9DC3C", "#7E9C8A": "#8FCB5A", "#7FA8A0": "#5FCFBE",
+  "#C9A978": "#F0B75E", "#C4A57C": "#F0B75E", "#A98F6D": "#DE9A45", "#C4B48A": "#EBD36A", "#D08A6A": "#FF9466",
+  "#C89191": "#F2778A", "#C08C8C": "#F2778A", "#A67878": "#DB5F78",
+  "#7BA3B8": "#82B4FF", "#8FA8C4": "#82B4FF", "#8FA4C4": "#82B4FF", "#7A8FA8": "#6C97E6",
+  "#A78BB5": "#D78BF7", "#9C93B0": "#A99BFF",
+};
+
+/** Versão viva de uma cor guardada. Só para mostrar: nunca gravar o resultado. */
+export function tint(hex) {
+  return TINTS[String(hex || "").toUpperCase()] || hex;
+}
+
+/** O acento é o mesmo em toda a app. */
 export var MODULE_COLORS = {
-  calendar: "#7BA3B8",
-  focus: "#C9A978",
-  tasks: "#7FBA96",
-  journal: "#C89191",
-  projects: "#9AA3AD",
-  wishlist: "#C9A978",
-  finance: "#8FA8A0",
-  vinted: "#C9A978",
-  hub: "#E8E1D4",
-  auth: "#7BA3B8",
+  calendar: ORCHID,
+  focus: ORCHID,
+  tasks: ORCHID,
+  journal: ORCHID,
+  projects: ORCHID,
+  wishlist: ORCHID,
+  finance: ORCHID,
+  vinted: ORCHID,
+  hub: ORCHID,
+  auth: ORCHID,
 };
 
 export function moduleFromPath(path) {
@@ -54,73 +72,3 @@ export function moduleFromPath(path) {
 export function moduleColor(id) {
   return MODULE_COLORS[id] || COLORS.accent;
 }
-
-/** Fundo de glow: hex + alpha em 8 dígitos (#RRGGBBAA). */
-export function moduleGlow(hex, alphaHex) {
-  var c = hex || COLORS.accent;
-  if (c.charAt(0) !== "#") return "rgba(255,255,255,0.06)";
-  return c.length === 7 ? c + (alphaHex || "18") : c;
-}
-
-export var MODULE_GLOW_CSS = ".mod-glow{position:fixed;width:min(520px,70vw);height:min(520px,70vw);border-radius:50%;pointer-events:none;filter:blur(80px);opacity:.52;z-index:0;transition:background 1s var(--ease)}";
-
-/** Regras partilhadas — acentos com var(--mc) em toda a app (base B&W). */
-export var MODULE_ACCENT_CSS = [
-  ":root{--mc:var(--accent,#E6E6E9)}",
-  "@media(hover:hover) and (pointer:fine){.ui-line-btn:hover{color:var(--mc);border-bottom-color:var(--mc)}}",
-  ".ui-in:focus{border-color:color-mix(in srgb,var(--mc) 70%,#fff 30%);padding-left:12px}",
-  ".mod-accent{color:var(--mc)!important}",
-  ".mod-accent-bd{border-bottom-color:var(--mc)!important;color:var(--mc)!important}",
-  ".ch-mode.is-on{color:var(--mc)!important;border-bottom-color:var(--mc)!important}",
-  ".ch-btn--accent{color:var(--mc)!important;border-color:color-mix(in srgb,var(--mc) 40%,transparent)!important;background:color-mix(in srgb,var(--mc) 10%,transparent)!important}",
-  ".ch-now,.ch-wk-now{background:var(--mc)!important;box-shadow:0 0 12px color-mix(in srgb,var(--mc) 50%,transparent)!important}",
-  ".ch-now-dot,.ch-wk-now-dot{background:var(--mc)!important}",
-  ".ch-day-num{color:color-mix(in srgb,var(--mc) 88%,#fff 12%)!important}",
-  ".ch-rail-day.is-on,.ch-rail-day.is-today .ch-rail-n{color:var(--mc)!important}",
-  ".ch-rail-day.is-on::after,.ch-rail-day.is-on .ch-rail-dot{background:var(--mc)!important}",
-  ".ch-wk-strip-cell.is-on .ch-wk-strip-num{background:#fff!important;color:#16161c!important}",
-  ".ch-wk-strip-cell.is-today:not(.is-on) .ch-wk-strip-num{color:#fff!important;box-shadow:inset 0 0 0 1.5px var(--mc)!important}",
-  ".ch-month-cell.is-on::after,.ch-month-cell.is-today{color:var(--mc)!important}",
-  ".ch-fab{color:var(--mc)!important;border-bottom-color:var(--mc)!important}",
-  ".ch-save{border-bottom-color:var(--mc)!important;color:var(--mc)!important}",
-  ".tk-check.on{background:var(--mc)!important;border-color:var(--mc)!important}",
-  ".tk-new-btn,.tk-save{border-bottom-color:var(--mc)!important;color:var(--mc)!important}",
-  ".fx-nav.on{color:var(--mc)!important}",
-  ".fx-nav.on::before{background:var(--mc)!important}",
-  ".fx-mode.on,.fx-stybtn.on,.fx-tab.on{color:var(--mc)!important;border-bottom-color:var(--mc)!important}",
-  ".ag-kicker{color:var(--mc)!important}",
-  ".ag-field input:focus{border-color:var(--mc)!important;background:rgba(255,255,255,0.05)!important}",
-  ".ag-go{border-color:var(--mc)!important;color:var(--mc)!important;border-radius:var(--radius-pill)!important}",
-  ".fin-btn[style*='--fin-fg']{transition:color var(--dur) var(--ease),border-color var(--dur) var(--ease)}",
-  ".pj-new{border-bottom-color:var(--mc)!important;color:var(--mc)!important}",
-  ".skel-accent{background:color-mix(in srgb,var(--mc) 38%,transparent)!important}",
-  ".skel-label{color:color-mix(in srgb,var(--mc) 55%,#6E6E76 45%)!important}",
-  ".skel-rule{background:color-mix(in srgb,var(--mc) 22%,transparent)!important}",
-  ".pw-link.on::before{background:var(--lc,var(--mc))!important;opacity:1!important}",
-  ".pw-link.on .pw-lic{background:color-mix(in srgb,var(--lc,var(--mc)) 18%,transparent)!important;color:var(--lc,var(--mc))!important}",
-].join("");
-
-/** Sombras discretas — nunca coloridas. */
-export var SHADOW = {
-  sm: "0 1px 2px rgba(0,0,0,0.4)",
-  md: "0 4px 16px rgba(0,0,0,0.45)",
-  lg: "0 12px 32px rgba(0,0,0,0.5)",
-};
-
-export var RADIUS = { sm: 8, md: 12, lg: 16, xl: 22 };
-
-/** Hex + alpha (0-1) em rgba, para sobreposições subtis. */
-export function alpha(hex, a) {
-  var h = String(hex).replace("#", "");
-  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
-  var n = parseInt(h, 16);
-  return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
-}
-
-/** Curvas e durações partilhadas — motion coerente em toda a app. */
-export var MOTION = {
-  ease: "cubic-bezier(0.22, 1, 0.36, 1)",
-  fast: "140ms",
-  base: "220ms",
-  slow: "380ms",
-};

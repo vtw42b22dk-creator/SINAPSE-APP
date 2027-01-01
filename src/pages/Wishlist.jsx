@@ -1,117 +1,84 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as wishlistStore from "../lib/wishlistStore";
 import { PageLoader } from "../components/PageLoader";
-import { HubBack, HUB_BACK_CSS } from "../components/HubBack";
+import { CheckIcon, CloseIcon, PlusIcon, TrashIcon } from "../components/icons";
 import { MODULE_ENTRY_CSS } from "../lib/pageMotion";
-import { pageBg, pageText } from "../lib/ThemeContext";
+import { pageText } from "../lib/ThemeContext";
 import { useCloudSync } from "../lib/useCloudSync";
 import { isCloudPullPaused } from "../lib/cloudSyncGuard";
 import { onSync } from "../lib/syncEvents";
 import { RECOVERY_EVENT, shouldSkipCloudSync } from "../lib/recoveryFlags";
-import { moduleColor, moduleGlow, MODULE_GLOW_CSS, PALETTE } from "../lib/theme";
-import { COMPACT_BP } from "../lib/mobileUi";
+import { parseAmount } from "../lib/quickCapture";
+import { moduleColor, PALETTE, tint } from "../lib/theme";
 
 var ACCENT = moduleColor("wishlist");
 var GROUP_COLORS = PALETTE;
 var PRIORITIES = [
-  { id: "low", label: "Baixa", color: "rgba(255,255,255,0.35)" },
-  { id: "med", label: "Média", color: "#C4A57C" },
-  { id: "high", label: "Alta", color: "#E6E6E9" },
+  { id: "low", label: "Baixa", tone: "" },
+  { id: "med", label: "Média", tone: " is-warn" },
+  { id: "high", label: "Alta", tone: " is-neg" },
 ];
 
+function euros(v) {
+  return (Number(v) || 0).toLocaleString("pt-PT", { style: "currency", currency: "EUR" });
+}
+
 var WL_CSS = [
-  "@keyframes wlIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}",
-  ".wl-page{min-height:100vh;background:var(--page-bg);color:var(--page-text);font-family:'Manrope',sans-serif;position:relative;overflow-x:hidden}",
-  ".wl-glow{position:absolute;width:min(520px,70vw);height:min(520px,70vw);border-radius:50%;pointer-events:none;filter:blur(80px);opacity:.55;transition:background 1s var(--ease)}",
-  ".wl-head{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.08);backdrop-filter:blur(40px) saturate(1.85);-webkit-backdrop-filter:blur(40px) saturate(1.85);box-shadow:inset 0 1px 0 rgba(255,255,255,.4);border-bottom:1px solid rgba(255,255,255,.12);border-radius:0 0 24px 24px}",
-  ".wl-head-in{max-width:1040px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}",
-  ".wl-back{background:none;border:none;border-bottom:1px solid rgba(255,255,255,.16);color:#A0A0A8;padding:8px 2px;cursor:pointer;font-family:'Manrope',sans-serif;font-size:11px;letter-spacing:.3px}",
-  ".wl-back:hover{color:#EDEDEF;border-bottom-color:#EDEDEF}",
-  ".wl-h1{margin:0;font-family:'Syne',sans-serif;font-weight:700;letter-spacing:-.04em}",
-  ".wl-toggle{display:flex;align-items:center;gap:10px;font-size:12px;color:#6E6E76;cursor:pointer;user-select:none}",
-  ".wl-toggle input{accent-color:#EDEDEF;width:15px;height:15px}",
-  ".wl-shell{max-width:1040px;margin:0 auto;padding:28px 20px 88px;display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:40px;align-items:start}",
-  ".wl-rail{position:sticky;top:88px;display:flex;flex-direction:column;gap:2px}",
-  ".wl-rail-lbl{margin:0 0 14px;font-family:'Manrope',sans-serif;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#6E6E76}",
-  ".wl-grp-wrap{display:flex;align-items:center;gap:4px;width:100%}",
-  ".wl-grp{flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:left;padding:10px 0 10px 2px;cursor:pointer;",
-  "font-family:'Manrope',sans-serif;font-size:13px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;",
-  "background:transparent;border:none;color:#6E6E76;transition:color var(--dur) var(--ease),padding-left var(--dur) var(--ease)}",
-  ".wl-grp:hover{color:#A0A0A8;padding-left:6px}",
-  ".wl-grp.is-on{color:var(--gc);padding-left:8px}",
-  ".wl-grp-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;opacity:.55;transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease)}",
-  ".wl-grp.is-on .wl-grp-dot{opacity:1;transform:scale(1.15)}",
-  ".wl-grp-x{width:24px;height:24px;border:none;background:transparent;color:#6E6E76;cursor:pointer;font-size:15px;line-height:1;opacity:0;transition:opacity var(--dur) var(--ease),color var(--dur) var(--ease)}",
-  ".wl-grp-wrap:hover .wl-grp-x{opacity:1}",
-  ".wl-grp-x:hover{color:#C08C8C}",
-  ".wl-new-grp{display:flex;align-items:flex-end;gap:10px;margin-top:18px;padding-top:16px;border-top:1px solid rgba(255,255,255,.06)}",
-  ".wl-in{width:100%;box-sizing:border-box;min-height:42px;padding:10px 0;background:transparent;border:none;",
-  "border-bottom:1px solid rgba(255,255,255,.12);color:#EDEDEF;outline:none;font-size:14px;line-height:1.5;font-family:'Manrope',sans-serif;",
-  "transition:border-color var(--dur) var(--ease)}",
-  ".wl-in:focus{border-bottom-color:rgba(255,255,255,.45)}",
-  ".wl-in::placeholder{color:#6E6E76}",
-  ".wl-in--area{min-height:72px;resize:vertical;line-height:1.55}",
-  ".wl-add-grp{background:none;border:none;border-bottom:1px solid currentColor;color:var(--gc);padding:10px 2px;cursor:pointer;font-size:18px;line-height:1}",
-  ".wl-main{min-width:0}",
-  ".wl-hero{margin:0 0 32px;padding-bottom:24px;border-bottom:1px solid rgba(255,255,255,.08)}",
-  ".wl-hero-kicker{margin:0 0 8px;font-family:'Manrope',sans-serif;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#6E6E76}",
-  ".wl-hero-row{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap}",
-  ".wl-hero-name{margin:0;font-family:'Manrope',sans-serif;font-size:clamp(28px,5vw,42px);font-weight:300;letter-spacing:-.04em;line-height:1;color:#EDEDEF}",
-  ".wl-hero-total{margin:0;font-family:'Manrope',sans-serif;font-size:clamp(22px,3.5vw,32px);font-weight:300;letter-spacing:-.03em;color:var(--gc);font-variant-numeric:tabular-nums}",
-  ".wl-hero-meta{margin:10px 0 0;font-size:13px;color:#6E6E76}",
-  ".wl-compose{margin:0 0 36px;padding-bottom:28px;border-bottom:1px solid rgba(255,255,255,.06)}",
-  ".wl-compose-lbl{margin:0 0 18px;font-family:'Manrope',sans-serif;font-size:10px;letter-spacing:1.8px;text-transform:uppercase;color:#6E6E76}",
-  ".wl-compose-grid{display:grid;gap:14px}",
-  ".wl-compose-row{display:grid;grid-template-columns:1fr 120px;gap:16px}",
-  ".wl-prio-row{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:4px}",
-  ".wl-prio{background:none;border:none;border-bottom:1px solid transparent;color:#6E6E76;padding:6px 0;cursor:pointer;",
-  "font-family:'Manrope',sans-serif;font-size:10px;letter-spacing:1.4px;text-transform:uppercase;transition:color var(--dur) var(--ease),border-color var(--dur) var(--ease)}",
-  ".wl-prio:hover{color:#A0A0A8}",
-  ".wl-prio.is-on{color:var(--pc);border-bottom-color:var(--pc)}",
-  ".wl-submit{margin-left:auto;background:none;border:none;border-bottom:1px solid #EDEDEF;color:#EDEDEF;padding:8px 2px;",
-  "cursor:pointer;font-family:'Manrope',sans-serif;font-size:11px;letter-spacing:.5px;white-space:nowrap}",
-  ".wl-submit:hover{opacity:.65}",
-  ".wl-list{display:flex;flex-direction:column;gap:0}",
-  ".wl-item{position:relative;display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:flex-start;padding:22px 0 22px 18px;",
-  "border:none;border-bottom:1px solid rgba(255,255,255,.07);background:transparent;animation:wlIn var(--dur-slow) var(--ease) both}",
-  ".wl-item::before{content:'';position:absolute;left:0;top:18px;bottom:18px;width:2px;border-radius:999px;background:var(--ic);opacity:.65;transition:opacity var(--dur) var(--ease),height var(--dur) var(--ease)}",
-  ".wl-item:hover::before{opacity:1}",
-  ".wl-item.is-done{opacity:.48}",
-  ".wl-check{width:20px;height:20px;border-radius:50%;flex-shrink:0;margin-top:2px;border:1.5px solid rgba(255,255,255,.22);",
-  "background:transparent;color:transparent;cursor:pointer;font-size:10px;display:flex;align-items:center;justify-content:center;",
-  "transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease)}",
-  ".wl-check:hover{border-color:rgba(255,255,255,.5)}",
-  ".wl-check.is-on{background:var(--ic);border-color:var(--ic);color:#070708}",
-  ".wl-title{margin:0;font-size:clamp(16px,2.2vw,19px);font-weight:400;line-height:1.35;letter-spacing:-.02em;color:#EDEDEF;overflow-wrap:anywhere}",
-  ".wl-item.is-done .wl-title{text-decoration:line-through;color:#6E6E76}",
-  ".wl-notes{margin:7px 0 0;font-size:13px;line-height:1.55;color:#A0A0A8;overflow-wrap:anywhere}",
-  ".wl-meta{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:10px}",
-  ".wl-prio-tag{font-family:'Manrope',sans-serif;font-size:10px;letter-spacing:1.4px;text-transform:uppercase}",
-  ".wl-price{font-family:'Manrope',sans-serif;font-variant-numeric:tabular-nums;font-size:13px;color:#EDEDEF}",
-  ".wl-link{color:#A0A0A8;font-size:11px;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.16);padding-bottom:1px;transition:color var(--dur) var(--ease),border-color var(--dur) var(--ease)}",
-  ".wl-link:hover{color:#EDEDEF;border-bottom-color:#EDEDEF}",
-  ".wl-del{background:none;border:none;color:#6E6E76;cursor:pointer;font-size:18px;line-height:1;padding:4px;opacity:0;transition:opacity var(--dur) var(--ease),color var(--dur) var(--ease)}",
-  ".wl-item:hover .wl-del,.wl-item:focus-within .wl-del{opacity:1}",
-  ".wl-del:hover{color:#C08C8C}",
-  ".wl-empty{margin:0;padding:48px 0;text-align:left;font-size:14px;line-height:1.6;color:#6E6E76;font-family:'Manrope',sans-serif;font-weight:300}",
-  "@media(max-width:1199px){",
-  ".wl-head-in{padding:12px}.wl-shell{grid-template-columns:1fr;gap:24px;padding:20px 16px 88px}",
-  ".wl-rail{position:static;flex-direction:row;flex-wrap:wrap;gap:8px 16px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.06)}",
-  ".wl-rail-lbl{width:100%}.wl-grp-wrap{width:auto}.wl-grp{padding:8px 0}.wl-new-grp{width:100%}",
-  ".wl-compose-row{grid-template-columns:1fr}.wl-item{padding-left:14px}.wl-del{opacity:1!important;min-width:44px;min-height:44px;font-size:22px}",
-  ".wl-grp-x{opacity:1!important;min-width:40px;min-height:40px}",
-  ".wl-hero-name{font-size:32px}.wl-in,.wl-h1{font-size:16px!important}}",
-  "@media(min-width:720px) and (max-width:1199px){",
-  ".wl-shell{grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:28px;padding:24px 20px 88px}",
-  ".wl-rail{flex-direction:column;flex-wrap:nowrap;border-bottom:none}",
-  ".wl-rail-lbl,.wl-new-grp{width:100%}.wl-grp-wrap{width:100%}",
-  "}",
+  ".wl-page{min-height:100%;color:var(--text);position:relative;overflow-x:hidden}",
+  ".wl-toggle{display:flex;align-items:center;gap:10px;min-height:38px;font-size:14px;color:var(--muted);cursor:pointer;user-select:none}",
+  ".wl-toggle input{width:17px;height:17px}",
+  ".wl-shell{display:grid;grid-template-columns:210px minmax(0,1fr) 340px;gap:16px;align-items:start}",
+  ".wl-rail{display:flex;flex-direction:column;gap:2px;padding:14px 10px}",
+  ".wl-rail-lbl{margin:2px 10px 8px;font-size:13px;color:var(--muted)}",
+  ".wl-grp-wrap{display:flex;align-items:center;min-width:0;border-radius:10px}",
+  ".wl-grp-wrap:hover{background:var(--hover)}",
+  ".wl-grp-wrap.is-on{background:var(--raise)}",
+  ".wl-grp{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;border:none;background:transparent;color:var(--muted);font-size:14.5px;text-align:left;cursor:pointer}",
+  ".wl-grp.is-on{color:var(--text)}",
+  ".wl-grp-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}",
+  ".wl-grp-x,.wl-del,.wl-add-grp{display:flex;align-items:center;justify-content:center;padding:0}",
+  ".wl-grp-x,.wl-del{flex-shrink:0;width:32px;height:32px;border:none;border-radius:9px;background:transparent;color:var(--faint);cursor:pointer;font-size:17px;line-height:1}",
+  ".wl-grp-x:hover,.wl-del:hover{color:var(--neg);background:rgba(242,119,138,.14)}",
+  ".wl-new-grp{display:flex;gap:6px;margin:10px 4px 2px}",
+  ".wl-in{width:100%;min-height:42px}",
+  ".wl-in--area{min-height:76px;resize:vertical;line-height:1.5}",
+  ".wl-add-grp{flex:0 0 42px;border:1px solid var(--line-2);border-radius:10px;background:transparent;color:var(--text);font-size:19px;line-height:1;cursor:pointer}",
+  ".wl-add-grp:hover{background:var(--hover)}",
+  ".wl-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:20px 22px;margin-bottom:12px}",
+  ".wl-hero-name{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:400}",
+  ".wl-hero-meta{margin-top:3px;font-size:13.5px;color:var(--faint)}",
+  ".wl-hero-total{font-size:30px;font-weight:350;letter-spacing:-.025em;font-variant-numeric:tabular-nums}",
+  ".wl-compose{display:grid;gap:10px;padding:20px 22px}",
+  ".wl-compose h2{font-size:18px;font-weight:400}",
+  ".wl-prio-row{display:flex;gap:7px;align-items:center}",
+  ".wl-prio-row>span{margin-right:auto;font-size:13.5px;color:var(--muted)}",
+  ".wl-prio{min-height:34px;padding:0 12px;border:1px solid var(--line-2);border-radius:999px;background:transparent;color:var(--muted);font-size:13px;cursor:pointer}",
+  ".wl-prio:hover{color:var(--text)}",
+  ".wl-prio.is-on{border-color:transparent;background:rgba(215,139,247,.16);color:#dea0fa}",
+  "#root .wl-submit{min-height:44px}",
+  ".wl-list{display:flex;flex-direction:column;gap:8px}",
+  ".wl-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:14px;align-items:flex-start;padding:16px 12px 16px 16px;animation:modIn var(--dur-slow) var(--ease) both}",
+  ".wl-item.is-done{opacity:.55}",
+  ".wl-check{display:flex;align-items:center;justify-content:center;width:22px;height:22px;min-height:0;margin-top:1px;border:1.5px solid rgba(255,255,255,.3);border-radius:50%;background:transparent;color:var(--on-lime);font-size:12px;cursor:pointer;padding:0;position:relative}",
+  ".wl-check::after{content:'';position:absolute;inset:-10px}",
+  ".wl-check:hover{border-color:var(--lime)}",
+  ".wl-check.is-on{background:var(--lime);border-color:var(--lime)}",
+  ".wl-title{font-size:15.5px;line-height:1.4;overflow-wrap:anywhere}",
+  ".wl-item.is-done .wl-title{text-decoration:line-through}",
+  ".wl-notes{margin-top:3px;font-size:13.5px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}",
+  ".wl-meta{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:9px}",
+  ".wl-price{font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}",
+  ".wl-link{color:var(--mc);font-size:13.5px;text-decoration:none}",
+  ".wl-link:hover{text-decoration:underline}",
+  ".wl-empty{padding:44px 20px;text-align:center;font-size:14.5px;color:var(--faint);border:1px dashed var(--line-2);border-radius:var(--radius-lg)}",
+  "@media(hover:hover) and (pointer:fine){.wl-grp-x,.wl-del{opacity:0}.wl-grp-wrap:hover .wl-grp-x,.wl-item:hover .wl-del,.wl-grp-x:focus-visible,.wl-del:focus-visible{opacity:1}}",
+  "@media(max-width:1399px){.wl-shell{grid-template-columns:190px minmax(0,1fr) 300px}}",
+  "@media(max-width:1199px){.wl-shell{grid-template-columns:minmax(0,1fr) 320px}.wl-rail{grid-column:1/-1;flex-direction:row;align-items:center;gap:6px;padding:8px;overflow-x:auto;scrollbar-width:none}.wl-rail-lbl{display:none}.wl-grp-wrap{flex-shrink:0}.wl-new-grp{margin:0 0 0 auto;flex:0 0 220px}.wl-grp-x,.wl-del{width:42px;height:42px}}",
+  "@media(max-width:899px){.wl-shell{grid-template-columns:minmax(0,1fr);gap:12px}.wl-compose{padding:16px}.wl-rail{order:-2}.wl-hero{padding:16px}.wl-prio{min-height:40px}}",
+  "@media(max-width:719px){.wl-item{padding:14px 4px 14px 14px;gap:12px}}",
 ].join("");
 
 export default function Wishlist() {
-  var vwS = useState(window.innerWidth);
-  var viewportW = vwS[0], setViewportW = vwS[1];
-  var isMobile = viewportW < COMPACT_BP;
   var groupsS = useState([]);
   var groups = groupsS[0], setGroups = groupsS[1];
   var itemsS = useState([]);
@@ -235,12 +202,6 @@ export default function Wishlist() {
     return res;
   }
 
-  useEffect(function() {
-    function onResize() { setViewportW(window.innerWidth); }
-    window.addEventListener("resize", onResize);
-    return function() { window.removeEventListener("resize", onResize); };
-  }, []);
-
   useEffect(function() { groupsRef.current = groups; }, [groups]);
   useEffect(function() { itemsRef.current = items; }, [items]);
 
@@ -264,7 +225,7 @@ export default function Wishlist() {
   }, [loaded]);
 
   var activeG = groups.find(function(g) { return g.id === activeGroup; }) || groups[0];
-  var accent = activeG ? activeG.color : ACCENT;
+  var accent = activeG ? tint(activeG.color) : ACCENT;
 
   var visible = useMemo(function() {
     return items.filter(function(i) {
@@ -314,7 +275,8 @@ export default function Wishlist() {
     if (!g) return;
     var item = wishlistStore.newItem(draft.title.trim(), g.id);
     item.url = draft.url.trim();
-    item.price = draft.price ? Number(draft.price) : null;
+    var price = parseAmount(draft.price);
+    item.price = isFinite(price) && price > 0 ? price : null;
     item.notes = draft.notes.trim();
     item.priority = draft.priority;
     item.updated = Date.now();
@@ -346,44 +308,40 @@ export default function Wishlist() {
 
   return (
     <div className="wl-page mod-main" style={{ color: pageText(), "--gc": accent }}>
-      <style>{MODULE_ENTRY_CSS + HUB_BACK_CSS + WL_CSS}</style>
-      <div className="wl-glow" style={{ top: -120, right: "5%", background: accent + "18" }} aria-hidden="true" />
+      <style>{MODULE_ENTRY_CSS + WL_CSS}</style>
 
-      <header className="wl-head">
-        <div className="wl-head-in">
-          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-            <HubBack />
-            <h1 className="wl-h1 mod-h1">Wishlist</h1>
-          </div>
-          <label className="wl-toggle">
-            <input type="checkbox" checked={showDone} onChange={function(e) { setShowDone(e.target.checked); }} />
-            Mostrar comprados
-          </label>
-        </div>
+      <div className="ui-page">
+      <header className="ui-head">
+        <h1 className="mod-h1">Wishlist</h1>
+        <label className="wl-toggle ui-head-tools">
+          <input type="checkbox" checked={showDone} onChange={function(e) { setShowDone(e.target.checked); }} />
+          Mostrar comprados
+        </label>
       </header>
 
+      <div className="ui-page-body">
       {!loaded ? (
-        <div style={{ maxWidth: 1040, margin: "0 auto", padding: "28px 20px" }}>
-          <PageLoader accent={accent} lines={6} />
+        <div>
+          <PageLoader />
         </div>
       ) : (
         <div className="wl-shell">
-          <aside className="wl-rail">
+          <aside className="ui-card wl-rail">
             <p className="wl-rail-lbl">Grupos</p>
             {groups.map(function(g) {
               var on = activeG && g.id === activeG.id;
               return (
-                <div key={g.id} className="wl-grp-wrap">
+                <div key={g.id} className={"wl-grp-wrap" + (on ? " is-on" : "")}>
                   <button
                     type="button"
                     className={"wl-grp" + (on ? " is-on" : "")}
-                    style={{ "--gc": g.color }}
+                    style={{ "--gc": tint(g.color) }}
                     onClick={function() { setActiveGroup(g.id); }}>
-                    <span className="wl-grp-dot" style={{ background: g.color }} />
+                    <span className="wl-grp-dot" style={{ background: tint(g.color) }} />
                     {g.name}
                   </button>
                   {groups.length > 1 && (
-                    <button type="button" className="wl-grp-x" onClick={function(e) { e.stopPropagation(); removeGroup(g); }} aria-label="Eliminar grupo">×</button>
+                    <button type="button" className="wl-grp-x" onClick={function(e) { e.stopPropagation(); removeGroup(g); }} aria-label={"Eliminar grupo " + g.name}><CloseIcon size={14} /></button>
                   )}
                 </div>
               );
@@ -396,111 +354,109 @@ export default function Wishlist() {
                 onKeyDown={function(e) { if (e.key === "Enter") addGroup(); }}
                 placeholder="Novo grupo…"
               />
-              <button type="button" className="wl-add-grp" style={{ "--gc": accent }} onClick={addGroup} aria-label="Criar grupo">+</button>
+              <button type="button" className="wl-add-grp" style={{ "--gc": accent }} onClick={addGroup} aria-label="Criar grupo"><PlusIcon /></button>
             </div>
           </aside>
 
           <main className="wl-main">
-            <section className="wl-hero">
-              <p className="wl-hero-kicker">A desejar</p>
-              <div className="wl-hero-row">
-                <h2 className="wl-hero-name">{activeG ? activeG.name : "—"}</h2>
-                <p className="wl-hero-total" style={{ "--gc": accent }}>{totalPending.toFixed(2)} €</p>
+            <section className="ui-card wl-hero">
+              <div>
+                <h2 className="wl-hero-name">{activeG ? <span className="wl-grp-dot" style={{ background: accent }} /> : null}{activeG ? activeG.name : "Sem grupo"}</h2>
+                <p className="wl-hero-meta">{visible.length} {visible.length === 1 ? "desejo" : "desejos"}</p>
               </div>
-              <p className="wl-hero-meta">{visible.length} {visible.length === 1 ? "item" : "itens"} · estimativa pendente</p>
-            </section>
-
-            <section className="wl-compose">
-              <p className="wl-compose-lbl">Adicionar</p>
-              <div className="wl-compose-grid">
-                <input
-                  className="wl-in"
-                  value={draft.title}
-                  onChange={function(e) { setDraft(Object.assign({}, draft, { title: e.target.value })); }}
-                  placeholder="O que queres?"
-                  onKeyDown={function(e) { if (e.key === "Enter") addItem(); }}
-                />
-                <div className="wl-compose-row">
-                  <input
-                    className="wl-in"
-                    value={draft.url}
-                    onChange={function(e) { setDraft(Object.assign({}, draft, { url: e.target.value })); }}
-                    placeholder="Link (opcional)"
-                  />
-                  <input
-                    className="wl-in"
-                    value={draft.price}
-                    onChange={function(e) { setDraft(Object.assign({}, draft, { price: e.target.value })); }}
-                    placeholder="Preço €"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                  />
-                </div>
-                <textarea
-                  className="wl-in wl-in--area"
-                  value={draft.notes}
-                  onChange={function(e) { setDraft(Object.assign({}, draft, { notes: e.target.value })); }}
-                  placeholder="Notas"
-                  rows={2}
-                />
-                <div className="wl-prio-row">
-                  {PRIORITIES.map(function(p) {
-                    var on = draft.priority === p.id;
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        className={"wl-prio" + (on ? " is-on" : "")}
-                        style={{ "--pc": p.color }}
-                        onClick={function() { setDraft(Object.assign({}, draft, { priority: p.id })); }}>
-                        {p.label}
-                      </button>
-                    );
-                  })}
-                  <button type="button" className="wl-submit" onClick={addItem}>+ Adicionar →</button>
-                </div>
-              </div>
+              <p className="wl-hero-total">{euros(totalPending)}</p>
             </section>
 
             <div className="wl-list">
               {visible.length === 0 ? (
-                <p className="wl-empty">Nada por aqui — adiciona o primeiro desejo.</p>
+                <p className="wl-empty">Nada por aqui. Adiciona o primeiro desejo.</p>
               ) : visible.map(function(item, idx) {
                 var pr = PRIORITIES.find(function(p) { return p.id === item.priority; }) || PRIORITIES[1];
-                var ic = item.purchased ? "#6E6E76" : (activeG ? activeG.color : accent);
                 return (
                   <article
                     key={item.id}
                     className={"wl-item" + (item.purchased ? " is-done" : "")}
-                    style={{ "--ic": ic, animationDelay: (idx * 0.04) + "s" }}>
+                    style={{ animationDelay: Math.min(idx * 0.03, 0.3) + "s" }}>
                     <button
                       type="button"
                       className={"wl-check" + (item.purchased ? " is-on" : "")}
-                      style={{ "--ic": ic }}
                       onClick={function() { togglePurchased(item.id); }}
                       aria-label={item.purchased ? "Marcar como pendente" : "Marcar como comprado"}>
-                      {item.purchased ? "✓" : ""}
+                      {item.purchased ? <CheckIcon size={13} /> : null}
                     </button>
                     <div style={{ minWidth: 0 }}>
                       <p className="wl-title">{item.title}</p>
                       {item.notes && <p className="wl-notes">{item.notes}</p>}
                       <div className="wl-meta">
-                        <span className="wl-prio-tag" style={{ color: pr.color }}>{pr.label}</span>
-                        {item.price != null && <span className="wl-price">{Number(item.price).toFixed(2)} €</span>}
+                        <span className={"ui-pill" + pr.tone}>{pr.label}</span>
                         {item.url && (
                           <a className="wl-link" href={item.url} target="_blank" rel="noopener noreferrer">Abrir link</a>
                         )}
                       </div>
                     </div>
-                    <button type="button" className="wl-del" onClick={function() { removeItem(item.id); }} aria-label="Eliminar">×</button>
+                    <span className="wl-price">{item.price != null ? euros(item.price) : ""}</span>
+                    <button type="button" className="wl-del" onClick={function() { removeItem(item.id); }} aria-label={"Eliminar " + item.title}><TrashIcon /></button>
                   </article>
                 );
               })}
             </div>
           </main>
+
+          <section className="wl-compose" aria-label="Novo desejo">
+            <h2>Novo desejo</h2>
+            <input
+              className="wl-in"
+              value={draft.title}
+              onChange={function(e) { setDraft(Object.assign({}, draft, { title: e.target.value })); }}
+              placeholder="O que queres?"
+              aria-label="O que queres"
+              onKeyDown={function(e) { if (e.key === "Enter") addItem(); }}
+            />
+            <input
+              className="wl-in"
+              value={draft.price}
+              onChange={function(e) { setDraft(Object.assign({}, draft, { price: e.target.value })); }}
+              placeholder="Preço €"
+              aria-label="Preço em euros"
+              inputMode="decimal"
+            />
+            <input
+              className="wl-in"
+              value={draft.url}
+              onChange={function(e) { setDraft(Object.assign({}, draft, { url: e.target.value })); }}
+              placeholder="Link, se tiveres"
+              aria-label="Link"
+            />
+            <textarea
+              className="wl-in wl-in--area"
+              value={draft.notes}
+              onChange={function(e) { setDraft(Object.assign({}, draft, { notes: e.target.value })); }}
+              placeholder="Notas"
+              aria-label="Notas"
+              rows={2}
+            />
+            <div className="wl-prio-row">
+              <span>Prioridade</span>
+              {PRIORITIES.map(function(p) {
+                var on = draft.priority === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className={"wl-prio" + (on ? " is-on" : "")}
+                    aria-pressed={on}
+                    onClick={function() { setDraft(Object.assign({}, draft, { priority: p.id })); }}>
+                    {p.label}
+                  </button>
+                );
+              })}
+            </div>
+            <button type="button" className="wl-submit" onClick={addItem}>Adicionar</button>
+          </section>
         </div>
       )}
+      </div>
+      </div>
     </div>
   );
 }

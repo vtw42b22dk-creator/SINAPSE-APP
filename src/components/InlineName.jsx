@@ -99,7 +99,6 @@ export function InlineName(props) {
       background: "transparent",
       color: "inherit",
       font: "inherit",
-      letterSpacing: "inherit",
       outline: "none",
     }, props.inputStyle || {});
     var field = props.multiline ? (

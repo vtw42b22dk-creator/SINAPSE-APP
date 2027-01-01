@@ -239,10 +239,10 @@ function ensureTick() {
 export function getModePresets() {
   return [
     { id: "pomodoro", label: "Pomodoro", focus: 25, break: 5 },
-    { id: "exame", label: "Modo Exame", focus: 45, break: 15 },
-    { id: "deep", label: "Deep Work", focus: 90, break: 20 },
+    { id: "exame", label: "Exame", focus: 45, break: 15 },
+    { id: "deep", label: "Longo", focus: 90, break: 20 },
     { id: "sprint", label: "Sprint", focus: 15, break: 3 },
-    { id: "custom", label: "Custom", focus: 30, break: 10 },
+    { id: "custom", label: "À medida", focus: 30, break: 10 },
   ];
 }
 

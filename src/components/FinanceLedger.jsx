@@ -1,53 +1,48 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { alpha } from "../lib/theme";
 import { bySequence, sequenceId } from "../lib/financeSequences";
 import { isCloudPullPaused } from "../lib/cloudSyncGuard";
+import { PencilIcon, TrashIcon } from "./icons";
 import { onSync } from "../lib/syncEvents";
+import { parseAmount } from "../lib/quickCapture";
 
 var SAVE_DEBOUNCE_MS = 1800;
 
 var FL_CSS = [
-  ".fl-lbl{margin:0;font-family:'Manrope',sans-serif;font-size:10px;line-height:1.5;letter-spacing:1.6px;text-transform:uppercase;color:#6E6E76}",
-  ".fl-mono{font-family:'Manrope',sans-serif;font-variant-numeric:tabular-nums}",
-  ".fl-num{font-family:'Manrope',sans-serif;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}",
-  ".fl-card{border:none;background:transparent}",
-  ".fl-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:8px 2px;",
-  "background:transparent;border:none;border-bottom:1px solid currentColor;color:var(--fl-fg,#A0A0A8);",
-  "cursor:pointer;font-family:'Manrope',sans-serif;font-size:11px;letter-spacing:.4px;",
-  "transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease)}",
-  ".fl-btn:hover:not(:disabled){color:#EDEDEF}",
-  ".fl-btn:disabled{cursor:not-allowed}",
-  ".fl-nav{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;",
-  "background:transparent;border:none;border-bottom:1px solid rgba(255,255,255,0.16);color:#A0A0A8;cursor:pointer;font-size:15px;",
-  "transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease)}",
-  ".fl-nav:hover{background:#1A1A1D;border-color:rgba(255,255,255,0.14);color:#EDEDEF}",
-  ".fl-icon{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border-radius:10px;",
-  "background:transparent;border:1px solid transparent;color:#6E6E76;cursor:pointer;font-size:14px;line-height:1;",
-  "transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease)}",
-  ".fl-icon:hover{background:#1A1A1D;border-color:rgba(255,255,255,0.14);color:#EDEDEF}",
-  ".fl-in{width:100%;box-sizing:border-box;min-height:44px;padding:11px 0;",
-  "background:transparent;border:none;border-bottom:1px solid rgba(255,255,255,0.12);color:#EDEDEF;outline:none;",
-  "font-size:14px;line-height:1.5;font-family:'Manrope',sans-serif;",
-  "transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease)}",
-  ".fl-in:hover:not(:focus){border-bottom-color:rgba(255,255,255,0.28)}",
-  ".fl-in:focus{border-bottom-color:rgba(255,255,255,0.4)}",
-  ".fl-chip{display:inline-flex;align-items:center;padding:0;border:none;",
-  "background:transparent;color:#A0A0A8;font-size:11px;line-height:1.5;white-space:nowrap}",
-  ".fl-pick{min-height:34px;padding:7px 12px;border-radius:10px;font-size:12px;line-height:1.5;cursor:pointer;",
-  "background:var(--fl-bg);border:1px solid var(--fl-bd);color:var(--fl-fg);",
-  "transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease)}",
-  ".fl-pick:hover:not(:disabled){background:#1A1A1D;border-color:rgba(255,255,255,0.14)}",
-  ".fl-pick:disabled{cursor:not-allowed}",
-  ".fl-list{border:none;background:transparent;overflow:hidden}",
-  ".fl-row{padding:14px 0;border-bottom:1px solid rgba(255,255,255,0.07);transition:opacity var(--dur) var(--ease)}",
-  ".fl-row:last-child{border-bottom:none}",
-  ".fl-row:hover{opacity:.85}",
-  ".fl-line{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.06)}",
-  ".fl-line:last-child{border-bottom:none}",
-  ".fl-empty{margin:0;padding:40px 20px;text-align:center;font-size:13px;line-height:1.5;color:#6E6E76}",
-  "@media(hover:none){.fl-row:hover{background:transparent}}",
-  "@media(max-width:1199px){.fl-btn{min-height:44px;font-size:12px}.fl-nav{width:44px;height:44px}.fl-icon{width:44px;height:44px;font-size:18px}",
-  ".fl-pick{min-height:44px;font-size:13px}}",
+  ".fl{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}",
+  ".fl-main,.fl-side{display:flex;flex-direction:column;gap:16px;min-width:0}",
+  ".fl-card{padding:20px 22px}",
+  ".fl-card h2{font-size:18px;font-weight:400}",
+  ".fl-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}",
+  ".fl-num{font-variant-numeric:tabular-nums;white-space:nowrap}",
+  ".fl-warn{margin-bottom:16px;padding:11px 14px;border-radius:12px;background:rgba(240,183,94,.1);color:var(--warn);font-size:13.5px}",
+  ".fl-form{display:grid;gap:10px}",
+  ".fl-in{width:100%;min-height:42px;color-scheme:dark}",
+  ".fl-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}",
+  ".fl-hint{margin-top:4px;font-size:13px;color:var(--muted)}",
+  ".fl-picks{display:flex;flex-wrap:wrap;gap:7px}",
+  ".fl-pick{min-height:34px;padding:0 13px;border:1px solid var(--line-2);border-radius:999px;background:transparent;color:var(--muted);font-size:13px;cursor:pointer}",
+  ".fl-pick:hover:not(:disabled){color:var(--text);border-color:rgba(255,255,255,.22)}",
+  ".fl-pick.is-on{border-color:transparent;background:rgba(215,139,247,.16);color:#dea0fa}",
+  ".fl-btn{flex-shrink:0}",
+  "#root .fl-btn.is-primary{min-height:44px;margin-top:4px}",
+  ".fl-total{font-size:30px;font-weight:350;letter-spacing:-.025em}",
+  ".fl-cat{padding:10px 0;border-top:1px solid var(--line);font-size:14px}",
+  ".fl-cat>div{display:flex;justify-content:space-between;gap:12px}",
+  ".fl-cat>div span:first-child{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+  ".fl-cat>i{display:block;height:4px;margin-top:8px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}",
+  ".fl-cat>i>i{display:block;height:100%;border-radius:99px;background:var(--mc)}",
+  ".fl-line{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;border-top:1px solid var(--line);font-size:14px}",
+  ".fl-icon{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border:none;border-radius:9px;background:transparent;color:var(--faint);cursor:pointer;font-size:16px;line-height:1}",
+  ".fl-icon:hover{background:var(--hover);color:var(--text)}",
+  ".fl-icon.is-del:hover{background:rgba(242,119,138,.14);color:var(--neg)}",
+  ".fl-row{display:grid;grid-template-columns:96px minmax(0,1fr) auto 110px 34px;align-items:center;gap:14px;min-height:50px;border-top:1px solid var(--line);font-size:14px}",
+  ".fl-row>time{color:var(--muted);font-variant-numeric:tabular-nums}",
+  ".fl-row>p{overflow-wrap:anywhere}",
+  ".fl-row>.fl-num{text-align:right}",
+  ".fl-empty{padding:36px 0;text-align:center;font-size:14px;color:var(--faint)}",
+  "@media(hover:hover) and (pointer:fine){.fl-row .fl-icon{opacity:0}.fl-row:hover .fl-icon,.fl-row .fl-icon:focus-visible{opacity:1}}",
+  "@media(max-width:1199px){.fl{grid-template-columns:1fr}.fl-side{order:-1}.fl-icon{width:42px;height:42px;font-size:19px}.fl-pick{min-height:40px}.fl-btn{min-height:44px}}",
+  "@media(max-width:719px){.fl-card{padding:16px}.fl-row{grid-template-columns:minmax(0,1fr) auto 42px;gap:2px 10px;padding:10px 0}.fl-row>p{grid-column:1;grid-row:1}.fl-row>time{grid-column:1;grid-row:2;font-size:13px}.fl-row>.ui-pill{grid-column:2;grid-row:2;justify-self:end;height:21px}.fl-row>.fl-num{grid-column:2;grid-row:1}.fl-row>.fl-icon{grid-column:3;grid-row:1/3}}",
 ].join("");
 
 function todayForStore(store) {
@@ -56,7 +51,6 @@ function todayForStore(store) {
 
 export default function FinanceLedger(props) {
   var store = props.store;
-  var isMobile = props.isMobile;
   var label = props.label || "Registo";
   var kind = props.kind === "income" ? "income" : "expense";
   var sequence = sequenceId(props.sequence);
@@ -290,10 +284,11 @@ export default function FinanceLedger(props) {
 
   function addRow() {
     if (!isHydrated) return;
-    if (!draft.title.trim() || !draft.amount) return;
+    var amount = parseAmount(draft.amount);
+    if (!draft.title.trim() || !(amount >= 0)) return;
     var cats = (draft.categories || []).slice(0, 2);
     if (!cats.length && categoryNames[0]) cats = [categoryNames[0]];
-    var row = store.newRow(draft.title.trim(), Number(draft.amount), cats, draft.day || todayForStore(store), sequence);
+    var row = store.newRow(draft.title.trim(), amount, cats, draft.day || todayForStore(store), sequence);
     clearTimeout(saveRowsTimer.current);
     skipSaveRef.current = true;
     var next = rowsRef.current.concat([row]);
@@ -385,119 +380,110 @@ export default function FinanceLedger(props) {
 
   if (!isHydrated) return props.loader || null;
 
+  var top = byCategory.length ? byCategory[0].total : 0;
+
   return (
     <div style={{ pointerEvents: isHydrated ? "auto" : "none" }}>
       <style>{FL_CSS}</style>
-      {sessionWarn ? (
-        <p className="fl-mono" style={{ margin: "0 0 16px", padding: "11px 14px", borderRadius: 10, border: "1px solid rgba(196,165,124,0.28)", background: "#141416", fontSize: 12, lineHeight: 1.5, color: "#C4A57C" }}>{sessionWarn}</p>
-      ) : null}
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 20 }}>
-        <button className="fl-btn" onClick={function() { setManageCat(!manageCat); }} style={pickStyle(manageCat, false, props.accent)}>Categorias</button>
-      </div>
-
-      {manageCat && (
-        <div className="fl-card" style={{ marginBottom: 20, padding: 16 }}>
-          <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
-            <input className="fl-in" value={catDraft.name} onChange={function(e) { setCatDraft(Object.assign({}, catDraft, { name: e.target.value })); }} onKeyDown={function(e) { if (e.key === "Enter") saveCategory(); }} placeholder={catDraft.id ? "Novo nome" : "Nova categoria"} style={{ flex: 1, minWidth: 160, width: "auto" }} />
-            <button className="fl-btn" onClick={saveCategory} style={{ "--fl-bg": "#1A1A1D", "--fl-bd": "rgba(255,255,255,0.14)", "--fl-fg": "#EDEDEF", minHeight: 44 }}>{catDraft.id ? "Guardar" : "+ Criar"}</button>
-          </div>
-          {categories.map(function(cat) {
-            return (
-              <div key={cat.id} className="fl-line">
-                <span style={{ fontSize: 14, lineHeight: 1.5, color: "#EDEDEF" }}>{cat.name}</span>
-                <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
-                  <button className="fl-icon" onClick={function() { setCatDraft({ id: cat.id, name: cat.name }); }}>✎</button>
-                  {categories.length > 1 ? (
-                    <button type="button" className="fl-icon" onClick={function() { removeCategory(cat); }} aria-label={"Apagar " + cat.name}>×</button>
-                  ) : null}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      <div data-stagger style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 12, marginBottom: 20 }}>
-        <div className="fl-card" style={{ padding: isMobile ? "16px 18px" : "18px 20px" }}>
-          <p className="fl-lbl">NESTA SEQUÊNCIA</p>
-          <p className="fl-mono" style={{ margin: "10px 0 0", fontSize: 30, fontWeight: 600, lineHeight: 1.15, letterSpacing: "-0.01em", color: amountColor(total, kind) }}>{total.toFixed(2)} €</p>
-        </div>
-        <div className="fl-card" style={{ padding: isMobile ? "16px 18px" : "18px 20px" }}>
-          <p className="fl-lbl" style={{ marginBottom: 4 }}>POR CATEGORIA</p>
-          {byCategory.length === 0 ? <p style={{ margin: "10px 0 0", fontSize: 13, lineHeight: 1.5, color: "#6E6E76" }}>Sem registos</p> : byCategory.map(function(c) {
-            return <div key={c.name} className="fl-line" style={{ fontSize: 13 }}>
-              <span style={{ color: "#A0A0A8", lineHeight: 1.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</span>
-              <span className="fl-num" style={{ color: amountColor(c.total, kind) }}>{c.total.toFixed(2)} €</span>
-            </div>;
-          })}
-        </div>
-      </div>
-
-      <div className="fl-card" style={{ display: "grid", gap: 12, marginBottom: 20, padding: 16 }}>
-        <input className="fl-in" value={draft.title} onChange={function(e) { setDraft(Object.assign({}, draft, { title: e.target.value })); }} placeholder="Descrição" onKeyDown={function(e) { if (e.key === "Enter") addRow(); }} />
-        <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 140px 1fr", gap: 12 }}>
-          <input className="fl-in" value={draft.amount} onChange={function(e) { setDraft(Object.assign({}, draft, { amount: e.target.value })); }} placeholder="Valor €" type="number" min="0" step="0.01" style={{ fontFamily: "'Manrope',sans-serif", fontVariantNumeric: "tabular-nums" }} onKeyDown={function(e) { if (e.key === "Enter") addRow(); }} />
-          <input className="fl-in" type="date" value={draft.day} onChange={function(e) { setDraft(Object.assign({}, draft, { day: e.target.value })); }} style={{ fontFamily: "'Manrope',sans-serif" }} />
-        </div>
-        <p className="fl-lbl" style={{ marginTop: 4 }}>CATEGORIAS (máx. 2)</p>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-          {categoryNames.map(function(name) {
-            var on = (draft.categories || []).indexOf(name) >= 0;
-            var disabled = !on && (draft.categories || []).length >= 2;
-            return (
-              <button key={name} type="button" className="fl-pick" disabled={disabled} onClick={function() { toggleCategory(name); }} style={pickStyle(on, disabled, props.accent)}>
-                {name}
+      {sessionWarn ? <p className="fl-warn">{sessionWarn}</p> : null}
+      <div className="fl">
+        <div className="fl-main">
+          <section className="fl-card" aria-label="Movimentos">
+            <div className="fl-hd">
+              <h2>Movimentos</h2>
+              <span className="ui-pill">{visibleItems.length}</span>
+            </div>
+            {visibleItems.length === 0 ? (
+              <p className="fl-empty">Ainda nada nesta sequência.</p>
+            ) : listedItems.map(function(e) {
+              return (
+                <article key={e.id} className="fl-row">
+                  <time>{e.day.split("-").reverse().join("/")}</time>
+                  <p>{e.title}</p>
+                  <span className="ui-pill">{(e.categories || [e.category]).join(", ")}</span>
+                  <span className="fl-num" style={{ color: amountColor(Number(e.amount), kind) }}>{money(e.amount)}</span>
+                  <button type="button" className="fl-icon is-del" aria-label={"Apagar " + e.title} onClick={function() { removeRow(e.id); }}><TrashIcon /></button>
+                </article>
+              );
+            })}
+            {visibleItems.length > 40 && !showMore ? (
+              <button type="button" className="fl-btn" onClick={function() { setShowMore(true); }} style={{ margin: "12px 0 4px" }}>
+                Ver os {visibleItems.length} movimentos
               </button>
-            );
-          })}
+            ) : null}
+          </section>
         </div>
-        <button type="button" className="fl-btn" onClick={addRow} style={{ "--fl-bg": "#1A1A1D", "--fl-bd": "rgba(255,255,255,0.14)", "--fl-fg": "#EDEDEF", minHeight: 44, marginTop: 4 }}>+ {label}</button>
-      </div>
 
-      <div className="fl-list" data-stagger>
-        {visibleItems.length === 0 ? (
-          <p className="fl-empty">Ainda nada nesta sequência.</p>
-        ) : listedItems.map(function(e) {
-          var cats = (e.categories || [e.category]).join(" · ");
-          return (
-            <article key={e.id} className="fl-row">
-              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
-                <div style={{ minWidth: 0 }}>
-                  <p style={{ margin: 0, fontSize: 14, fontWeight: 500, lineHeight: 1.5, color: "#EDEDEF", overflow: "hidden", textOverflow: "ellipsis" }}>{e.title}</p>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "8px 0 0" }}>
-                    <span className="fl-mono" style={{ fontSize: 11, color: "#6E6E76" }}>{e.day.split("-").reverse().join("/")}</span>
-                    <span className="fl-chip">{cats}</span>
-                  </div>
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-                  <p className="fl-num" style={{ margin: 0, fontSize: 15, fontWeight: 500, color: amountColor(Number(e.amount), kind) }}>{Number(e.amount).toFixed(2)} €</p>
-                  <button type="button" className="fl-icon" onClick={function() { removeRow(e.id); }}>×</button>
-                </div>
+        <aside className="fl-side">
+          <section className="fl-card fl-form" aria-label={label}>
+            <h2>{label}</h2>
+            <input className="fl-in" value={draft.title} onChange={function(e) { setDraft(Object.assign({}, draft, { title: e.target.value })); }} placeholder="Descrição" aria-label="Descrição" onKeyDown={function(e) { if (e.key === "Enter") addRow(); }} />
+            <div className="fl-pair">
+              <input className="fl-in" value={draft.amount} onChange={function(e) { setDraft(Object.assign({}, draft, { amount: e.target.value })); }} placeholder="Valor €" aria-label="Valor em euros" inputMode="decimal" onKeyDown={function(e) { if (e.key === "Enter") addRow(); }} />
+              <input className="fl-in" type="date" aria-label="Dia" value={draft.day} onChange={function(e) { setDraft(Object.assign({}, draft, { day: e.target.value })); }} />
+            </div>
+            <p className="fl-hint">Categorias, até duas</p>
+            <div className="fl-picks">
+              {categoryNames.map(function(name) {
+                var on = (draft.categories || []).indexOf(name) >= 0;
+                var disabled = !on && (draft.categories || []).length >= 2;
+                return (
+                  <button key={name} type="button" className={"fl-pick" + (on ? " is-on" : "")} aria-pressed={on} disabled={disabled} onClick={function() { toggleCategory(name); }}>{name}</button>
+                );
+              })}
+            </div>
+            <button type="button" className="fl-btn is-primary" onClick={addRow}>{label}</button>
+          </section>
+
+          <section className="fl-card" aria-label="Total por categoria">
+            <div className="fl-hd">
+              <div>
+                <p className="fl-hint" style={{ margin: 0 }}>Total nesta sequência</p>
+                <p className="fl-total fl-num">{money(total)}</p>
               </div>
-            </article>
-          );
-        })}
-        {visibleItems.length > 40 && !showMore ? (
-          <button type="button" className="fl-btn" onClick={function() { setShowMore(true); }} style={{ marginTop: 12 }}>
-            Ver os {visibleItems.length} movimentos
-          </button>
-        ) : null}
+              <button type="button" className="fl-btn" aria-expanded={manageCat} onClick={function() { setManageCat(!manageCat); }}>{manageCat ? "Fechar" : "Editar"}</button>
+            </div>
+            {manageCat ? (
+              <div>
+                <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+                  <input className="fl-in" value={catDraft.name} onChange={function(e) { setCatDraft(Object.assign({}, catDraft, { name: e.target.value })); }} onKeyDown={function(e) { if (e.key === "Enter") saveCategory(); }} placeholder={catDraft.id ? "Novo nome" : "Nova categoria"} aria-label="Nome da categoria" />
+                  <button type="button" className="fl-btn" style={{ minHeight: 42 }} onClick={saveCategory}>{catDraft.id ? "Guardar" : "Criar"}</button>
+                </div>
+                {categories.map(function(cat) {
+                  return (
+                    <div key={cat.id} className="fl-line">
+                      <span>{cat.name}</span>
+                      <span style={{ display: "flex", flexShrink: 0 }}>
+                        <button type="button" className="fl-icon" aria-label={"Mudar o nome de " + cat.name} onClick={function() { setCatDraft({ id: cat.id, name: cat.name }); }}><PencilIcon /></button>
+                        {categories.length > 1 ? (
+                          <button type="button" className="fl-icon is-del" onClick={function() { removeCategory(cat); }} aria-label={"Apagar " + cat.name}><TrashIcon /></button>
+                        ) : null}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : byCategory.map(function(c) {
+              return (
+                <div key={c.name} className="fl-cat">
+                  <div><span>{c.name}</span><span className="fl-num">{money(c.total)}</span></div>
+                  <i aria-hidden="true"><i style={{ width: (top ? c.total / top * 100 : 0) + "%" }} /></i>
+                </div>
+              );
+            })}
+          </section>
+        </aside>
       </div>
     </div>
   );
 }
 
-/** Estado visual dos seletores (categorias, painel): ativo, inativo ou indisponível. */
-function pickStyle(on, disabled, accent) {
-  var ac = accent || "#EDEDEF";
-  return {
-    "--fl-bg": on ? alpha(ac, 0.08) : "#141416",
-    "--fl-bd": on ? alpha(ac, 0.38) : "rgba(255,255,255,0.07)",
-    "--fl-fg": on ? ac : disabled ? "#6E6E76" : "#A0A0A8",
-  };
+function money(v) {
+  return (Number(v) || 0).toLocaleString("pt-PT", { style: "currency", currency: "EUR" });
 }
+
 /** Montantes são guardados sempre positivos; o sinal vem do tipo de registo. */
 function amountColor(v, kind) {
-  if (!v) return "#EDEDEF";
-  return kind === "income" ? "#8FB39B" : "#C08C8C";
+  if (!v) return "var(--text)";
+  return kind === "income" ? "var(--pos)" : "var(--text)";
 }

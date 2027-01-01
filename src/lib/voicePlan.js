@@ -151,7 +151,7 @@ function shortDay(iso, todayIso) {
   return m ? m[3] + "/" + m[2] : iso;
 }
 
-var COLUMN_LABEL = { today: "Hoje", inbox: "Inbox", long: "Horizonte" };
+var COLUMN_LABEL = { today: "Hoje", inbox: "Inbox", long: "Longo prazo" };
 
 /** Linha curta por baixo do título, no menu. */
 export function planMeta(item, todayIso) {
@@ -159,14 +159,14 @@ export function planMeta(item, todayIso) {
   if (item.tipo === "lembrete") {
     if (item.minutos) return "Daqui a " + item.minutos + " min";
     var day = shortDay(item.dia, todayIso);
-    return item.hora ? "Às " + item.hora + (day ? " · " + day : "") : "Sem hora · vai para as tarefas de hoje";
+    return item.hora ? "Às " + item.hora + (day ? ", " + day : "") : "Sem hora, vai para as tarefas de hoje";
   }
   if (item.tipo === "evento") {
     var when = shortDay(item.dia, todayIso) || "Hoje";
-    return when + (item.hora ? " · " + item.hora : " · dia todo");
+    return when + (item.hora ? ", " + item.hora : ", dia todo");
   }
   if (item.tipo === "nota") return "Caderno " + (item.caderno || "Ideias");
   var column = COLUMN_LABEL[item.coluna || (item.tipo === "mensagem" ? "today" : "inbox")];
   var due = shortDay(item.prazo, todayIso);
-  return column + (due ? " · até " + due : "");
+  return column + (due ? ", até " + due : "");
 }

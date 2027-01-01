@@ -1,4 +1,4 @@
-/* eslint-disable no-unused-vars, no-empty, react-hooks/refs */
+/* eslint-disable no-unused-vars, no-empty */
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import * as synapseStore from "../lib/synapseStore";
 import * as taskStore from "../lib/tasksStore";
@@ -8,7 +8,9 @@ import * as wishlistStore from "../lib/wishlistStore";
 import * as financeStore from "../lib/financeStore";
 import { DOC_RECENT_CSS } from "../lib/pageMotion";
 import { PageLoader } from "../components/PageLoader";
-import { HubBack, HUB_BACK_CSS } from "../components/HubBack";
+import { tint } from "../lib/theme";
+import Segmented from "../components/Segmented";
+import { BranchIcon, CheckIcon, CloseIcon, CursorIcon, FileIcon, FitIcon, FolderIcon, HelpIcon, JoinIcon, LinkIcon, MinusIcon, MoreIcon, PaletteIcon, PencilIcon, PlusIcon, SearchIcon, StarIcon, TrashIcon, UploadIcon } from "../components/icons";
 import { onSync } from "../lib/syncEvents";
 
 var DOC_ACCEPT = "image/jpeg,image/png,image/jpg,.jpg,.jpeg,.png,.pdf,application/pdf";
@@ -120,12 +122,107 @@ function wrapLabel(label, maxCharsPerLine) {
   return lines;
 }
 
+var SY_CSS = [
+  ".sy{position:absolute;inset:0;overflow:hidden;touch-action:none;user-select:none;background-image:radial-gradient(circle,rgba(255,255,255,.075) 1px,transparent 1.2px);color:var(--text)}",
+  ".sy-tools{position:absolute;z-index:20;top:4px;right:28px;display:flex;align-items:center;gap:2px;padding:4px;border:1px solid var(--line-2);border-radius:999px;background:var(--pop);box-shadow:0 8px 24px rgba(0,0,0,.28)}",
+  ".sy-tools button{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;padding:0;border:none;border-radius:999px;background:transparent;color:var(--muted);cursor:pointer}",
+  ".sy-tools button:hover{background:var(--hover);color:var(--text)}",
+  ".sy-tools button.is-on{background:rgba(215,139,247,.18);color:#dea0fa}",
+  ".sy-tools i{width:1px;height:20px;margin:0 4px;background:var(--line-2)}",
+  ".sy-tools .sy-pct{width:54px;font-size:13.5px;font-variant-numeric:tabular-nums}",
+  ".sy-node{transition:stroke .25s ease,fill-opacity .25s ease}",
+  ".sy-name{width:100%;height:100%;padding:0 10px;border:1px solid var(--mc);border-radius:11px;background:#111214;color:var(--text);font-family:var(--font);text-align:center;outline:none}",
+  "#root .sy-name{font-size:14px!important}",
+  ".sy-hint{position:absolute;z-index:25;left:50%;bottom:22px;transform:translateX(-50%);padding:11px 18px;border:1px solid var(--line-2);border-radius:999px;background:var(--pop);box-shadow:var(--shadow-pop);font-size:14.5px;white-space:nowrap}",
+  ".sy-empty{position:absolute;z-index:15;top:46%;left:50%;width:min(360px,86%);transform:translate(-50%,-50%);text-align:center}",
+  ".sy-empty h2{font-size:22px;font-weight:400}",
+  ".sy-empty p{margin:8px 0 20px;font-size:15px;line-height:1.55;color:var(--muted)}",
+  ".sy-help{position:absolute;z-index:22;top:62px;right:28px;width:276px;padding:10px 18px 14px;border:1px solid var(--line-2);border-radius:var(--radius-lg);background:var(--pop);box-shadow:var(--shadow-pop)}",
+  ".sy-help div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}",
+  ".sy-help div:first-child{border-top:none}",
+  ".sy-help dt{color:var(--muted)}",
+  ".sy-help dd{margin:0}",
+  ".sy-fab{position:absolute;z-index:25;right:16px;bottom:16px;display:flex;align-items:center;justify-content:center;width:56px;height:56px;padding:0;border:none;border-radius:20px;background:var(--lime);color:var(--on-lime);box-shadow:0 10px 26px rgba(0,0,0,.4);cursor:pointer;transition:transform var(--dur) var(--ease)}",
+  ".sy-fab.is-on{transform:rotate(45deg)}",
+  ".sy-dock{position:absolute;z-index:26;left:12px;right:12px;bottom:12px;display:flex;justify-content:space-between;gap:4px;max-width:520px;margin:0 auto;padding:6px;border:1px solid var(--line-2);border-radius:22px;background:var(--pop);box-shadow:var(--shadow-pop)}",
+  ".sy-dock button{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:58px;padding:0;border:none;border-radius:16px;background:transparent;color:var(--text);font-size:12.5px;cursor:pointer}",
+  ".sy-dock button:active{background:var(--hover)}",
+  ".sy-menu{position:fixed;z-index:60;min-width:214px;padding:6px;border:1px solid var(--line-2);border-radius:16px;background:var(--pop);box-shadow:var(--shadow-pop);animation:appearIn var(--dur-fast) var(--ease)}",
+  ".sy-menu button,.ui-sheet .sy-mi{display:flex;align-items:center;gap:12px;width:100%;min-height:40px;padding:0 12px;border:none;border-radius:10px;background:transparent;color:var(--text);font-size:14.5px;text-align:left;cursor:pointer}",
+  ".ui-sheet .sy-mi{min-height:52px;font-size:16px}",
+  ".sy-menu button:hover,.ui-sheet .sy-mi:hover{background:var(--hover)}",
+  ".sy-menu button svg,.ui-sheet .sy-mi svg{color:var(--muted)}",
+  ".sy-menu button.is-danger,.sy-menu button.is-danger svg,.ui-sheet .sy-mi.is-danger,.ui-sheet .sy-mi.is-danger svg{color:var(--neg)}",
+  ".sy-sep{height:1px;margin:5px 8px;background:var(--line)}",
+  ".sy-search{align-items:flex-start!important;padding-top:13vh!important}",
+  ".sy-search-in{display:flex;align-items:center;gap:12px;padding:6px 12px 6px 20px;color:var(--muted)}",
+  ".sy-search-in input{flex:1;min-width:0;height:52px;border:none;background:none;color:var(--text);font-family:var(--font);outline:none}",
+  "#root .sy-search-in input{font-size:17px!important}",
+  ".sy-results{padding:6px;border-top:1px solid var(--line);overflow:auto}",
+  ".sy-results button{display:flex;align-items:center;gap:13px;width:100%;min-height:52px;padding:8px 14px;border:none;border-radius:12px;background:transparent;color:var(--text);font-size:15px;text-align:left;cursor:pointer}",
+  ".sy-results button:hover{background:var(--hover)}",
+  ".sy-results i{flex-shrink:0;width:11px;height:11px;border-radius:50%}",
+  ".sy-results span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+  ".sy-results small{display:block;margin-top:2px;font-size:13px;color:var(--faint);overflow:hidden;text-overflow:ellipsis}",
+  ".sy-results p{padding:22px;text-align:center;color:var(--faint);font-size:14.5px}",
+  ".sy-panel{width:min(980px,100%)!important;height:min(760px,88vh);max-height:none!important;user-select:text}",
+  ".sy-ph{display:flex;align-items:center;gap:14px;padding:20px 18px 14px 24px}",
+  ".sy-ph-ic{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:46px;height:46px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--pc) 65%,transparent);background:color-mix(in srgb,var(--pc) 22%,transparent)}",
+  ".sy-ph>div{flex:1;min-width:0}",
+  ".sy-ph h2{font-size:22px;font-weight:400;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+  ".sy-ph p{margin-top:3px;font-size:14px;color:var(--muted)}",
+  ".sy-tabs{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 24px 16px}",
+  ".sy-tabs .ui-seg{max-width:100%;overflow-x:auto;scrollbar-width:none}",
+  ".sy-tabs .ui-seg button{flex-shrink:0}",
+  ".sy-find{display:flex;align-items:center;gap:9px;flex:0 1 250px;min-width:0;height:42px;padding:0 14px;border:1px solid var(--line-2);border-radius:999px;color:var(--faint)}",
+  ".sy-find input{flex:1;min-width:0;border:none;background:none;color:var(--text);font-family:var(--font);outline:none}",
+  "#root .sy-find input{font-size:14.5px}",
+  ".sy-pb{flex:1;min-height:0;overflow:auto;padding:4px 24px 26px}",
+  ".sy-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}",
+  ".sy-card{min-width:0;padding:18px;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--card)}",
+  ".sy-card.is-wide{grid-column:1/-1}",
+  ".sy-card h3,.sy-h3{margin-bottom:12px;font-size:17px;font-weight:400}",
+  ".sy-h3{display:flex;align-items:center;gap:10px;margin:24px 0 8px}",
+  ".sy-h3 svg{color:var(--muted)}",
+  ".sy-h3 span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+  ".sy-acts{display:grid;grid-template-columns:1fr 1fr;gap:9px}",
+  ".sy-acts button{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:18px;min-height:88px;padding:14px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--inset);color:var(--text);font-size:14.5px;text-align:left;cursor:pointer}",
+  ".sy-acts button:hover{border-color:var(--line-2);background:var(--raise)}",
+  ".sy-acts svg{color:var(--muted)}",
+  ".sy-area{display:block;width:100%;min-height:185px;resize:vertical;line-height:1.65}",
+  ".sy-area.is-big{min-height:min(420px,48vh)}",
+  "#root .sy-area{padding:14px;font-size:15.5px}",
+  ".sy-none{padding:14px 0;color:var(--faint);font-size:14.5px;line-height:1.5}",
+  ".sy-drop{display:flex;align-items:center;justify-content:center;gap:14px;width:100%;min-height:96px;margin-bottom:10px;padding:16px;border:1.5px dashed var(--line-2);border-radius:var(--radius-lg);background:transparent;color:var(--text);font-size:15px;text-align:left;cursor:pointer}",
+  ".sy-drop small{display:block;margin-top:2px;font-size:13.5px;color:var(--faint)}",
+  ".sy-drop svg{color:var(--muted)}",
+  ".sy-drop:hover,.sy-drop.is-over{border-color:var(--mc);background:rgba(215,139,247,.07)}",
+  ".sy-line{display:flex;align-items:center;gap:12px;min-height:58px;border-top:1px solid var(--line)}",
+  ".sy-line:first-child{border-top:none}",
+  ".sy-line>a,.sy-line>div{flex:1;min-width:0;color:var(--text);font-size:15px;text-decoration:none}",
+  ".sy-line p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+  ".sy-line a:hover p{text-decoration:underline;text-underline-offset:3px}",
+  ".sy-line small{display:block;margin-top:1px;font-size:13px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+  ".sy-line.is-done p{color:var(--faint);text-decoration:line-through}",
+  ".sy-th{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:40px;height:40px;border-radius:11px;background:rgba(255,255,255,.06);color:var(--muted);object-fit:cover}",
+  ".sy-star.is-on{color:var(--warn)}",
+  ".sy-star.is-on svg path{fill:currentColor}",
+  ".sy-check{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:22px;height:22px;min-height:0;padding:0;border:1.5px solid rgba(255,255,255,.28);border-radius:50%;background:transparent;color:var(--on-lime);cursor:pointer}",
+  ".sy-check.is-on{border-color:var(--lime);background:var(--lime)}",
+  ".sy-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}",
+  ".sy-row .ui-in{flex:1;min-width:150px;min-height:42px}",
+  ".sy-form{display:grid;gap:9px;margin:0 0 14px;padding:16px;border:1px solid var(--line-2);border-radius:var(--radius-lg)}",
+  ".sy-status{margin:0 24px 12px;font-size:14px;color:var(--muted)}",
+  "@media(max-width:1199px){.sy-tools{right:16px}.sy-help{right:16px}.sy-check{width:26px;height:26px}}",
+  "@media(max-width:719px){.sy-tools{top:0;left:16px;right:16px;justify-content:space-between}.sy-tools button{width:42px;height:42px}.sy-help{left:16px;width:auto}.sy-panel{width:100%!important;height:calc(100dvh - 24px)}.sy-ph{padding:16px 12px 12px 18px}.sy-ph h2{font-size:20px}.sy-tabs{flex-direction:column;align-items:stretch;padding:0 16px 12px}.sy-tabs .ui-seg button{flex:1 0 auto;padding:0 12px}.sy-find{flex:0 0 44px}.sy-pb{padding:2px 16px 24px}.sy-cols{grid-template-columns:minmax(0,1fr)}.sy-status{margin:0 18px 12px}}",
+].join("");
+
 // ═══ Connection Line ═══
 function ConnLine(props) {
   var path = bez(props.x1, props.y1, props.x2, props.y2);
   return (
     <g>
-      <path d={path} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="1.2"/>
+      <path d={path} fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="1.5"/>
       <path d={path} fill="none" stroke="transparent" strokeWidth="22" style={{cursor:"pointer"}} onContextMenu={props.onCtx}/>
     </g>
   );
@@ -134,21 +231,21 @@ function ConnLine(props) {
 // ═══ Node Circle ═══
 function NodeCircle(props) {
   var node = props.node, isSel = props.isSel, isConn = props.isConn;
-  var hasHid = props.hasHid, editId = props.editId;
+  var editing = props.editId === node.id;
   var mobile = !!props.mobile;
 
-  var r = node.isChild ? 28 : 40;
-  var c = node.color;
-  var editing = editId === node.id;
+  var r = node.isChild ? 36 : 48;
+  var c = tint(node.color);
   var iref = useRef(null);
   var labS = useState(node.label); var lab = labS[0], setLab = labS[1];
   var lpRef = useRef(null);
   var movedRef = useRef(false);
   var fc = (node.files ? node.files.length : 0) + (node.links ? node.links.length : 0);
 
-  // Multi-line label
-  var maxChars = node.isChild ? 8 : 12;
-  var lines = wrapLabel(node.label, maxChars);
+  var lines = wrapLabel(node.label, node.isChild ? 9 : 12);
+  var longest = Math.max.apply(null, lines.map(function(l) { return l.length; }));
+  var size = clamp((r * 2 - 14) / (longest * 0.54), 9, node.isChild ? 12.5 : 14.5);
+  var lineH = size * 1.2;
 
   useEffect(function() { setLab(node.label); }, [node.label]);
   useEffect(function() { if (editing && iref.current) { iref.current.focus(); iref.current.select(); } }, [editing]);
@@ -169,73 +266,45 @@ function NodeCircle(props) {
       onPointerUp={function(e) { if (lpRef.current) clearTimeout(lpRef.current); if (!movedRef.current && !editing) props.onTap(e, node.id); }}
       onContextMenu={function(e) { props.onCtx(e, node.id); }}
     >
-      <circle cx={node.x} cy={node.y} r={r+3} fill="none" stroke={isSel?"rgba(255,255,255,0.14)":"rgba(255,255,255,0.05)"} strokeWidth={isSel?1.2:0.5}
-        strokeDasharray={isConn?"5 3":"none"}>
-        {isConn && <animate attributeName="stroke-dashoffset" from="0" to="-16" dur="1s" repeatCount="indefinite"/>}
-      </circle>
-      <circle cx={node.x} cy={node.y} r={r} fill="#141416" stroke={isSel?"rgba(255,255,255,0.14)":"rgba(255,255,255,0.07)"} strokeWidth={isSel?1.4:1}
-        style={{transition:"all 0.3s ease"}}/>
-      <circle cx={node.x} cy={node.y} r={r-1} fill={c} opacity={isSel?0.12:0.07}/>
+      {(isSel || isConn) && (
+        <circle cx={node.x} cy={node.y} r={r+6} fill="none" stroke={c} strokeOpacity={isConn ? 1 : 0.45} strokeWidth="1.5" strokeDasharray={isConn?"6 5":undefined}>
+          {isConn && <animate attributeName="stroke-dashoffset" from="0" to="-22" dur="1s" repeatCount="indefinite"/>}
+        </circle>
+      )}
+      <circle cx={node.x} cy={node.y} r={r} fill="#191A1D"/>
+      <circle className="sy-node" cx={node.x} cy={node.y} r={r} fill={c} fillOpacity={isSel ? 0.3 : 0.2} stroke={c} strokeOpacity={isSel ? 1 : 0.6} strokeWidth="1.5"/>
       {editing ? (
-        <foreignObject x={node.x-(mobile?85:65)} y={node.y-(mobile?20:14)} width={mobile?170:130} height={mobile?42:28}>
-          <input ref={iref} value={lab} onChange={function(e){setLab(e.target.value);}}
+        <foreignObject x={node.x-80} y={node.y-20} width={160} height={40}>
+          <input ref={iref} className="sy-name" value={lab} aria-label="Nome do nó" onChange={function(e){setLab(e.target.value);}}
             onBlur={function(){props.onCommit(node.id,lab);}}
-            onKeyDown={function(e){if(e.key==="Enter")props.onCommit(node.id,lab);if(e.key==="Escape")props.onCommit(node.id,node.label);}}
-            style={{width:"100%",height:"100%",background:"#0E0E10",border:"1px solid rgba(255,255,255,0.14)",borderRadius:mobile?12:8,color:"#EDEDEF",fontSize:mobile?16:11,textAlign:"center",padding:mobile?"7px 10px":"5px 8px",fontFamily:"'Manrope',sans-serif",outline:"none"}}/>
+            onKeyDown={function(e){if(e.key==="Enter")props.onCommit(node.id,lab);if(e.key==="Escape")props.onCommit(node.id,node.label);}}/>
         </foreignObject>
       ) : (
-        <text x={node.x} textAnchor="middle" fill={isSel?"#EDEDEF":"#A0A0A8"} fontSize={node.isChild?9:11}
-          fontFamily="'Manrope',sans-serif" fontWeight="500" style={{pointerEvents:"none",userSelect:"none"}}>
+        <text textAnchor="middle" fill="#F3F3F5" fontSize={size} fontFamily="var(--font)" fontWeight="450" style={{pointerEvents:"none",userSelect:"none"}}>
           {lines.map(function(line, i) {
-            var totalH = lines.length * (node.isChild ? 11 : 13);
-            var startY = node.y - totalH / 2 + (node.isChild ? 7 : 8);
-            return <tspan key={i} x={node.x} y={startY + i * (node.isChild ? 11 : 13)}>{line}</tspan>;
+            return <tspan key={i} x={node.x} y={node.y + size * 0.35 + (i - (lines.length - 1) / 2) * lineH}>{line}</tspan>;
           })}
         </text>
       )}
       {fc > 0 && (
-        <g>
-          <circle cx={node.x+r*0.62} cy={node.y-r*0.62} r={8} fill="#141416" stroke="rgba(255,255,255,0.14)" strokeWidth="0.8"/>
-          <text x={node.x+r*0.62} y={node.y-r*0.62+0.5} textAnchor="middle" dominantBaseline="central" fill="#A0A0A8" fontSize="7" fontFamily="'Manrope',sans-serif" fontWeight="600">{fc}</text>
+        <g style={{pointerEvents:"none"}}>
+          <circle cx={node.x+r*0.72} cy={node.y-r*0.72} r={11} fill="#F3F3F5" stroke="#111214" strokeWidth="3"/>
+          <text x={node.x+r*0.72} y={node.y-r*0.72+0.5} textAnchor="middle" dominantBaseline="central" fill="#111214" fontSize="11" fontFamily="var(--font)" fontWeight="550">{fc}</text>
         </g>
       )}
-      {node.notes && node.notes.length > 0 && <circle cx={node.x-r*0.62} cy={node.y-r*0.62} r={4} fill={c} opacity="0.72"/>}
-      {hasHid && (
-        <g>
-          <circle cx={node.x} cy={node.y+r+14} r={10} fill="#141416" stroke="rgba(255,255,255,0.14)" strokeWidth="1" strokeDasharray="4 2.5"/>
-          <text x={node.x} y={node.y+r+15} textAnchor="middle" dominantBaseline="central" fill="#A0A0A8" fontSize="10" fontFamily="'Manrope',sans-serif">{"\u2026"}</text>
+      {node.notes && node.notes.length > 0 && <circle cx={node.x-r*0.72} cy={node.y-r*0.72} r={6} fill={c} stroke="#111214" strokeWidth="3"/>}
+      {props.hasHid && (
+        <g style={{pointerEvents:"none"}}>
+          <circle cx={node.x} cy={node.y+r} r={11} fill="#2A2B30" stroke="#111214" strokeWidth="3"/>
+          <path d={"M"+(node.x-4)+" "+(node.y+r)+"h8M"+node.x+" "+(node.y+r-4)+"v8"} stroke="#F3F3F5" strokeWidth="1.6" strokeLinecap="round"/>
         </g>
       )}
     </g>
   );
 }
 
-// ═══ Toolbar Button ═══
-function TBtn(props) {
-  var hS = useState(false); var hov = hS[0], setHov = hS[1];
-  var sz = props.small ? 42 : 40;
-  return (
-    <button onClick={props.onClick} title={props.title}
-      onMouseEnter={function(){setHov(true);}} onMouseLeave={function(){setHov(false);}}
-      style={{width:sz,height:sz,borderRadius:props.small?10:12,border:"1px solid "+(props.active||hov?"rgba(255,255,255,0.14)":"rgba(255,255,255,0.07)"),background:props.active?"#1A1A1D":hov?"#1A1A1D":"#141416",color:props.active||hov?"#EDEDEF":"#6E6E76",fontSize:props.small?13:16,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",transition:"all 0.2s",flexShrink:0,fontFamily:"'Manrope',sans-serif"}}>
-      {props.children}
-    </button>
-  );
-}
-
-function mobileActionStyle(color) {
-  return {
-    minHeight: 48,
-    borderRadius: 12,
-    border: "1px solid rgba(255,255,255,0.07)",
-    background: "#1A1A1D",
-    color: color === "#ffffff" ? "#6E6E76" : "#EDEDEF",
-    fontSize: 12,
-    padding: "8px 2px",
-    whiteSpace: "nowrap",
-    fontFamily: "'Manrope',sans-serif",
-    cursor: "pointer",
-  };
+function ToolBtn(props) {
+  return <button type="button" className={(props.active ? "is-on" : "") + (props.className ? " " + props.className : "")} title={props.title} aria-label={props.title} aria-pressed={props.active} onClick={props.onClick}>{props.children}</button>;
 }
 
 // ═══ Context Menu ═══
@@ -248,26 +317,22 @@ function CtxMenu(props) {
     setPos({x:clamp(props.x,8,window.innerWidth-r.width-8),y:clamp(props.y,8,window.innerHeight-r.height-8)});
   }, [props.x, props.y]);
 
-  return (
-    <div ref={ref} data-no-canvas-zoom style={props.mobile ? {position:"fixed",left:12,right:12,bottom:12,zIndex:96,background:"#141416",border:"1px solid rgba(255,255,255,0.07)",borderRadius:22,padding:10,boxShadow:"0 16px 48px rgba(0,0,0,0.55)",animation:"slideUp 0.18s cubic-bezier(0.2,0,0,1)"} : {position:"fixed",left:pos.x,top:pos.y,zIndex:60,background:"#141416",border:"1px solid rgba(255,255,255,0.07)",borderRadius:16,padding:8,boxShadow:"0 16px 48px rgba(0,0,0,0.55)",minWidth:190,animation:"ctxIn 0.15s cubic-bezier(0.2,0,0,1)"}}
-      onClick={function(e){e.stopPropagation();}} onContextMenu={function(e){e.preventDefault();}}>
-      {props.items.map(function(it,i) {
-        if (it.sep) return <div key={i} style={{height:1,background:"rgba(255,255,255,0.07)",margin:"5px 12px"}}/>;
-        return (
-          <button key={i} onClick={function(){it.action();props.onClose();}}
-            style={{display:"flex",alignItems:"center",gap:11,width:"100%",padding:props.mobile?"14px 15px":"11px 14px",
-              background:it.hl?"#1A1A1D":"transparent",
-              border:it.hl?"1px solid rgba(255,255,255,0.07)":"1px solid transparent",
-              borderRadius:12,color:it.danger?"#C08C8C":it.hl?"#EDEDEF":"#A0A0A8",
-              fontSize:props.mobile?15:13,fontFamily:"'Manrope',sans-serif",fontWeight:it.hl?500:400,textAlign:"left",cursor:"pointer",transition:"all 0.15s"}}
-            onMouseEnter={function(e){if(!it.hl)e.currentTarget.style.background="#1A1A1D";}}
-            onMouseLeave={function(e){e.currentTarget.style.background=it.hl?"#1A1A1D":"transparent";}}>
-            <span style={{fontSize:15,width:22,textAlign:"center"}}>{it.icon}</span>
-            <span>{it.label}</span>
-          </button>
-        );
-      })}
+  var items = props.items.map(function(it, i) {
+    if (it.sep) return <div key={i} className="sy-sep"/>;
+    return <button key={i} type="button" className={"sy-mi" + (it.danger ? " is-danger" : "")} onClick={function(){it.action();props.onClose();}}>{it.icon}{it.label}</button>;
+  });
+  function block(e) { e.preventDefault(); props.onClose(); }
+
+  if (props.mobile) return (
+    <div className="ui-sheet-bg" data-no-canvas-zoom onClick={props.onClose} onContextMenu={block}>
+      <div className="ui-sheet" onClick={function(e){e.stopPropagation();}}><div className="ui-sheet-body" style={{paddingTop:12}}>{items}</div></div>
     </div>
+  );
+  return (
+    <>
+      <div style={{position:"fixed",inset:0,zIndex:55}} onClick={props.onClose} onContextMenu={block}/>
+      <div ref={ref} className="sy-menu" data-no-canvas-zoom style={{left:pos.x,top:pos.y}} onContextMenu={function(e){e.preventDefault();}}>{items}</div>
+    </>
   );
 }
 
@@ -278,46 +343,33 @@ function SearchBar(props) {
   useEffect(function() { if (ref.current) ref.current.focus(); }, []);
 
   var results = useMemo(function() {
-    if (!q.trim()) return [];
-    var lq = q.toLowerCase();
+    var lq = q.trim().toLowerCase();
     return props.nodes.filter(function(n) {
-      return (n.label && n.label.toLowerCase().indexOf(lq) >= 0) || (n.notes && n.notes.toLowerCase().indexOf(lq) >= 0);
+      return !lq || (n.label && n.label.toLowerCase().indexOf(lq) >= 0) || (n.notes && n.notes.toLowerCase().indexOf(lq) >= 0);
     }).slice(0, 8);
   }, [q, props.nodes]);
 
+  function pick(id) { props.onSelect(id); props.onClose(); }
+
   return (
-    <div style={{position:"fixed",top:0,left:0,right:0,bottom:0,zIndex:70,background:"rgba(0,0,0,0.7)",display:"flex",alignItems:"flex-start",justifyContent:"center",paddingTop:"15vh"}} onClick={props.onClose} data-no-canvas-zoom>
-      <div style={{width:"min(500px,90vw)",background:"#141416",border:"1px solid rgba(255,255,255,0.07)",borderRadius:20,overflow:"hidden",boxShadow:"0 16px 48px rgba(0,0,0,0.55)",animation:"searchIn 0.2s cubic-bezier(0.2,0,0,1)"}} onClick={function(e){e.stopPropagation();}}>
-        <div style={{display:"flex",alignItems:"center",padding:"16px 20px",gap:12,borderBottom:"1px solid rgba(255,255,255,0.07)"}}>
-          <span style={{fontSize:16,color:"#6E6E76"}}>&#128269;</span>
-          <input ref={ref} value={q} onChange={function(e){setQ(e.target.value);}} placeholder="Procurar sinapses..."
-            style={{flex:1,background:"none",border:"none",color:"#EDEDEF",fontSize:15,fontFamily:"'Manrope',sans-serif",outline:"none"}}/>
-          <button onClick={props.onClose} style={{background:"#1A1A1D",border:"1px solid rgba(255,255,255,0.07)",borderRadius:8,color:"#6E6E76",fontSize:10,padding:"4px 8px",cursor:"pointer",fontFamily:"'Manrope',sans-serif"}}>ESC</button>
+    <div className="ui-sheet-bg sy-search" onClick={props.onClose} data-no-canvas-zoom>
+      <div className="ui-sheet" role="dialog" aria-label="Procurar no mapa" onClick={function(e){e.stopPropagation();}}>
+        <div className="sy-search-in">
+          <SearchIcon size={19}/>
+          <input ref={ref} value={q} onChange={function(e){setQ(e.target.value);}} onKeyDown={function(e){if(e.key==="Enter"&&results[0])pick(results[0].id);}} placeholder="Procurar no mapa" aria-label="Procurar no mapa"/>
+          <button type="button" className="ui-x" aria-label="Fechar" onClick={props.onClose}><CloseIcon size={18}/></button>
         </div>
-        {results.length > 0 && (
-          <div data-scrollable style={{maxHeight:320,overflow:"auto",padding:8}}>
-            {results.map(function(n) {
-              return (
-                <button key={n.id} onClick={function(){props.onSelect(n.id);props.onClose();}}
-                  style={{display:"flex",alignItems:"center",gap:12,width:"100%",padding:"12px 14px",background:"transparent",border:"none",borderRadius:12,cursor:"pointer",transition:"background 0.15s",textAlign:"left"}}
-                  onMouseEnter={function(e){e.currentTarget.style.background="#1A1A1D";}}
-                  onMouseLeave={function(e){e.currentTarget.style.background="transparent";}}>
-                  <div style={{width:8,height:8,borderRadius:"50%",background:n.color,opacity:0.7,flexShrink:0}}/>
-                  <div style={{minWidth:0,flex:1}}>
-                    <p style={{fontSize:13,color:"#EDEDEF",fontFamily:"'Manrope',sans-serif",fontWeight:500,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",margin:0}}>{n.label||"Sem nome"}</p>
-                    {n.notes && n.notes.length > 0 && <p style={{fontSize:11,color:"#6E6E76",marginTop:2,fontFamily:"'Manrope',sans-serif",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",margin:0}}>{n.notes.slice(0,60)}</p>}
-                  </div>
-                  <span style={{marginLeft:"auto",fontSize:10,color:"#6E6E76",fontFamily:"'Manrope',sans-serif",flexShrink:0}}>{n.isChild?"filho":"raiz"}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-        {q.length > 0 && results.length === 0 && (
-          <div style={{padding:"24px 20px",textAlign:"center"}}>
-            <p style={{fontSize:12,color:"#6E6E76",fontFamily:"'Manrope',sans-serif",margin:0}}>Nenhuma sinapse encontrada</p>
-          </div>
-        )}
+        <div className="sy-results" data-scrollable>
+          {results.map(function(n) {
+            return (
+              <button key={n.id} type="button" onClick={function(){pick(n.id);}}>
+                <i style={{background:tint(n.color)}}/>
+                <span>{n.label||"Sem nome"}{n.notes ? <small>{n.notes.slice(0,80)}</small> : null}</span>
+              </button>
+            );
+          })}
+          {results.length === 0 ? <p>{q ? "Nenhum nó com esse nome." : "O mapa ainda está vazio."}</p> : null}
+        </div>
       </div>
     </div>
   );
@@ -349,7 +401,6 @@ function DocPanel(props) {
   var linkedWishlist = node.linkedWishlist || [];
   var linkedExpenses = node.linkedExpenses || [];
   var isMobile = device === "mobile";
-  var isTablet = device === "tablet";
   function sync(patch) { props.onUpdate(Object.assign({}, node, patch)); }
 
   useEffect(function() {
@@ -402,7 +453,7 @@ function DocPanel(props) {
       setTimeout(function() { setUploadStatus(""); }, 4000);
     }
     if (!valid.length) return;
-    setUploadStatus("A enviar " + valid.length + " ficheiro(s)...");
+    setUploadStatus("A enviar " + valid.length + " ficheiro" + (valid.length > 1 ? "s" : ""));
     var ownerId = (props.projectId || "local") + ":" + node.id;
     var now = Date.now();
     var uploaded = await Promise.all(valid.map(function(f) {
@@ -414,7 +465,7 @@ function DocPanel(props) {
       return;
     }
     var localOnly = uploaded.some(function(f) { return f.localOnly; });
-    setUploadStatus(localOnly ? "Guardado localmente (verifica login Supabase)" : "Ficheiros guardados");
+    setUploadStatus(localOnly ? "Guardado só neste aparelho. Entra na conta para sincronizar." : "Ficheiros guardados");
     setTimeout(function() { setUploadStatus(""); }, 2800);
     var added = uploaded.map(function(f, i) {
       return Object.assign({}, attachmentsStore.stripFileForSave(f), {
@@ -475,7 +526,7 @@ function DocPanel(props) {
     if (!notes.trim()) return;
     var target = journalSpaceId || (journalSpaces[0] && journalSpaces[0].id);
     if (!target) return;
-    setJournalStatus("A enviar...");
+    setJournalStatus("A enviar");
     await journalStore.appendBlock(target, "text", notes.trim().replace(/\n/g, "<br>"), {
       source_type: "synapse",
       source_id: node.id,
@@ -484,7 +535,7 @@ function DocPanel(props) {
       synapse_label: node.label || "Sem nome",
       created_from: "quick_note",
     });
-    setJournalStatus("Enviado para Notas");
+    setJournalStatus("Enviado");
     setTimeout(function(){ setJournalStatus(""); }, 2200);
   }
 
@@ -492,206 +543,177 @@ function DocPanel(props) {
   var visibleFiles = files.filter(function(f){ return !lq || f.name.toLowerCase().indexOf(lq)>=0; });
   var visibleLinks = links.filter(function(l){ return !lq || (l.title||"").toLowerCase().indexOf(lq)>=0 || (l.url||"").toLowerCase().indexOf(lq)>=0; });
   var unfiledFiles = sortDocsRecent(visibleFiles.filter(function(f){return !f.folderId;}));
-  var allFilesSorted = sortDocsRecent(visibleFiles);
   var quick = pinned.map(function(p) {
     return files.find(function(f){return f.id===p.id;}) || links.find(function(l){return l.id===p.id;}) || null;
   }).filter(Boolean);
   var nodeTasks = tasks.filter(function(t){return t.synapse_node_id===node.id;});
 
-  function actionButton(label, icon, onClick, strong) {
-    return <button onClick={onClick} style={{border:"1px solid "+(strong?"rgba(255,255,255,0.14)":"rgba(255,255,255,0.07)"),background:strong?"#1A1A1D":"#141416",color:strong?"#EDEDEF":"#A0A0A8",borderRadius:12,padding:"10px 12px",minHeight:isMobile?44:0,fontSize:12,fontFamily:"'Manrope',sans-serif",cursor:"pointer",display:"flex",alignItems:"center",gap:8,justifyContent:"center"}}><span>{icon}</span>{label}</button>;
+  function starBtn(item, on) {
+    return <button type="button" className={"ui-x sy-star" + (on ? " is-on" : "")} aria-pressed={!!on} title="Favorito" aria-label={"Favorito " + item.name} onClick={function(){togglePin(item);}}><StarIcon size={17}/></button>;
   }
-  function tabBtn(key, icon, label, count) {
-    var active = tab === key;
-    return <button onClick={function(){setTab(key);}} style={{border:"1px solid "+(active?"rgba(255,255,255,0.14)":"rgba(255,255,255,0.07)"),background:active?"#1A1A1D":"#141416",color:active?"#EDEDEF":"#6E6E76",borderRadius:14,padding:isMobile?"10px 6px":"10px 14px",minHeight:isMobile?44:0,fontSize:isMobile?10:11,fontFamily:"'Manrope',sans-serif",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:4,whiteSpace:"nowrap",overflow:"hidden",minWidth:0}}><span style={{fontSize:14,flexShrink:0}}>{icon}</span><span style={{overflow:"hidden",textOverflow:"ellipsis"}}>{label}</span><span style={{opacity:0.45,flexShrink:0}}>{count}</span></button>;
-  }
-  function emptyState(icon, text) {
-    return <div style={{minHeight:170,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:12,textAlign:"center",border:"1px dashed rgba(255,255,255,0.07)",borderRadius:18,background:"#141416"}}><div style={{width:58,height:58,borderRadius:20,background:"#1A1A1D",display:"flex",alignItems:"center",justifyContent:"center",fontSize:26}}>{icon}</div><p style={{fontSize:13,color:"#6E6E76",lineHeight:1.6,margin:0}}>{text}</p></div>;
-  }
-  function fileCard(f, compact) {
+  function fileRow(f) {
     var isPinned = pinned.find(function(p){return p.id===f.id;});
+    var kind = f.type === "image" ? "Imagem" : f.type === "pdf" ? "PDF" : "Documento";
+    var when = f.ts ? new Date(f.ts).toLocaleString("pt-PT", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "";
     return (
-      <div key={f.id} style={{borderRadius:16,overflow:"hidden",border:"1px solid rgba(255,255,255,0.07)",background:"#141416"}}>
-        {f.type==="image" ? <img src={f.url||f.data} alt={f.name} style={{width:"100%",height:compact?70:118,objectFit:"cover",display:"block"}}/> : <div style={{height:compact?70:118,display:"flex",alignItems:"center",justifyContent:"center",background:"#1A1A1D",fontSize:32}}>{f.type==="pdf"?"PDF":"📄"}</div>}
-        <div style={{padding:"10px 12px",display:"flex",alignItems:"center",gap:8}}>
-          <a href={f.url||f.data} target="_blank" rel="noopener noreferrer" download={f.name} style={{flex:1,minWidth:0,color:"#A0A0A8",fontSize:11.5,textDecoration:"none",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{f.name}</a>
-          <button onClick={function(){togglePin(f);}} title="Favorito" style={{background:"none",border:"none",fontSize:13,cursor:"pointer",color:isPinned?"#C4A57C":"#6E6E76"}}>&#9733;</button>
-          <button onClick={function(){rmFile(f.id);}} title="Apagar" style={{background:"none",border:"none",fontSize:12,cursor:"pointer",color:"#6E6E76"}}>&#10005;</button>
-        </div>
+      <div key={f.id} className={"sy-line" + (isDocRecent(f) ? " doc-recent-row" : "")}>
+        {f.type==="image" ? <img className="sy-th" src={f.url||f.data} alt=""/> : <span className="sy-th"><FileIcon size={19}/></span>}
+        <a href={f.url||f.data} target="_blank" rel="noopener noreferrer" download={f.name}><p>{f.name}</p><small>{kind}{when ? ", " + when : ""}</small></a>
+        {isDocRecent(f) && !isMobile ? <span className="ui-pill is-lime">Novo</span> : null}
+        {starBtn(f, isPinned)}
+        <button type="button" className="ui-x is-del" aria-label={"Apagar " + f.name} title="Apagar" onClick={function(){rmFile(f.id);}}><TrashIcon size={16}/></button>
       </div>
     );
   }
-  function fileTableRow(f) {
-    var isPinned = pinned.find(function(p){return p.id===f.id;});
-    var recent = isDocRecent(f);
-    var kind = f.type === "image" ? "Imagem" : f.type === "pdf" ? "PDF" : "Doc";
-    var when = f.ts ? new Date(f.ts).toLocaleString("pt-PT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
-    return (
-      <div key={f.id} className={recent ? "doc-recent-row" : ""} style={{display:"grid",gridTemplateColumns:isMobile?"1fr auto":"minmax(0,1fr) 90px 110px auto",gap:10,alignItems:"center",padding:"12px 14px",borderRadius:14,border:"1px solid "+(recent?"rgba(196,165,124,0.28)":"rgba(255,255,255,0.07)"),background:recent?"rgba(196,165,124,0.06)":"#141416",transition:"border-color .35s ease, background .35s ease"}}>
-        <div style={{minWidth:0,display:"flex",alignItems:"center",gap:10}}>
-          <span style={{fontSize:10,fontFamily:"'Manrope',sans-serif",color:"#6E6E76",flexShrink:0}}>{kind}</span>
-          <a href={f.url||f.data} target="_blank" rel="noopener noreferrer" download={f.name} style={{color:"#EDEDEF",fontSize:13,textDecoration:"none",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",minWidth:0,flex:1}}>{f.name}</a>
-          {recent ? <span style={{fontSize:9,padding:"2px 7px",borderRadius:999,background:"rgba(196,165,124,0.12)",color:"#C4A57C",fontFamily:"'Manrope',sans-serif",flexShrink:0}}>Recente</span> : null}
-        </div>
-        {!isMobile && <span style={{fontSize:10,color:"#6E6E76",fontFamily:"'Manrope',sans-serif"}}>{when}</span>}
-        {!isMobile && <span style={{fontSize:10,color:"#6E6E76"}}>{f.folderId ? "Pasta" : "Geral"}</span>}
-        <div style={{display:"flex",gap:4,justifyContent:"flex-end",flexShrink:0}}>
-          <button onClick={function(){togglePin(f);}} style={{background:"none",border:"none",fontSize:16,cursor:"pointer",color:isPinned?"#C4A57C":"#6E6E76",width:isMobile?44:32,height:isMobile?44:32}}>&#9733;</button>
-          <button onClick={function(){rmFile(f.id);}} style={{background:"none",border:"none",fontSize:14,cursor:"pointer",color:"#6E6E76",width:isMobile?44:32,height:isMobile?44:32}}>&#10005;</button>
-        </div>
-      </div>
-    );
-  }
-  function filesTable(list, emptyText) {
-    if (!list.length) return emptyState("📄", emptyText);
-    return <div style={{display:"flex",flexDirection:"column",gap:8}}>{list.map(fileTableRow)}</div>;
-  }
-  function linkCard(l) {
+  function linkRow(l) {
     var isPinned = pinned.find(function(p){return p.id===l.id;});
     return (
-      <div key={l.id} style={{display:"flex",alignItems:"center",gap:12,padding:"12px 14px",borderRadius:14,border:"1px solid rgba(255,255,255,0.07)",background:"#141416"}}>
-        <div style={{width:34,height:34,borderRadius:12,background:"#1A1A1D",display:"flex",alignItems:"center",justifyContent:"center",color:"#A0A0A8"}}>&#128279;</div>
-        <a href={l.url} target="_blank" rel="noopener noreferrer" style={{flex:1,minWidth:0,textDecoration:"none"}}><p style={{margin:0,color:"#EDEDEF",fontSize:13,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{l.title}</p><p style={{margin:"2px 0 0",color:"#6E6E76",fontSize:10,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{l.url}</p></a>
-        <button onClick={function(){togglePin({id:l.id,type:"link",name:l.title});}} style={{background:"none",border:"none",fontSize:13,cursor:"pointer",color:isPinned?"#C4A57C":"#6E6E76"}}>&#9733;</button>
-        <button onClick={function(){rmLink(l.id);}} style={{background:"none",border:"none",fontSize:12,cursor:"pointer",color:"#6E6E76"}}>&#10005;</button>
+      <div key={l.id} className="sy-line">
+        <span className="sy-th"><LinkIcon size={19}/></span>
+        <a href={l.url} target="_blank" rel="noopener noreferrer"><p>{l.title}</p><small>{l.url}</small></a>
+        {starBtn({id:l.id,type:"link",name:l.title}, isPinned)}
+        <button type="button" className="ui-x is-del" aria-label={"Apagar " + l.title} title="Apagar" onClick={function(){rmLink(l.id);}}><TrashIcon size={16}/></button>
       </div>
     );
   }
+  function linkedRow(key, label, sub, onRemove) {
+    return <div key={key} className="sy-line"><div><p>{label}</p><small>{sub}</small></div><button type="button" className="ui-x" aria-label={"Desligar " + label} onClick={onRemove}><CloseIcon size={16}/></button></div>;
+  }
 
+  var c = tint(node.color);
   return (
-    <div data-no-canvas-zoom onClick={props.onClose} style={{position:"fixed",inset:0,zIndex:160,background:"rgba(0,0,0,0.8)",display:"flex",alignItems:isMobile?"stretch":"center",justifyContent:"center",padding:isMobile?0:(isTablet?14:22)}}>
-      <div onClick={function(e){e.stopPropagation();}} style={{width:isMobile?"100%":(isTablet?"95vw":"min(1060px,92vw)"),height:isMobile?"100%":(isTablet?"90vh":"min(760px,86vh)"),maxHeight:isMobile?"100dvh":undefined,borderRadius:isMobile?0:28,overflow:"hidden",border:isMobile?"none":"1px solid rgba(255,255,255,0.07)",background:"#0E0E10",boxShadow:"0 16px 48px rgba(0,0,0,0.55)",display:"flex",flexDirection:"column",animation:"searchIn 0.22s cubic-bezier(0.2,0,0,1)",paddingTop:isMobile?"env(safe-area-inset-top)":0,paddingBottom:isMobile?"env(safe-area-inset-bottom)":0}}>
-        <div style={{padding:isMobile?"18px 16px":"24px 26px 20px",background:"#0E0E10",borderBottom:"1px solid rgba(255,255,255,0.07)"}}>
-          <div style={{display:"flex",alignItems:"flex-start",gap:16}}>
-            <div style={{width:54,height:54,borderRadius:20,background:"#1A1A1D",border:"1px solid rgba(255,255,255,0.07)",display:"flex",alignItems:"center",justifyContent:"center",color:"#A0A0A8",fontSize:23,flexShrink:0}}>&#10022;</div>
-            <div style={{flex:1,minWidth:0}}>
-              <p style={{margin:"0 0 4px",fontSize:10,fontFamily:"'Manrope',sans-serif",letterSpacing:2,color:"#6E6E76"}}>SINAPSE HUB</p>
-              <h2 style={{margin:0,fontSize:isMobile?20:26,color:"#EDEDEF",fontFamily:"'Manrope',sans-serif",fontWeight:600,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{node.label||"Sem nome"}</h2>
-              <p style={{margin:"8px 0 0",fontSize:12,color:"#6E6E76"}}>{files.length} ficheiro{files.length!==1?"s":""} · {links.length} link{links.length!==1?"s":""} · {notes.length} caracteres em notas</p>
-              {uploadStatus ? <p style={{margin:"6px 0 0",fontSize:11,color:"#A0A0A8"}}>{uploadStatus}</p> : null}
-            </div>
-            <button onClick={props.onClose} style={{width:isMobile?44:38,height:isMobile?44:38,borderRadius:13,border:"1px solid rgba(255,255,255,0.07)",background:"#141416",color:"#A0A0A8",fontSize:16,cursor:"pointer",flexShrink:0}}>&#10005;</button>
+    <div className="ui-sheet-bg" data-no-canvas-zoom onClick={props.onClose}>
+      <div className="ui-sheet sy-panel" role="dialog" aria-modal="true" aria-label={node.label||"Sem nome"} style={{"--pc":c}} onClick={function(e){e.stopPropagation();}}>
+        <header className="sy-ph">
+          <span className="sy-ph-ic" aria-hidden="true"/>
+          <div>
+            <h2>{node.label||"Sem nome"}</h2>
+            <p>{files.length} ficheiro{files.length!==1?"s":""} e {links.length} link{links.length!==1?"s":""}</p>
           </div>
-          <div style={{display:"grid",gridTemplateColumns:isMobile?"repeat(3,minmax(0,1fr))":"1.2fr repeat(3,0.45fr)",gap:10,marginTop:18}}>
-            <div style={{display:"flex",alignItems:"center",gap:10,padding:"11px 14px",borderRadius:14,background:"#141416",border:"1px solid rgba(255,255,255,0.07)",gridColumn:isMobile?"1 / -1":"auto"}}><span style={{color:"#6E6E76"}}>&#128269;</span><input value={q} onChange={function(e){setQ(e.target.value);}} placeholder="Filtrar ficheiros e links..." style={{flex:1,minWidth:0,background:"transparent",border:"none",outline:"none",color:"#EDEDEF",fontSize:isMobile?16:13,fontFamily:"'Manrope',sans-serif"}}/></div>
-            <div style={{borderRadius:14,background:"#141416",border:"1px solid rgba(255,255,255,0.07)",padding:"10px 12px"}}><p style={{margin:0,fontSize:9,color:"#6E6E76",fontFamily:"'Manrope',sans-serif"}}>FICHEIROS</p><strong style={{fontSize:18,color:"#EDEDEF"}}>{files.length}</strong></div>
-            <div style={{borderRadius:14,background:"#141416",border:"1px solid rgba(255,255,255,0.07)",padding:"10px 12px"}}><p style={{margin:0,fontSize:9,color:"#6E6E76",fontFamily:"'Manrope',sans-serif"}}>LINKS</p><strong style={{fontSize:18,color:"#EDEDEF"}}>{links.length}</strong></div>
-            <div style={{borderRadius:14,background:"#141416",border:"1px solid rgba(255,255,255,0.07)",padding:"10px 12px"}}><p style={{margin:0,fontSize:9,color:"#C4A57C",fontFamily:"'Manrope',sans-serif"}}>FAVORITOS</p><strong style={{fontSize:18,color:"#EDEDEF"}}>{pinned.length}</strong></div>
-          </div>
+          <button type="button" className="ui-x" aria-label="Fechar" onClick={props.onClose}><CloseIcon size={19}/></button>
+        </header>
+        <div className="sy-tabs">
+          <Segmented label="Secções do nó" value={tab} onChange={setTab} options={[{id:"home",label:"Resumo"},{id:"files",label:"Ficheiros"},{id:"links",label:"Links"},{id:"tasks",label:"Tarefas"},{id:"notes",label:"Notas"}]}/>
+          {tab==="files"||tab==="links" ? <label className="sy-find"><SearchIcon size={16}/><input value={q} onChange={function(e){setQ(e.target.value);}} placeholder="Procurar" aria-label="Procurar ficheiros e links"/></label> : null}
         </div>
+        {uploadStatus ? <p className="sy-status" role="status">{uploadStatus}</p> : null}
 
-        <div style={{display:"grid",gridTemplateColumns:isMobile?"repeat(3,minmax(0,1fr))":"repeat(5,minmax(0,1fr))",gap:8,padding:isMobile?"12px":"14px 22px",borderBottom:"1px solid rgba(255,255,255,0.07)"}}>
-          {tabBtn("home","\u2726","VISÃO",quick.length)}
-          {tabBtn("files","\uD83D\uDCC1","FICHEIROS",visibleFiles.length)}
-          {tabBtn("links","\uD83D\uDD17","LINKS",visibleLinks.length)}
-          {tabBtn("tasks","\u2713","TAREFAS",nodeTasks.length)}
-          {tabBtn("notes","\u270F\uFE0F","NOTAS",notes.length)}
-        </div>
-
-        <div data-scrollable style={{flex:1,overflow:"auto",WebkitOverflowScrolling:"touch",padding:isMobile?"14px":(isTablet?"18px":"20px 22px 24px")}}>
+        <div className="sy-pb" data-scrollable>
           {tab==="home" && (
-            <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1fr",gap:16}}>
-              <div style={{borderRadius:20,border:"1px solid rgba(255,255,255,0.07)",background:"#141416",padding:16}}>
-                <p style={{fontSize:10,fontFamily:"'Manrope',sans-serif",color:"#6E6E76",letterSpacing:1.2,margin:"0 0 12px"}}>AÇÕES RÁPIDAS</p>
-                <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1fr",gap:10}}>
-                  {actionButton("Adicionar ficheiros","\uD83D\uDCC4",function(){pickFiles(null);},true)}
-                  {actionButton("Novo link","\uD83D\uDD17",function(){setTab("links");setAddingLink(true);},false)}
-                  {actionButton("Escrever nota","\u270F\uFE0F",function(){setTab("notes");},false)}
-                  {actionButton("Nova pasta","\uD83D\uDCC1",function(){setTab("files");setAddingFolder(true);},false)}
+            <div className="sy-cols">
+              <section className="sy-card">
+                <h3>Juntar</h3>
+                <div className="sy-acts">
+                  <button type="button" onClick={function(){pickFiles(null);}}><UploadIcon size={19}/>Ficheiros</button>
+                  <button type="button" onClick={function(){setTab("links");setAddingLink(true);}}><LinkIcon size={19}/>Link</button>
+                  <button type="button" onClick={function(){setTab("tasks");}}><CheckIcon size={19}/>Tarefa</button>
+                  <button type="button" onClick={function(){setTab("files");setAddingFolder(true);}}><FolderIcon size={19}/>Pasta</button>
                 </div>
-              </div>
-              <div style={{borderRadius:20,border:"1px solid rgba(255,255,255,0.07)",background:"#141416",padding:16}}>
-                <p style={{fontSize:10,fontFamily:"'Manrope',sans-serif",color:"#6E6E76",letterSpacing:1.2,margin:"0 0 10px"}}>NOTA RÁPIDA</p>
-                <textarea value={notes} onChange={function(e){sync({notes:e.target.value});}} placeholder="Ideias, contexto, próximos passos..." style={{width:"100%",minHeight:isMobile?280:(isTablet?300:230),background:"#0E0E10",border:"1px solid rgba(255,255,255,0.07)",borderRadius:14,color:"#EDEDEF",fontSize:isMobile?16:14.5,lineHeight:1.85,padding:14,resize:"vertical",outline:"none",fontFamily:"'Manrope',sans-serif",boxSizing:"border-box"}}/>
-              </div>
-              <div style={{gridColumn:isMobile?"auto":"1 / -1",borderRadius:20,border:"1px solid rgba(255,255,255,0.07)",background:"#141416",padding:16}}>
-                <p style={{fontSize:10,fontFamily:"'Manrope',sans-serif",color:"#C4A57C",letterSpacing:1.2,margin:"0 0 12px"}}>FAVORITOS</p>
-                {quick.length===0 ? emptyState("\u2B50","Marca ficheiros ou links com estrela para aparecerem aqui.") : <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax("+ (isMobile ? "120px" : "150px") +",1fr))",gap:10}}>{quick.map(function(it){return it.url?linkCard(it):fileCard(it,true);})}</div>}
-              </div>
-              <div style={{gridColumn:isMobile?"auto":"1 / -1",borderRadius:20,border:"1px solid rgba(255,255,255,0.07)",background:"#141416",padding:16}}>
-                <p style={{fontSize:10,fontFamily:"'Manrope',sans-serif",color:"#6E6E76",letterSpacing:1.2,margin:"0 0 10px"}}>LIGAÇÕES</p>
-                {linkedWishlist.length ? linkedWishlist.map(function(l) {
-                  return <div key={"wl-"+l.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:6,fontSize:12}}><span style={{color:"#A0A0A8"}}>Wishlist · {l.title}</span><button onClick={function(){unlinkWishlist(l.id);}} style={{background:"none",border:"none",color:"#6E6E76",cursor:"pointer"}}>×</button></div>;
-                }) : null}
-                {linkedExpenses.length ? linkedExpenses.map(function(l) {
-                  return <div key={"ex-"+l.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:6,fontSize:12}}><span style={{color:"#A0A0A8"}}>Gasto · {l.title}{l.amount!=null?" · "+Number(l.amount).toFixed(2)+"€":""}</span><button onClick={function(){unlinkExpense(l.id);}} style={{background:"none",border:"none",color:"#6E6E76",cursor:"pointer"}}>×</button></div>;
-                }) : null}
-                {!linkedWishlist.length && !linkedExpenses.length ? <p style={{margin:0,fontSize:11,color:"#6E6E76"}}>Associa itens da wishlist ou gastos abaixo.</p> : null}
-                <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1fr",gap:10,marginTop:12}}>
-                  <select onChange={function(e){var it=wishlistItems.find(function(x){return x.id===e.target.value;}); if(it) linkWishlist(it); e.target.value="";}} style={{background:"#0E0E10",border:"1px solid rgba(255,255,255,0.07)",borderRadius:10,color:"#EDEDEF",padding:"8px",fontSize:11}}>
-                    <option value="">+ Wishlist…</option>
+              </section>
+              <section className="sy-card">
+                <h3>Nota</h3>
+                <textarea className="ui-in sy-area" value={notes} onChange={function(e){sync({notes:e.target.value});}} placeholder="Ideias, contexto, próximos passos" aria-label="Nota"/>
+              </section>
+              <section className="sy-card">
+                <h3>Favoritos</h3>
+                {quick.length===0 ? <p className="sy-none">Marca um ficheiro ou link com a estrela para o teres aqui à mão.</p> : <div>{quick.map(function(it){return it.name?fileRow(it):linkRow(it);})}</div>}
+              </section>
+              <section className="sy-card">
+                <h3>Ligado a</h3>
+                <div>
+                  {linkedWishlist.map(function(l) { return linkedRow("wl-"+l.id, l.title, "Wishlist", function(){unlinkWishlist(l.id);}); })}
+                  {linkedExpenses.map(function(l) { return linkedRow("ex-"+l.id, l.title, "Gasto" + (l.amount!=null ? " de " + Number(l.amount).toLocaleString("pt-PT",{minimumFractionDigits:2,maximumFractionDigits:2}) + " €" : ""), function(){unlinkExpense(l.id);}); })}
+                </div>
+                <div className="sy-row" style={{marginTop:linkedWishlist.length||linkedExpenses.length?12:0}}>
+                  <select className="ui-in" value="" aria-label="Ligar a um item da wishlist" onChange={function(e){var it=wishlistItems.find(function(x){return x.id===e.target.value;}); if(it) linkWishlist(it);}}>
+                    <option value="">Item da wishlist</option>
                     {wishlistItems.filter(function(i){return !i.purchased;}).map(function(i){return <option key={i.id} value={i.id}>{i.title}</option>;})}
                   </select>
-                  <select onChange={function(e){var it=expenseItems.find(function(x){return x.id===e.target.value;}); if(it) linkExpense(it); e.target.value="";}} style={{background:"#0E0E10",border:"1px solid rgba(255,255,255,0.07)",borderRadius:10,color:"#EDEDEF",padding:"8px",fontSize:11}}>
-                    <option value="">+ Gasto…</option>
+                  <select className="ui-in" value="" aria-label="Ligar a um gasto" onChange={function(e){var it=expenseItems.find(function(x){return x.id===e.target.value;}); if(it) linkExpense(it);}}>
+                    <option value="">Gasto</option>
                     {expenseItems.slice(0,40).map(function(i){return <option key={i.id} value={i.id}>{i.title}</option>;})}
                   </select>
                 </div>
-              </div>
+              </section>
             </div>
           )}
           {tab==="files" && (
-            <div>
-              <div
-                onDragOver={onDragOverZone}
-                onDragLeave={onDragLeaveZone}
-                onDrop={onDropZone}
-                onClick={function(){pickFiles(null);}}
-                style={{marginBottom:16,padding:"28px 16px",borderRadius:20,border:"2px dashed "+(dragOver?"rgba(255,255,255,0.14)":"rgba(255,255,255,0.07)"),background:dragOver?"#1A1A1D":"#141416",textAlign:"center",cursor:"pointer",transition:"border-color .2s, background .2s"}}
-              >
-                <p style={{margin:0,fontSize:14,color:dragOver?"#EDEDEF":"#A0A0A8"}}>Arrasta PDF ou imagens (JPG, PNG) para aqui</p>
-                <p style={{margin:"8px 0 0",fontSize:11,color:"#6E6E76"}}>ou clica para escolher ficheiros</p>
-              </div>
-              <div style={{display:"flex",gap:10,marginBottom:14,flexWrap:"wrap"}}>
-                {actionButton("Adicionar ficheiro","\uD83D\uDCC4",function(){pickFiles(null);},true)}
-                {actionButton("Criar pasta","\uD83D\uDCC1",function(){setAddingFolder(true);},false)}
-              </div>
-              <p style={{margin:"0 0 10px",fontSize:10,fontFamily:"'Manrope',sans-serif",color:"#6E6E76",letterSpacing:1}}>DOCUMENTOS · MAIS RECENTES NO TOPO</p>
-              {addingFolder && <div style={{display:"flex",gap:8,marginBottom:14}}><input value={newFolder} onChange={function(e){setNewFolder(e.target.value);}} placeholder="Nome da pasta..." autoFocus onKeyDown={function(e){if(e.key==="Enter")addFolderFn();}} style={{flex:1,background:"#0E0E10",border:"1px solid rgba(255,255,255,0.07)",borderRadius:12,color:"#EDEDEF",fontSize:13,padding:"10px 12px",outline:"none"}}/><button onClick={addFolderFn} style={{background:"#1A1A1D",border:"1px solid rgba(255,255,255,0.14)",borderRadius:12,color:"#EDEDEF",padding:"0 16px",cursor:"pointer"}}>Criar</button></div>}
-              {allFilesSorted.length ? filesTable(allFilesSorted, "") : emptyState("\uD83D\uDCC4","Adiciona PDF ou imagens (JPG, PNG).")}
+            <>
+              <button type="button" className={"sy-drop" + (dragOver ? " is-over" : "")} onDragOver={onDragOverZone} onDragLeave={onDragLeaveZone} onDrop={onDropZone} onClick={function(){pickFiles(null);}}>
+                <UploadIcon size={22}/><span>{isMobile ? "Escolher ficheiros" : "Arrasta ficheiros para aqui ou clica para escolher"}<small>PDF, JPG ou PNG</small></span>
+              </button>
+              {unfiledFiles.length ? <div>{unfiledFiles.map(fileRow)}</div> : <p className="sy-none">{lq ? "Nenhum ficheiro com esse nome." : "Ainda sem ficheiros soltos."}</p>}
               {folders.map(function(folder){
                 var ff = sortDocsRecent(visibleFiles.filter(function(f){return f.folderId===folder.id;}));
-                return <div key={folder.id} style={{marginTop:18}}>
-                  <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:10}}>
-                    <p style={{margin:0,fontSize:12,color:"#A0A0A8",fontFamily:"'Manrope',sans-serif"}}>&#128194; {folder.name} <span style={{opacity:0.5}}>{ff.length}</span></p>
-                    <div style={{display:"flex",gap:8}}>
-                      <button onClick={function(){pickFiles(folder.id);}} style={{background:"#1A1A1D",border:"1px solid rgba(255,255,255,0.07)",borderRadius:10,color:"#A0A0A8",padding:"6px 10px",fontSize:10,cursor:"pointer"}}>+ Ficheiro</button>
-                      <button onClick={function(){rmFolder(folder.id);}} style={{background:"none",border:"none",color:"#6E6E76",cursor:"pointer"}}>&#10005;</button>
-                    </div>
-                  </div>
-                  {filesTable(ff, "Pasta vazia.")}
-                </div>;
+                return (
+                  <section key={folder.id}>
+                    <h3 className="sy-h3"><FolderIcon size={19}/><span>{folder.name}</span>
+                      <button type="button" className="ui-x" title="Juntar ficheiro" aria-label={"Juntar ficheiro a " + folder.name} onClick={function(){pickFiles(folder.id);}}><PlusIcon size={17}/></button>
+                      <button type="button" className="ui-x is-del" title="Apagar pasta" aria-label={"Apagar pasta " + folder.name} onClick={function(){rmFolder(folder.id);}}><TrashIcon size={16}/></button>
+                    </h3>
+                    {ff.length ? <div>{ff.map(fileRow)}</div> : <p className="sy-none">Pasta vazia.</p>}
+                  </section>
+                );
               })}
-            </div>
+              <div className="sy-row" style={{marginTop:18}}>
+                {addingFolder ? (
+                  <>
+                    <input className="ui-in" value={newFolder} onChange={function(e){setNewFolder(e.target.value);}} placeholder="Nome da pasta" aria-label="Nome da pasta" autoFocus onKeyDown={function(e){if(e.key==="Enter")addFolderFn();}}/>
+                    <button type="button" className="ui-line-btn" onClick={function(){setAddingFolder(false);setNewFolder("");}}>Cancelar</button>
+                    <button type="button" className="is-primary" disabled={!newFolder.trim()} onClick={addFolderFn}>Criar</button>
+                  </>
+                ) : <button type="button" className="ui-line-btn" onClick={function(){setAddingFolder(true);}}><FolderIcon size={16}/>Nova pasta</button>}
+              </div>
+            </>
           )}
           {tab==="links" && (
-            <div>
-              <button onClick={function(){setAddingLink(true);}} style={{width:"100%",padding:"12px",background:"#1A1A1D",border:"1px solid rgba(255,255,255,0.07)",borderRadius:14,color:"#EDEDEF",fontSize:13,marginBottom:14,cursor:"pointer"}}>+ Novo link</button>
-              {addingLink && <div style={{background:"#141416",border:"1px solid rgba(255,255,255,0.07)",borderRadius:16,padding:14,marginBottom:14}}><input value={nlt} onChange={function(e){setNlt(e.target.value);}} placeholder="Título" autoFocus style={{width:"100%",boxSizing:"border-box",background:"#0E0E10",border:"1px solid rgba(255,255,255,0.07)",borderRadius:12,color:"#EDEDEF",fontSize:13,padding:"10px 12px",outline:"none",marginBottom:8}}/><input value={newLink} onChange={function(e){setNewLink(e.target.value);}} placeholder="https://..." onKeyDown={function(e){if(e.key==="Enter")addLinkFn();}} style={{width:"100%",boxSizing:"border-box",background:"#0E0E10",border:"1px solid rgba(255,255,255,0.07)",borderRadius:12,color:"#EDEDEF",fontSize:12,padding:"10px 12px",outline:"none",marginBottom:10}}/><div style={{display:"flex",gap:8,justifyContent:"flex-end"}}><button onClick={function(){setAddingLink(false);setNewLink("");setNlt("");}} style={{background:"#141416",border:"1px solid rgba(255,255,255,0.07)",borderRadius:10,color:"#A0A0A8",padding:"8px 12px",cursor:"pointer"}}>Cancelar</button><button onClick={addLinkFn} style={{background:"#1A1A1D",border:"1px solid rgba(255,255,255,0.14)",borderRadius:10,color:"#EDEDEF",padding:"8px 12px",cursor:"pointer"}}>Guardar</button></div></div>}
-              {visibleLinks.length ? <div style={{display:"flex",flexDirection:"column",gap:10}}>{visibleLinks.map(linkCard)}</div> : emptyState("\uD83D\uDD17","Guarda links úteis, pesquisas e referências externas.")}
-            </div>
+            <>
+              {addingLink ? (
+                <div className="sy-form">
+                  <input className="ui-in" value={newLink} onChange={function(e){setNewLink(e.target.value);}} placeholder="https://" aria-label="Endereço" autoFocus onKeyDown={function(e){if(e.key==="Enter")addLinkFn();}}/>
+                  <input className="ui-in" value={nlt} onChange={function(e){setNlt(e.target.value);}} placeholder="Título, se quiseres" aria-label="Título" onKeyDown={function(e){if(e.key==="Enter")addLinkFn();}}/>
+                  <div className="sy-row" style={{justifyContent:"flex-end"}}>
+                    <button type="button" className="ui-line-btn" onClick={function(){setAddingLink(false);setNewLink("");setNlt("");}}>Cancelar</button>
+                    <button type="button" className="is-primary" disabled={!newLink.trim()} onClick={addLinkFn}>Guardar</button>
+                  </div>
+                </div>
+              ) : null}
+              {visibleLinks.length ? <div>{visibleLinks.map(linkRow)}</div> : <p className="sy-none">{lq ? "Nenhum link com esse nome." : "Guarda aqui pesquisas e páginas que queiras voltar a abrir."}</p>}
+              {addingLink ? null : <div className="sy-row" style={{marginTop:14}}><button type="button" className="ui-line-btn" onClick={function(){setAddingLink(true);}}><PlusIcon size={16}/>Novo link</button></div>}
+            </>
           )}
           {tab==="tasks" && (
-            <div>
-              <div style={{display:"flex",gap:8,marginBottom:14,flexWrap:isMobile?"wrap":"nowrap"}}>
-                <input value={newTask} onChange={function(e){setNewTask(e.target.value);}} onKeyDown={function(e){if(e.key==="Enter")addNodeTask();}} placeholder="Nova tarefa ligada a este nó..." style={{flex:1,minWidth:isMobile?"100%":180,background:"#0E0E10",border:"1px solid rgba(255,255,255,0.07)",borderRadius:12,color:"#EDEDEF",fontSize:isMobile?16:13,padding:"11px 12px",outline:"none"}}/>
-                <button onClick={addNodeTask} style={{background:"#1A1A1D",border:"1px solid rgba(255,255,255,0.14)",borderRadius:12,color:"#EDEDEF",padding:isMobile?"11px 16px":"0 16px",cursor:"pointer"}}>Adicionar</button>
+            <>
+              <div className="sy-row">
+                <input className="ui-in" value={newTask} onChange={function(e){setNewTask(e.target.value);}} onKeyDown={function(e){if(e.key==="Enter")addNodeTask();}} placeholder="Nova tarefa" aria-label="Nova tarefa"/>
+                <button type="button" className="is-primary" disabled={!newTask.trim()} onClick={addNodeTask}>Juntar</button>
               </div>
-              {nodeTasks.length ? <div style={{display:"flex",flexDirection:"column",gap:10}}>{nodeTasks.map(function(t){return <div key={t.id} style={{display:"flex",alignItems:"flex-start",gap:10,padding:"12px 14px",borderRadius:14,border:"1px solid rgba(255,255,255,0.07)",background:"#141416"}}><button onClick={function(){toggleNodeTask(t.id);}} style={{width:22,height:22,borderRadius:6,border:"1px solid "+(t.column==="done"?"rgba(143,179,155,0.45)":"rgba(255,255,255,0.14)"),background:t.column==="done"?"rgba(143,179,155,0.12)":"transparent",color:t.column==="done"?"#8FB39B":"transparent",cursor:"pointer"}}>✓</button><div style={{flex:1}}><p style={{margin:0,color:t.column==="done"?"#6E6E76":"#EDEDEF",textDecoration:t.column==="done"?"line-through":"none",fontSize:13}}>{t.title}</p>{t.notes&&<p style={{margin:"5px 0 0",color:"#6E6E76",fontSize:11}}>{t.notes}</p>}</div></div>;})}</div> : emptyState("\u2713","Cria tarefas neste nó. Elas aparecem também no menu global de Tarefas.")}
-            </div>
+              {nodeTasks.length ? (
+                <div style={{marginTop:8}}>
+                  {nodeTasks.map(function(t){
+                    var done = t.column==="done";
+                    return (
+                      <div key={t.id} className={"sy-line" + (done ? " is-done" : "")}>
+                        <button type="button" className={"sy-check" + (done ? " is-on" : "")} aria-pressed={done} aria-label={(done ? "Reabrir " : "Concluir ") + t.title} onClick={function(){toggleNodeTask(t.id);}}>{done ? <CheckIcon size={13}/> : null}</button>
+                        <div><p>{t.title}</p></div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : <p className="sy-none">As tarefas que criares aqui aparecem também na página Tarefas.</p>}
+            </>
           )}
           {tab==="notes" && (
-            <div>
-              <textarea value={notes} onChange={function(e){sync({notes:e.target.value});}} placeholder="Escreve livremente..." style={{width:"100%",minHeight:isMobile?520:(isTablet?560:440),background:"#141416",border:"1px solid rgba(255,255,255,0.07)",borderRadius:20,color:"#EDEDEF",fontSize:isMobile?16:15,fontFamily:"'Manrope',sans-serif",lineHeight:1.9,padding:isMobile?16:20,resize:"vertical",outline:"none",boxSizing:"border-box"}}/>
-              <div style={{display:"flex",gap:8,alignItems:"center",marginTop:10,flexWrap:isMobile?"wrap":"nowrap"}}>
-                <p style={{fontSize:10,color:"#6E6E76",margin:0,fontFamily:"'Manrope',sans-serif",flex:1}}>{notes.length} caracteres · auto-guardado</p>
-                <select value={journalSpaceId} onChange={function(e){setJournalSpaceId(e.target.value);}} style={{minWidth:isMobile?"100%":170,background:"#0E0E10",border:"1px solid rgba(255,255,255,0.07)",borderRadius:12,color:"#EDEDEF",fontSize:12,padding:"9px 10px",outline:"none"}}>
+            <>
+              <textarea className="ui-in sy-area is-big" value={notes} onChange={function(e){sync({notes:e.target.value});}} placeholder="Escreve à vontade" aria-label="Notas"/>
+              <div className="sy-row" style={{marginTop:12}}>
+                <select className="ui-in" style={{maxWidth:260}} value={journalSpaceId} aria-label="Nota de destino" onChange={function(e){setJournalSpaceId(e.target.value);}}>
                   {journalSpaces.map(function(s){return <option key={s.id} value={s.id}>{s.title}</option>;})}
                 </select>
-                <button onClick={sendNoteToJournal} disabled={!notes.trim() || !journalSpaceId} style={{background:"#1A1A1D",border:"1px solid rgba(255,255,255,0.14)",borderRadius:12,color:"#EDEDEF",padding:"10px 12px",cursor:(!notes.trim()||!journalSpaceId)?"default":"pointer",opacity:(!notes.trim()||!journalSpaceId)?0.45:1,fontSize:12}}>Enviar para Notas</button>
+                <button type="button" className="ui-line-btn" onClick={sendNoteToJournal} disabled={!notes.trim() || !journalSpaceId}>Enviar para as Notas</button>
+                {journalStatus ? <span className="ui-pill is-pos">{journalStatus}</span> : null}
               </div>
-              {journalStatus && <p style={{fontSize:10,color:"#A0A0A8",margin:"8px 0 0",fontFamily:"'Manrope',sans-serif"}}>{journalStatus}</p>}
-            </div>
+            </>
           )}
         </div>
         <input ref={fileRef} type="file" multiple accept={DOC_ACCEPT} style={{display:"none"}} onChange={addFile}/>
@@ -705,7 +727,6 @@ function DocPanel(props) {
 // MAIN
 // ══════════════════════════════════════════════
 export default function Synapse(props) {
-  var embedded = !!(props && props.embedded);
   var routeProjectId = props && props.projectId;
   var device = useDevice();
   var isMob = device==="mobile", isTab = device==="tablet";
@@ -725,15 +746,13 @@ export default function Synapse(props) {
   var colS = useState(new Set()); var collapsed = colS[0], setCollapsed = colS[1];
   var ctxS = useState(null); var ctx = ctxS[0], setCtx = ctxS[1];
   var tlS = useState("select"); var tool = tlS[0], setTool = tlS[1];
-  var hlS = useState(true); var help = hlS[0], setHelp = hlS[1];
+  var hlS = useState(false); var help = hlS[0], setHelp = hlS[1];
   var ldS = useState(false); var loaded = ldS[0], setLoaded = ldS[1];
   var srS = useState(false); var search = srS[0], setSearch = srS[1];
   var mpS = useState({x:0,y:0}); var mousePos = mpS[0], setMousePos = mpS[1];
   var plS = useState(false); var placing = plS[0], setPlacing = plS[1];
   var prS = useState([]); var projects = prS[0], setProjects = prS[1];
   var apS = useState(null); var activeProject = apS[0], setActiveProject = apS[1];
-  var npS = useState(""); var newProjectName = npS[0], setNewProjectName = npS[1];
-
   var dragOff = useRef({x:0,y:0});
   var panStart = useRef({x:0,y:0});
   var didDrag = useRef(false);
@@ -742,6 +761,7 @@ export default function Synapse(props) {
   var saveTimer = useRef(null);
   var touchRef = useRef({fingers:0});
   var hydratingRef = useRef(false);
+  var needFit = useRef(false);
   var lastSavedKey = useRef("");
   var lastLocalEdit = useRef(0);
 
@@ -782,7 +802,7 @@ export default function Synapse(props) {
       setNodes(nextNodes);
       setConns(nextConns);
       setCollapsed(new Set(nextCollapsed));
-      if (d.nodes && d.nodes.length) setHelp(false);
+      if (!silent) needFit.current = true;
       setLoaded(true);
       setTimeout(function(){ hydratingRef.current = false; }, 0);
     }).catch(function() {
@@ -839,32 +859,6 @@ export default function Synapse(props) {
       synapseStore.saveProjects(nextProjects);
     }, 500);
   }, [nodes, conns, collapsed, loaded, activeProject]);
-
-  function createProject() {
-    var p = synapseStore.newProject(newProjectName.trim() || "Novo projeto");
-    var next = projects.concat([p]);
-    setProjects(next);
-    setNewProjectName("");
-    synapseStore.saveProjects(next);
-  }
-  async function removeProject(project) {
-    if (!window.confirm("Apagar a sinapse \"" + project.name + "\"? Isto remove este projeto e os seus nós.")) return;
-    var next = await synapseStore.deleteProject(project.id, projects);
-    setProjects(next);
-    if (activeProject && activeProject.id === project.id) setActiveProject(null);
-  }
-  function renameProject(project) {
-    var name = window.prompt("Novo nome do workspace", project.name || "");
-    if (name === null) return;
-    name = name.trim();
-    if (!name) return;
-    var next = projects.map(function(p) {
-      return p.id === project.id ? Object.assign({}, p, { name: name }) : p;
-    });
-    setProjects(next);
-    synapseStore.saveProjects(next);
-    if (activeProject && activeProject.id === project.id) setActiveProject(Object.assign({}, activeProject, { name: name }));
-  }
 
   var s2c = useCallback(function(sx, sy) {
     var r = svgRef.current ? svgRef.current.getBoundingClientRect() : null;
@@ -1118,7 +1112,6 @@ export default function Synapse(props) {
     var ts=e.touches, tr=touchRef.current;
     if(ts.length===2&&tr.fingers===2){
       e.preventDefault();
-      if (isMob) return;
       var dx=ts[0].clientX-ts[1].clientX,dy=ts[0].clientY-ts[1].clientY;
       var dist=Math.hypot(dx,dy), scale=dist/tr.startDist;
       var nz=clamp(tr.startZoom*scale,0.12,5);
@@ -1165,25 +1158,25 @@ export default function Synapse(props) {
   // CHANGED: added "Mudar cor" option to context menu
   function ctxItems() {
     if(!ctx)return[];
-    if(ctx.type==="canvas") return [{icon:"\u2728",label:"Nova Sinapse",hl:true,action:function(){createNode(ctx.cx,ctx.cy);}}];
+    if(ctx.type==="canvas") return [{icon:<PlusIcon size={17}/>,label:"Novo nó",action:function(){createNode(ctx.cx,ctx.cy);}}];
     if(ctx.type==="node") return [
-      {icon:"\u2728",label:"Nova Sinapse",hl:true,action:function(){var n=nodes.find(function(nd){return nd.id===ctx.nodeId;});if(!n)return;var a=Math.random()*Math.PI*2;createNode(n.x+Math.cos(a)*160,n.y+Math.sin(a)*160);}},
-      {icon:"\uD83C\uDF31",label:"Novo Filho",hl:true,action:function(){addChild(ctx.nodeId);}},
+      {icon:<BranchIcon size={17}/>,label:"Novo nó ligado",action:function(){addChild(ctx.nodeId);}},
+      {icon:<PlusIcon size={17}/>,label:"Novo nó solto",action:function(){var n=nodes.find(function(nd){return nd.id===ctx.nodeId;});if(!n)return;var a=Math.random()*Math.PI*2;createNode(n.x+Math.cos(a)*160,n.y+Math.sin(a)*160);}},
       {sep:true},
-      {icon:"\u270F\uFE0F",label:"Renomear",action:function(){renameNode(ctx.nodeId);}},
-      {icon:"\uD83C\uDFA8",label:"Mudar cor",action:function(){recolorNode(ctx.nodeId);}},
-      {icon:"\uD83D\uDD17",label:"Conectar",action:function(){setConnFrom(ctx.nodeId);setTool("connect");}},
-      {icon:"\uD83D\uDCC2",label:"Ficheiros",action:function(){var n=nodes.find(function(nd){return nd.id===ctx.nodeId;});if(n)setDocNode(n);}},
+      {icon:<FileIcon size={17}/>,label:"Abrir",action:function(){var n=nodes.find(function(nd){return nd.id===ctx.nodeId;});if(n)setDocNode(n);}},
+      {icon:<PencilIcon size={17}/>,label:"Mudar o nome",action:function(){renameNode(ctx.nodeId);}},
+      {icon:<PaletteIcon size={17}/>,label:"Mudar a cor",action:function(){recolorNode(ctx.nodeId);}},
+      {icon:<JoinIcon size={17}/>,label:"Ligar a outro",action:function(){setConnFrom(ctx.nodeId);setTool("connect");}},
       {sep:true},
-      {icon:"\uD83D\uDDD1\uFE0F",label:"Eliminar",danger:true,action:function(){deleteNode(ctx.nodeId);}},
+      {icon:<TrashIcon size={17}/>,label:"Apagar",danger:true,action:function(){deleteNode(ctx.nodeId);}},
     ];
-    if(ctx.type==="conn") return [{icon:"\uD83D\uDDD1\uFE0F",label:"Remover ligação",danger:true,action:function(){setConns(function(p){return p.filter(function(_,i){return i!==ctx.connIdx;});});}}];
+    if(ctx.type==="conn") return [{icon:<TrashIcon size={17}/>,label:"Tirar a ligação",danger:true,action:function(){setConns(function(p){return p.filter(function(_,i){return i!==ctx.connIdx;});});}}];
     return[];
   }
 
   useEffect(function() {
     function h(e) {
-      if(e.key==="/"&&!e.ctrlKey&&!e.metaKey&&!editId){e.preventDefault();setSearch(true);}
+      if(e.key==="/"&&!e.ctrlKey&&!e.metaKey&&!editId&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)){e.preventDefault();setSearch(true);}
       if(e.key==="k"&&(e.ctrlKey||e.metaKey)){e.preventDefault();setSearch(true);}
       if(e.key==="Escape"){setSearch(false);setCtx(null);setDocNode(null);setConnFrom(null);setPlacing(false);setTool("select");}
     }
@@ -1191,139 +1184,86 @@ export default function Synapse(props) {
     return function(){window.removeEventListener("keydown",h);};
   }, [editId]);
 
-  if(!loaded) return (
+  var fitView = useCallback(function() {
+    var rect = svgRef.current ? svgRef.current.getBoundingClientRect() : null;
+    if (!rect || !rect.width || !vis.length) { setZoom(1); setPan({x:0,y:0}); return; }
+    var xs = vis.map(function(n){return n.x;}), ys = vis.map(function(n){return n.y;});
+    var x0 = Math.min.apply(null, xs) - 80, x1 = Math.max.apply(null, xs) + 80;
+    var y0 = Math.min.apply(null, ys) - 80, y1 = Math.max.apply(null, ys) + 80;
+    var z = clamp(Math.min(rect.width / (x1 - x0), (rect.height - 60) / (y1 - y0)), 0.35, 1.25);
+    setZoom(z);
+    setPan({x: rect.width / 2 - (x0 + x1) / 2 * z, y: 50 + (rect.height - 50) / 2 - (y0 + y1) / 2 * z});
+  }, [vis]);
+
+  useEffect(function() {
+    if (!loaded || !needFit.current || !svgRef.current) return;
+    needFit.current = false;
+    fitView();
+  }, [loaded, nodes, fitView]);
+
+  if(!loaded || !activeProject) return (
     <div className="pl-screen">
-      <PageLoader accent="#E6E6E9" label="Sinapse" />
+      <PageLoader label="Documentos" />
     </div>
   );
 
   var selectedNode = sel ? nodes.find(function(n) { return n.id === sel; }) : null;
-
-  if (!activeProject) {
-    if (embedded && routeProjectId) {
-      return (
-        <div className="pl-screen">
-          <PageLoader accent="#E6E6E9" compact label="Sinapse" />
-        </div>
-      );
-    }
-    if (embedded) return null;
-    return (
-    <div data-scrollable style={{minHeight:"100vh",background:"#0A0A0B",color:"#EDEDEF",fontFamily:"'Manrope',sans-serif",display:"flex",alignItems:"center",justifyContent:"center",padding:isMob?16:24,overflow:"auto"}}>
-      <div style={{width:"min(920px,94vw)"}}>
-        <style>{HUB_BACK_CSS}</style>
-        <div style={{ marginBottom: 22 }}><HubBack /></div>
-        <p style={{fontFamily:"'Manrope',sans-serif",fontSize:11,letterSpacing:2,color:"#6E6E76",margin:0}}>PROJETOS DE SINAPSE</p>
-        <h1 style={{fontFamily:"'Syne',sans-serif",fontSize:"clamp(30px,6vw,54px)",fontWeight:700,letterSpacing:"-.04em",margin:"8px 0 18px",color:"#EDEDEF"}}>Escolhe um projeto</h1>
-        <div style={{display:"flex",gap:10,marginBottom:22,flexWrap:isMob?"wrap":"nowrap"}}>
-          <input value={newProjectName} onChange={function(e){setNewProjectName(e.target.value);}} onKeyDown={function(e){if(e.key==="Enter")createProject();}} placeholder="Nome do novo projeto..." style={{flex:1,minWidth:isMob?"100%":220,background:"#0E0E10",border:"1px solid rgba(255,255,255,0.07)",borderRadius:14,color:"#EDEDEF",padding:"12px 14px",outline:"none",fontSize:isMob?16:14}}/>
-          <button onClick={createProject} style={{background:"#1A1A1D",border:"1px solid rgba(255,255,255,0.14)",borderRadius:14,color:"#EDEDEF",padding:"0 18px",cursor:"pointer",fontFamily:"'Manrope',sans-serif"}}>Criar</button>
-        </div>
-        <div style={{display:"grid",gridTemplateColumns:isMob?"1fr":"repeat(auto-fit,minmax(220px,1fr))",gap:16}}>
-          {projects.map(function(p){return <div key={p.id} style={{position:"relative",minHeight:isMob?130:150,borderRadius:22,border:"1px solid rgba(255,255,255,0.07)",background:"#141416",color:"#EDEDEF",padding:isMob?18:20,overflow:"hidden"}}>
-            <div style={{position:"absolute",top:12,right:12,display:"flex",gap:6,zIndex:2}}>
-              <button onClick={function(){renameProject(p);}} title="Renomear workspace" style={{width:30,height:30,borderRadius:10,border:"1px solid rgba(255,255,255,0.07)",background:"#1A1A1D",color:"#A0A0A8",cursor:"pointer",fontSize:12}}>✎</button>
-              <button onClick={function(){removeProject(p);}} title="Apagar projeto" style={{width:30,height:30,borderRadius:10,border:"1px solid rgba(255,255,255,0.07)",background:"#1A1A1D",color:"#A0A0A8",cursor:"pointer"}}>×</button>
-            </div>
-            <button onClick={function(){setActiveProject(p);}} style={{width:"100%",height:"100%",textAlign:"left",background:"transparent",border:"none",color:"inherit",padding:0,cursor:"pointer"}}>
-              <div style={{width:38,height:38,borderRadius:14,background:"#1A1A1D",border:"1px solid rgba(255,255,255,0.07)",display:"flex",alignItems:"center",justifyContent:"center",color:"#A0A0A8",marginBottom:22}}>✦</div>
-              <h2 style={{fontFamily:"'Manrope',sans-serif",fontSize:isMob?20:18,margin:"0 0 8px",paddingRight:70,color:"#EDEDEF"}}>{p.name}</h2>
-              <p style={{fontSize:isMob?14:12,color:"#6E6E76",margin:0}}>Entrar no workspace</p>
-            </button>
-          </div>;})}
-        </div>
-      </div>
-    </div>
-    );
+  function newCentered() {
+    var r = svgRef.current.getBoundingClientRect();
+    var p = s2c(r.left + r.width / 2, r.top + r.height / 2);
+    createNode(p.x, p.y);
   }
 
-  var canvasW = "100%";
-  var canvasH = "100%";
-
   return (
-    <div ref={workspaceRef} style={embedded
-      ? {position:"absolute",inset:0,background:"#070708",overflow:"hidden",fontFamily:"'Manrope',sans-serif",touchAction:"none",userSelect:"none"}
-      : {width:canvasW,height:canvasH,background:"#070708",position:"relative",overflow:"hidden",fontFamily:"'Manrope',sans-serif",touchAction:"none",userSelect:"none"}}>
-      <style>{"@keyframes ctxIn{from{opacity:0;transform:scale(0.96) translateY(-4px)}to{opacity:1;transform:scale(1) translateY(0)}}@keyframes searchIn{from{opacity:0;transform:translateY(-12px) scale(0.98)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}@keyframes panelSlide{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}"}</style>
+    <div ref={workspaceRef} className="sy" style={{backgroundSize:28*zoom+"px "+28*zoom+"px",backgroundPosition:pan.x+"px "+pan.y+"px"}}>
+      <style>{SY_CSS}</style>
 
-      <div style={{position:"absolute",inset:0,backgroundImage:"linear-gradient(rgba(255,255,255,0.02) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.02) 1px,transparent 1px)",backgroundSize:"32px 32px",pointerEvents:"none"}}/>
-
-      <div data-no-canvas-zoom style={{position:"absolute",top:0,left:0,right:0,height:isMob?58:52,background:embedded?"transparent":"rgba(12,12,14,0.92)",borderBottom:embedded?"none":"1px solid rgba(255,255,255,0.07)",display:"flex",alignItems:"center",justifyContent:embedded?"flex-end":"space-between",padding:isMob?"0 10px":"0 16px",zIndex:isMob?85:20,pointerEvents:"auto"}}>
-        {!embedded && (
-        <div style={{display:"flex",alignItems:"center",gap:isMob?10:14}}>
-          <style>{HUB_BACK_CSS}</style>
-          <HubBack />
-          <button onClick={function(){setActiveProject(null);}} style={{background:"transparent",border:"none",borderBottom:"1px solid rgba(255,255,255,0.2)",color:"#A0A0A8",padding:isMob?"8px 0":"5px 0",fontSize:11,fontFamily:"'Manrope',sans-serif",cursor:"pointer"}}>{isMob ? "Projetos" : "\u2190"}</button>
-          <h1 style={{fontSize:isMob?14:18,fontWeight:700,fontFamily:"'Syne',sans-serif",color:"#EDEDEF",letterSpacing:"-.04em",maxWidth:isMob?140:"none",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{activeProject.name}</h1>
-        </div>
+      <div className="sy-tools" data-no-canvas-zoom role="toolbar" aria-label="Ferramentas do mapa">
+        {!touchUI && (
+          <>
+            <ToolBtn title="Selecionar e mover" active={tool==="select"} onClick={function(){setTool("select");setConnFrom(null);}}><CursorIcon size={18}/></ToolBtn>
+            <ToolBtn title="Ligar dois nós" active={tool==="connect"} onClick={function(){setTool(tool==="connect"?"select":"connect");setConnFrom(null);}}><JoinIcon size={18}/></ToolBtn>
+            <ToolBtn title="Novo nó" active={placing} onClick={function(){setPlacing(!placing);}}><PlusIcon size={18}/></ToolBtn>
+            <i/>
+          </>
         )}
-        <div style={{display:"flex",gap:isMob?6:5,alignItems:"center",flexWrap:"wrap",justifyContent:"flex-end",maxWidth:isMob?"100%":"none"}}>
-          {!touchUI && (
-            <>
-              <TBtn title="Selecionar" active={tool==="select"} onClick={function(){setTool("select");setConnFrom(null);}} accent="#E6E6E9" small={isTab}>
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 2L13 8L8 9L6 14L3 2Z" fill="currentColor"/></svg>
-              </TBtn>
-              <TBtn title="Conectar" active={tool==="connect"} onClick={function(){setTool(tool==="connect"?"select":"connect");setConnFrom(null);}} accent="#E6E6E9" small={isTab}>
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="4" cy="4" r="2.5" stroke="currentColor" strokeWidth="1.5"/><circle cx="12" cy="12" r="2.5" stroke="currentColor" strokeWidth="1.5"/><line x1="6" y1="6" x2="10" y2="10" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2 1.5"/></svg>
-              </TBtn>
-              <div style={{width:1,height:16,background:"rgba(255,255,255,0.07)",margin:"0 2px"}}/>
-            </>
-          )}
-          <TBtn title="Procurar" onClick={function(){setSearch(true);}} accent="#C4A57C" small={device!=="desktop"}>&#128269;</TBtn>
-          {touchUI && <TBtn title="Zoom -" onClick={function(){setZoom(function(z){return clamp(z/1.2,0.35,2.8);});}} accent="#E6E6E9" small={true}>−</TBtn>}
-          {touchUI && <TBtn title="Zoom +" onClick={function(){setZoom(function(z){return clamp(z*1.2,0.35,2.8);});}} accent="#E6E6E9" small={true}>+</TBtn>}
-          {!touchUI && <TBtn title="Zoom +" onClick={function(){setZoom(function(z){return clamp(z*1.25,0.12,5);});}} accent="#E6E6E9" small={device!=="desktop"}>+</TBtn>}
-          {!touchUI && <TBtn title="Zoom -" onClick={function(){setZoom(function(z){return clamp(z/1.25,0.12,5);});}} accent="#E6E6E9" small={device!=="desktop"}>-</TBtn>}
-          {!touchUI && <TBtn title="Reset" onClick={function(){setZoom(1);setPan({x:0,y:0});}} accent="#C4A57C" small={isTab}>&#8962;</TBtn>}
-          <TBtn title="Ajuda" active={help} onClick={function(){setHelp(!help);}} accent="#E6E6E9" small={device!=="desktop"}>?</TBtn>
-        </div>
+        <ToolBtn title="Procurar no mapa" onClick={function(){setSearch(true);}}><SearchIcon size={18}/></ToolBtn>
+        <i/>
+        <ToolBtn title="Afastar" onClick={function(){setZoom(function(z){return clamp(z/1.2,0.2,4);});}}><MinusIcon size={18}/></ToolBtn>
+        <ToolBtn title="Voltar a 100%" className="sy-pct" onClick={function(){setZoom(1);}}>{Math.round(zoom*100)}%</ToolBtn>
+        <ToolBtn title="Aproximar" onClick={function(){setZoom(function(z){return clamp(z*1.2,0.2,4);});}}><PlusIcon size={18}/></ToolBtn>
+        <ToolBtn title="Ver tudo" onClick={fitView}><FitIcon size={18}/></ToolBtn>
+        <i/>
+        <ToolBtn title="Ajuda" active={help} onClick={function(){setHelp(!help);}}><HelpIcon size={19}/></ToolBtn>
       </div>
 
-      {touchUI && !selectedNode && (
-        <button onClick={function(){setPlacing(!placing);}} style={{position:"absolute",bottom:24,right:24,zIndex:25,width:56,height:56,borderRadius:"50%",background:placing?"#1A1A1D":"#141416",border:"1px solid "+(placing?"rgba(255,255,255,0.14)":"rgba(255,255,255,0.07)"),color:"#EDEDEF",fontSize:24,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 12px 32px rgba(0,0,0,0.5)",transition:"all 0.3s cubic-bezier(0.2,0,0,1)",transform:placing?"rotate(45deg)":"none"}}>+</button>
-      )}
-      {placing && (
-        <div style={{position:"absolute",bottom:88,right:16,zIndex:25,background:"#141416",borderRadius:12,padding:"8px 14px",border:"1px solid rgba(255,255,255,0.07)"}}>
-          <p style={{fontSize:11,color:"#A0A0A8",fontFamily:"'Manrope',sans-serif",margin:0}}>Toca no canvas para criar</p>
-        </div>
-      )}
-      {touchUI && selectedNode && !docNode && !ctx && (
-        <div data-no-canvas-zoom style={{position:"absolute",left:10,right:10,bottom:"max(12px, env(safe-area-inset-bottom))",zIndex:120,display:"grid",gridTemplateColumns:"repeat(5,minmax(0,1fr))",gap:6,background:"#141416",border:"1px solid rgba(255,255,255,0.07)",borderRadius:18,padding:8,boxShadow:"0 16px 48px rgba(0,0,0,0.55)"}}>
-          <button onClick={function(){createNode(selectedNode.x+150, selectedNode.y+70, selectedNode.id);}} style={mobileActionStyle(selectedNode.color)}>Filho</button>
-          <button onClick={function(){var a=Math.random()*Math.PI*2;createNode(selectedNode.x+Math.cos(a)*160,selectedNode.y+Math.sin(a)*160);}} style={mobileActionStyle(selectedNode.color)}>Nova</button>
-          <button onClick={function(){renameNode(selectedNode.id);}} style={mobileActionStyle(selectedNode.color)}>Nome</button>
-          <button onClick={function(){setDocNode(selectedNode);}} style={mobileActionStyle(selectedNode.color)}>Docs</button>
-          <button onClick={function(){setSel(null);}} style={mobileActionStyle("#ffffff")}>Fechar</button>
+      {touchUI && !selectedNode && !connFrom && <button type="button" className={"sy-fab" + (placing ? " is-on" : "")} aria-label={placing ? "Cancelar" : "Novo nó"} onClick={function(){setPlacing(!placing);}}><PlusIcon size={24}/></button>}
+      {placing || connFrom || tool==="connect" ? <p className="sy-hint" role="status">{placing ? (touchUI ? "Toca onde queres o nó" : "Clica onde queres o nó") : connFrom ? "Escolhe o nó a ligar" : "Clica no primeiro nó"}</p> : null}
+      {touchUI && selectedNode && !docNode && !ctx && !connFrom && (
+        <div className="sy-dock" data-no-canvas-zoom>
+          <button type="button" onClick={function(){setDocNode(selectedNode);}}><FileIcon size={20}/>Abrir</button>
+          <button type="button" onClick={function(){addChild(selectedNode.id);}}><BranchIcon size={20}/>Ligado</button>
+          <button type="button" onClick={function(){renameNode(selectedNode.id);}}><PencilIcon size={20}/>Nome</button>
+          <button type="button" onClick={function(){setCtx({type:"node",x:0,y:0,nodeId:selectedNode.id});}}><MoreIcon size={20}/>Mais</button>
+          <button type="button" onClick={function(){setSel(null);}}><CloseIcon size={20}/>Fechar</button>
         </div>
       )}
 
-      {help && nodes.length===0 && (
-        <div style={{position:"absolute",top:"50%",left:"50%",transform:"translate(-50%,-50%)",zIndex:15,textAlign:"center",animation:"slideUp 0.6s cubic-bezier(0.2,0,0,1)",pointerEvents:"none"}}>
-          <div style={{width:72,height:72,borderRadius:"50%",border:"1px dashed rgba(255,255,255,0.14)",margin:"0 auto 24px",display:"flex",alignItems:"center",justifyContent:"center"}}>
-            <span style={{fontSize:28,color:"#6E6E76"}}>{"\u2726"}</span>
-          </div>
-          <p style={{fontFamily:"'Manrope',sans-serif",fontSize:isMob?13:15,color:"#A0A0A8",marginBottom:10}}>{touchUI?"Toca no + para começar":"Clica direito para começar"}</p>
-          <p style={{fontFamily:"'Manrope',sans-serif",fontSize:11.5,color:"#6E6E76",lineHeight:2,whiteSpace:"pre-line"}}>{touchUI?"Toca num nó → menu em baixo\n+ no canto → nova sinapse":"Botão direito → criar · Clique → ficheiros\nDuplo clique → colapsar · Scroll → zoom · Cmd+K → procurar"}</p>
+      {nodes.length===0 && !placing && (
+        <div className="sy-empty">
+          <h2>O mapa está vazio</h2>
+          <p>Cada nó guarda ficheiros, links, tarefas e notas. Liga-os como fizer mais sentido.</p>
+          <button type="button" className="is-primary" onClick={newCentered}><PlusIcon size={16}/>Criar o primeiro nó</button>
         </div>
       )}
 
-      {help && nodes.length>0 && !touchUI && (
-        <div style={{position:"absolute",bottom:16,left:16,zIndex:15,background:"#141416",border:"1px solid rgba(255,255,255,0.07)",borderRadius:14,padding:"14px 18px",animation:"slideUp 0.3s ease",maxWidth:260}}>
-          <p style={{fontSize:10,fontFamily:"'Manrope',sans-serif",color:"#6E6E76",marginBottom:8,letterSpacing:1}}>CONTROLOS</p>
-          {(isTab?[["Long press","Criar / Menu"],["Toque","Ficheiros"],["Duplo toque","Colapsar"],["Pinch","Zoom"],["Arrastar","Navegar"]]:[["Botão direito","Criar / Menu"],["Clique","Ficheiros"],["Duplo clique","Colapsar"],["Dir. na linha","Apagar"],["Scroll","Zoom"],["Arrastar","Navegar"],["Cmd+K ou /","Procurar"]]).map(function(pair,i){
-            return (
-              <div key={i} style={{display:"flex",justifyContent:"space-between",padding:"3px 0",borderBottom:"1px solid rgba(255,255,255,0.07)"}}>
-                <span style={{fontSize:10.5,color:"#A0A0A8"}}>{pair[0]}</span>
-                <span style={{fontSize:10.5,color:"#6E6E76",fontFamily:"'Manrope',sans-serif"}}>{pair[1]}</span>
-              </div>
-            );
+      {help && (
+        <dl className="sy-help" data-no-canvas-zoom>
+          {(touchUI?[["Abrir um nó","Toque"],["Fechar ramos","Dois toques"],["Aproximar","Dois dedos"],["Andar pelo mapa","Arrastar"]]:[["Abrir um nó","Clique"],["Menu","Botão direito"],["Fechar ramos","Duplo clique"],["Aproximar","Roda do rato"],["Andar pelo mapa","Arrastar"],["Procurar","Ctrl K"]]).map(function(pair){
+            return <div key={pair[0]}><dt>{pair[0]}</dt><dd>{pair[1]}</dd></div>;
           })}
-        </div>
+        </dl>
       )}
-
-      <div style={{position:"absolute",bottom:isMob?8:16,left:isMob?"50%":undefined,right:isMob?undefined:16,transform:isMob?"translateX(-50%)":"none",zIndex:15}}>
-        <span style={{fontFamily:"'Manrope',sans-serif",fontSize:9.5,color:"#6E6E76",letterSpacing:1}}>{nodes.length+" nós · "+conns.length+" ligações · "+Math.round(zoom*100)+"%"}</span>
-      </div>
 
       <svg ref={svgRef} width="100%" height="100%" style={{position:"absolute",inset:0,cursor:connFrom||placing?"crosshair":isPanning?"grabbing":"default",touchAction:"none"}}
         onWheel={onWheel}
@@ -1336,12 +1276,12 @@ export default function Synapse(props) {
             var f=nodes.find(function(n){return n.id===cn.from;}),t=nodes.find(function(n){return n.id===cn.to;});
             if(!f||!t)return null;
             var ci=conns.findIndex(function(c){return c.from===cn.from&&c.to===cn.to;});
-            return <ConnLine key={cn.from+"-"+cn.to} x1={f.x} y1={f.y} x2={t.x} y2={t.y} c1={f.color} c2={t.color} ck={cn.from+cn.to} onCtx={function(e){onConnCtx(e,ci);}}/>;
+            return <ConnLine key={cn.from+"-"+cn.to} x1={f.x} y1={f.y} x2={t.x} y2={t.y} c1={tint(f.color)} c2={tint(t.color)} ck={cn.from+cn.to} onCtx={function(e){onConnCtx(e,ci);}}/>;
           })}
           {connFrom && (function(){
             var f=nodes.find(function(n){return n.id===connFrom;});
             if(!f)return null;
-            return <line x1={f.x} y1={f.y} x2={mousePos.x} y2={mousePos.y} stroke="rgba(255,255,255,0.18)" strokeWidth="1.2" strokeDasharray="6 4"><animate attributeName="stroke-dashoffset" from="0" to="-20" dur="1s" repeatCount="indefinite"/></line>;
+            return <line x1={f.x} y1={f.y} x2={mousePos.x} y2={mousePos.y} stroke="#D78BF7" strokeWidth="1.5" strokeDasharray="6 4"><animate attributeName="stroke-dashoffset" from="0" to="-20" dur="1s" repeatCount="indefinite"/></line>;
           })()}
           {vis.map(function(n){
             return <NodeCircle key={n.id} node={n} mobile={touchUI} isSel={sel===n.id} isConn={connFrom===n.id} hasHid={withHidden.has(n.id)} editId={editId} onCommit={commitLabel} onPD={onNodePD} onCtx={onNodeCtx} onTap={onNodeTap}/>;
@@ -1349,12 +1289,7 @@ export default function Synapse(props) {
         </g>
       </svg>
 
-      {ctx && (
-        <>
-          <CtxMenu x={ctx.x} y={ctx.y} mobile={touchUI} items={ctxItems()} onClose={function(){setCtx(null);}}/>
-          <div style={{position:"fixed",inset:0,zIndex:touchUI?94:55}} onClick={function(){setCtx(null);}} onContextMenu={function(e){e.preventDefault();setCtx(null);}}/>
-        </>
-      )}
+      {ctx && <CtxMenu x={ctx.x} y={ctx.y} mobile={touchUI} items={ctxItems()} onClose={function(){setCtx(null);}}/>}
       {search && <SearchBar nodes={nodes} onSelect={navigateTo} onClose={function(){setSearch(false);}}/>}
       {docNode && <DocPanel node={docNode} projectId={activeProject && activeProject.id} onClose={function(){setDocNode(null);}} onUpdate={updateNode} device={device}/>}
     </div>

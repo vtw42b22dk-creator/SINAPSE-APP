@@ -14,9 +14,8 @@ var MODULE_PATHS = {
 function Tag(props) {
   return (
     <span style={{
-      fontSize: 9,
-      fontFamily: "'Manrope',sans-serif",
-      letterSpacing: 0.6,
+      fontSize: 12,
+      fontFamily: "var(--font)",
       padding: "3px 8px",
       borderRadius: 999,
       background: props.color + "18",
@@ -50,11 +49,9 @@ export function UpdatesFloatingButton(props) {
         borderBottom: "1px solid rgba(255,255,255,0.2)",
         background: "transparent",
         cursor: "pointer",
-        fontFamily: "'Manrope',sans-serif",
-        color: "#EDEDEF",
-        fontSize: 11,
-        letterSpacing: 1.4,
-        textTransform: "uppercase",
+        fontFamily: "var(--font)",
+        color: "#F3F3F5",
+        fontSize: 12,
       }}
     >
       <span style={{
@@ -62,7 +59,7 @@ export function UpdatesFloatingButton(props) {
         width: 36,
         height: 36,
         borderRadius: "50%",
-        background: "#1A1A1D",
+        background: "#1D1E21",
         border: "1px solid rgba(255,255,255,0.07)",
         display: "flex",
         alignItems: "center",
@@ -79,21 +76,21 @@ export function UpdatesFloatingButton(props) {
             width: 12,
             height: 12,
             borderRadius: "50%",
-            background: "#E6E6E9",
-            border: "2px solid #0A0A0B",
+            background: "#F3F3F5",
+            border: "2px solid #111214",
           }} />
         ) : null}
       </span>
       <span style={{ textAlign: "left", minWidth: 0 }}>
-        <span style={{ display: "block", fontSize: 11, fontFamily: "'Manrope',sans-serif", color: "#6E6E76", letterSpacing: 1 }}>NOVIDADES</span>
-        <span style={{ display: "block", fontSize: 13, fontWeight: 500, color: "#EDEDEF", whiteSpace: "nowrap" }}>Ver atualizações</span>
+        <span style={{ display: "block", fontSize: 12, fontFamily: "var(--font)", color: "#7C7C86" }}>NOVIDADES</span>
+        <span style={{ display: "block", fontSize: 13, fontWeight: 500, color: "#F3F3F5", whiteSpace: "nowrap" }}>Ver atualizações</span>
       </span>
       {unread && !isMobile ? (
         <span style={{
-          fontSize: 9,
-          fontFamily: "'Manrope',sans-serif",
-          color: "#EDEDEF",
-          background: "#1A1A1D",
+          fontSize: 12,
+          fontFamily: "var(--font)",
+          color: "#F3F3F5",
+          background: "#1D1E21",
           border: "1px solid rgba(255,255,255,0.14)",
           borderRadius: 8,
           padding: "4px 8px",
@@ -176,7 +173,7 @@ export default function UpdatesChangelog(props) {
           overflow: "hidden",
           display: "flex",
           flexDirection: "column",
-          background: "#141416",
+          background: "#17181A",
           border: "1px solid rgba(255,255,255,0.07)",
           boxShadow: "0 16px 48px rgba(0,0,0,0.55)",
           animation: isMobile ? "sheetUp 0.38s cubic-bezier(0.16,1,0.3,1)" : "panelIn 0.35s cubic-bezier(0.16,1,0.3,1)",
@@ -190,27 +187,27 @@ export default function UpdatesChangelog(props) {
 
         <div style={{
           padding: isMobile ? "16px 18px 18px" : "22px 24px 20px",
-          background: "#1A1A1D",
+          background: "#1D1E21",
           borderBottom: "1px solid rgba(255,255,255,0.07)",
           flexShrink: 0,
         }}>
           <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
             <div>
-              <p style={{ margin: "0 0 6px", fontSize: 10, fontFamily: "'Manrope',sans-serif", color: "#6E6E76", letterSpacing: 2 }}>CHANGELOG · {data.dateLabel}</p>
-              <h2 style={{ margin: 0, fontSize: isMobile ? 22 : 26, fontFamily: "'Manrope',sans-serif", fontWeight: 600, lineHeight: 1.2 }}>{data.title}</h2>
-              <p style={{ margin: "8px 0 0", fontSize: 13, color: "#A0A0A8", lineHeight: 1.5 }}>{data.subtitle}</p>
+              <p style={{ margin: "0 0 6px", fontSize: 12, fontFamily: "var(--font)", color: "#7C7C86" }}>CHANGELOG · {data.dateLabel}</p>
+              <h2 style={{ margin: 0, fontSize: isMobile ? 22 : 26, fontFamily: "var(--font)", fontWeight: 500, lineHeight: 1.2 }}>{data.title}</h2>
+              <p style={{ margin: "8px 0 0", fontSize: 13, color: "#A2A2AB", lineHeight: 1.5 }}>{data.subtitle}</p>
             </div>
             <button type="button" onClick={closeAndSeen} style={{
               width: 36, height: 36, borderRadius: 12, border: "1px solid rgba(255,255,255,0.07)",
-              background: "#141416", color: "#A0A0A8", fontSize: 18, cursor: "pointer", flexShrink: 0,
+              background: "#17181A", color: "#A2A2AB", fontSize: 18, cursor: "pointer", flexShrink: 0,
             }}>×</button>
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 14 }}>
             {data.highlights.map(function(h) {
               return (
                 <span key={h.label} style={{
-                  fontSize: 10,
-                  fontFamily: "'Manrope',sans-serif",
+                  fontSize: 12,
+                  fontFamily: "var(--font)",
                   padding: "6px 12px",
                   borderRadius: 999,
                   border: "1px solid " + h.color + "35",
@@ -239,7 +236,7 @@ export default function UpdatesChangelog(props) {
                     display: "flex", alignItems: "center", justifyContent: "center",
                     fontSize: 14, color: section.accent,
                   }}>{section.icon}</span>
-                  <h3 style={{ margin: 0, fontSize: 13, fontFamily: "'Manrope',sans-serif", color: section.accent, letterSpacing: 0.5 }}>{section.title}</h3>
+                  <h3 style={{ margin: 0, fontSize: 13, fontFamily: "var(--font)", color: section.accent }}>{section.title}</h3>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingLeft: isMobile ? 0 : 8 }}>
                   {section.items.map(function(item, ii) {
@@ -252,26 +249,26 @@ export default function UpdatesChangelog(props) {
                           borderRadius: 16,
                           padding: "14px 16px",
                           border: "1px solid rgba(255,255,255,0.07)",
-                          background: "#0E0E10",
+                          background: "#111214",
                           cursor: canGo ? "pointer" : "default",
                           transition: "border-color 0.2s, background 0.2s",
                         }}
                         onMouseEnter={canGo ? function(e) {
                           e.currentTarget.style.borderColor = "rgba(255,255,255,0.14)";
-                          e.currentTarget.style.background = "#1A1A1D";
+                          e.currentTarget.style.background = "#1D1E21";
                         } : undefined}
                         onMouseLeave={canGo ? function(e) {
                           e.currentTarget.style.borderColor = "rgba(255,255,255,0.07)";
-                          e.currentTarget.style.background = "#0E0E10";
+                          e.currentTarget.style.background = "#111214";
                         } : undefined}
                       >
                         <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
                           <Tag color={item.tagColor}>{item.tag}</Tag>
                           <div style={{ flex: 1, minWidth: 0 }}>
-                            <p style={{ margin: "0 0 6px", fontSize: 14, fontWeight: 600, color: "#EDEDEF" }}>{item.title}</p>
-                            <p style={{ margin: 0, fontSize: 12, color: "#A0A0A8", lineHeight: 1.55 }}>{item.desc}</p>
+                            <p style={{ margin: "0 0 6px", fontSize: 14, fontWeight: 500, color: "#F3F3F5" }}>{item.title}</p>
+                            <p style={{ margin: 0, fontSize: 12, color: "#A2A2AB", lineHeight: 1.55 }}>{item.desc}</p>
                             {canGo ? (
-                              <p style={{ margin: "8px 0 0", fontSize: 10, fontFamily: "'Manrope',sans-serif", color: section.accent }}>Abrir módulo →</p>
+                              <p style={{ margin: "8px 0 0", fontSize: 12, fontFamily: "var(--font)", color: section.accent }}>Abrir módulo →</p>
                             ) : null}
                           </div>
                         </div>
@@ -288,7 +285,7 @@ export default function UpdatesChangelog(props) {
           flexShrink: 0,
           padding: isMobile ? "14px 16px max(18px, env(safe-area-inset-bottom))" : "16px 20px 20px",
           borderTop: "1px solid rgba(255,255,255,0.07)",
-          background: "#0E0E10",
+          background: "#111214",
         }}>
           <button
             type="button"
@@ -298,11 +295,10 @@ export default function UpdatesChangelog(props) {
               padding: "14px 20px",
               borderRadius: 14,
               border: "1px solid rgba(255,255,255,0.14)",
-              background: "#1A1A1D",
-              color: "#EDEDEF",
-              fontFamily: "'Manrope',sans-serif",
+              background: "#1D1E21",
+              color: "#F3F3F5",
+              fontFamily: "var(--font)",
               fontSize: 12,
-              letterSpacing: 1,
               cursor: "pointer",
             }}
           >

@@ -1,66 +1,41 @@
-import { Component } from 'react'
-import { moduleColor, moduleGlow, MODULE_GLOW_CSS } from '../lib/theme'
+import { Component } from "react";
+import Mark from "./Mark";
 
-var ACCENT = moduleColor('journal')
+var CSS = [
+  ".eb{display:flex;align-items:center;justify-content:center;min-height:100dvh;padding:24px;background:var(--bg);color:var(--text);font-family:var(--font)}",
+  ".eb-card{width:min(460px,100%);padding:32px;border:1px solid var(--line);border-radius:var(--radius-xl);background:var(--card)}",
+  ".eb h1{margin:22px 0 8px;font-size:28px;font-weight:400;letter-spacing:-.022em;line-height:1.2}",
+  ".eb p{font-size:15.5px;line-height:1.55;color:var(--muted)}",
+  ".eb pre{margin:18px 0 0;padding:14px 16px;border-radius:var(--radius-md);background:var(--inset);font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.5;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto}",
+  ".eb-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}",
+].join("");
 
 export default class ErrorBoundary extends Component {
   constructor(props) {
-    super(props)
-    this.state = { error: null }
+    super(props);
+    this.state = { error: null };
   }
 
   static getDerivedStateFromError(error) {
-    return { error: error }
+    return { error: error };
   }
 
   render() {
-    if (this.state.error) {
-      return (
-        <div style={{
-          minHeight: '100vh',
-          background: '#0A0A0B',
-          color: '#EDEDEF',
-          padding: 24,
-          fontFamily: "'Manrope', sans-serif",
-          position: 'relative',
-          overflow: 'hidden',
-          '--mc': ACCENT,
-        }}>
-          <style>{MODULE_GLOW_CSS}</style>
-          <div className="mod-glow" style={{ top: -60, right: '8%', background: moduleGlow(ACCENT) }} aria-hidden="true" />
-          <p style={{ fontFamily: "'Manrope', monospace", color: '#C08C8C', fontSize: 11, letterSpacing: 1 }}>
-            ERRO NA APP
-          </p>
-          <h1 style={{ fontSize: 20, margin: '8px 0 16px', color: ACCENT }}>Algo correu mal ao carregar</h1>
-          <pre style={{
-            background: 'transparent',
-            border: 'none',
-            borderTop: '1px solid rgba(255,255,255,0.12)',
-            padding: '16px 0',
-            overflow: 'auto',
-            fontSize: 12,
-            color: '#A0A0A8',
-          }}>
-            {String(this.state.error.message || this.state.error)}
-          </pre>
-          <button
-            type="button"
-            onClick={function() { window.location.reload() }}
-            style={{
-              marginTop: 16,
-              padding: '10px 0',
-              border: 'none',
-              borderBottom: '1px solid ' + ACCENT,
-              background: 'transparent',
-              color: ACCENT,
-              cursor: 'pointer',
-            }}
-          >
-            Recarregar
-          </button>
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="eb" role="alert">
+        <style>{CSS}</style>
+        <div className="eb-card">
+          <Mark size={40} />
+          <h1>Algo correu mal</h1>
+          <p>O que já tinhas guardado continua guardado. Recarrega a página para voltar.</p>
+          <pre>{String(this.state.error.message || this.state.error)}</pre>
+          <div className="eb-row">
+            <button type="button" className="is-primary" onClick={function() { window.location.reload(); }}>Recarregar</button>
+            <button type="button" className="ui-line-btn" onClick={function() { window.location.hash = "#/"; window.location.reload(); }}>Ir para o início</button>
+          </div>
         </div>
-      )
-    }
-    return this.props.children
+      </div>
+    );
   }
 }

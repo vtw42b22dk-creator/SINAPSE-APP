@@ -2,7 +2,6 @@ import { HashRouter, Routes, Route } from 'react-router-dom'
 import Hub from './pages/Hub'
 import Projects from './pages/Projects'
 import ProjectWorkspace from './pages/ProjectWorkspace'
-import Synapse from './pages/Synapse'
 import Calendar from './pages/Calendar'
 import Tasks from './pages/Tasks'
 import Journal from './pages/Journal'
@@ -21,7 +20,6 @@ import RouteAccent from './lib/RouteAccent'
 import { AuthProvider } from './lib/AuthContext'
 import { ThemeProvider } from './lib/ThemeContext'
 import { MOBILE_GLOBAL_CSS } from './lib/mobileUi'
-import { MODULE_ACCENT_CSS } from './lib/theme'
 
 export default function App() {
   return (
@@ -29,7 +27,7 @@ export default function App() {
       <AuthProvider>
         <HashRouter>
           <RouteAccent />
-          <style>{MOBILE_GLOBAL_CSS + MODULE_ACCENT_CSS}</style>
+          <style>{MOBILE_GLOBAL_CSS}</style>
           <AuthGate>
             <SyncRoot>
             <VintedLink />

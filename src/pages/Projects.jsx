@@ -5,25 +5,15 @@ import * as projectModuleStore from "../lib/projectModuleStore";
 import * as tasksStore from "../lib/tasksStore";
 import { MODULE_ENTRY_CSS } from "../lib/pageMotion";
 import { PageLoader } from "../components/PageLoader";
-import { HubBack, HUB_BACK_CSS } from "../components/HubBack";
+import { ChipIcon, CloseIcon, CodeIcon, FolderIcon, GridIcon, ListIcon, ModuleIcon, PinIcon, PlusIcon, TagIcon, TrashIcon } from "../components/icons";
 import { InlineName } from "../components/InlineName";
-import { moduleColor, moduleGlow, MODULE_GLOW_CSS, PALETTE } from "../lib/theme";
+import { moduleColor, PALETTE, tint } from "../lib/theme";
 import { useCloudSync } from "../lib/useCloudSync";
 import { isCloudPullPaused, pauseCloudPull } from "../lib/cloudSyncGuard";
 import { onSync } from "../lib/syncEvents";
 import { patchPrefs } from "../lib/prefsStore";
-import { COMPACT_BP } from "../lib/mobileUi";
 
 var ACCENT = moduleColor("projects");
-
-var MODULE_ICONS = {
-  documents: "✦",
-  investments: "€",
-  notes: "✎",
-  analytics: "◈",
-  inventory: "▦",
-  stock: "◎",
-};
 
 var PIN_KEY = "sinapse-pinned-projects-v1";
 var VIEW_KEY = "sinapse-projects-view-v1";
@@ -44,88 +34,55 @@ function savePins(arr) {
 }
 
 var PROJ_CSS = [
-  MODULE_GLOW_CSS,
-  "@keyframes pjFade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}",
-  ".pj-page{position:relative;display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:100vh;min-height:100dvh;overflow:hidden;isolation:isolate;background:transparent;color:#F4F2EF;font-family:'Manrope',sans-serif}",
-  ".pj-top{position:relative;z-index:2;flex-shrink:0;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,.08);backdrop-filter:blur(40px) saturate(1.85);-webkit-backdrop-filter:blur(40px) saturate(1.85);box-shadow:inset 0 1px 0 rgba(255,255,255,.4);pointer-events:auto;border-radius:0 0 24px 24px}",
-  ".pj-brand{display:flex;align-items:baseline;gap:8px}",
-  ".pj-brand h1{margin:0;font-family:'Syne',sans-serif;font-size:22px;font-weight:700;color:#fff;letter-spacing:-.04em}",
-  ".pj-brand span{font-size:10.5px;font-family:'Manrope',sans-serif;color:rgba(255,255,255,.5);padding:3px 9px;border-radius:999px;border:1px solid transparent;background:rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}",
-  ".pj-search{position:relative;display:flex;align-items:center;margin-left:auto;flex:0 0 auto}",
-  ".pj-search input{width:220px;height:40px;outline:none;font-family:inherit}",
-  ".pj-viewtog{display:flex;border-radius:10px;border:1px solid rgba(255,255,255,0.07);overflow:hidden}",
-  ".pj-viewtog button{width:34px;height:34px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.06);border:none;color:rgba(255,255,255,.45);cursor:pointer;transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease)}",
-  ".pj-viewtog button.on{background:rgba(255,255,255,.16);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}",
-  ".pj-top-actions{display:flex;align-items:center;gap:12px;margin-left:0}",
-  ".pj-new{padding:9px 2px;border:none;border-bottom:1px solid #EDEDEF;background:transparent;color:#EDEDEF;font-family:'Manrope',sans-serif;font-size:11px;font-weight:400;letter-spacing:.4px;cursor:pointer;white-space:nowrap}",
-  ".pj-preset{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px}",
-  ".pj-preset button{flex:1;min-width:90px;padding:10px 8px;border-radius:16px;border:1px solid transparent;background:rgba(255,255,255,.08);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:inset 0 1px 0 rgba(255,255,255,.35);color:rgba(255,255,255,.65);font-size:11px;font-family:'Manrope',sans-serif;cursor:pointer;transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease)}",
-  ".pj-preset button.on{background:rgba(255,255,255,.16);color:#fff}",
-  ".pj-scroll{position:relative;z-index:1;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 20px 28px;-webkit-overflow-scrolling:touch;pointer-events:auto;touch-action:pan-y}",
-  ".pj-body{width:100%;max-width:920px;margin:0 auto;padding-top:20px}",
-  ".pj-body.dense{max-width:1180px}",
-  ".pj-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:28px;padding:8px 0 24px;border:none;border-bottom:1px solid rgba(255,255,255,0.08);background:transparent;position:relative}",
-  ".pj-hero h2{margin:0;font-family:'Manrope',sans-serif;font-size:clamp(17px,3vw,22px);font-weight:500;letter-spacing:-.01em;color:#EDEDEF}",
-  ".pj-hero p{margin:8px 0 0;font-size:12.5px;color:#A0A0A8;line-height:1.55;max-width:420px}",
-  ".pj-chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}",
-  ".pj-chip{padding:7px 12px;border-radius:999px;border:1px solid transparent;background:rgba(255,255,255,.1);backdrop-filter:blur(18px);box-shadow:inset 0 1px 0 rgba(255,255,255,.35);font-size:10.5px;font-family:'Manrope',sans-serif;color:rgba(255,255,255,.7);white-space:nowrap}",
-  ".pj-chip strong{color:#EDEDEF;font-weight:500}",
-  ".pj-sech{margin:0 0 12px;font-size:10px;font-family:'Manrope',sans-serif;font-weight:500;color:#6E6E76;letter-spacing:1.6px;display:flex;align-items:center;gap:10px}",
-  ".pj-sech::after{content:'';flex:1;height:1px;background:rgba(255,255,255,0.06)}",
-  ".pj-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-content:start;justify-content:center}",
-  ".pj-grid.sparse{grid-template-columns:repeat(auto-fit,minmax(280px,420px));justify-content:center;gap:16px}",
-  ".pj-grid.sparse .pj-card{border-radius:14px}",
-  ".pj-grid.sparse .pj-card-in{min-height:156px;padding:18px 18px 16px;gap:12px}",
-  ".pj-grid.sparse .pj-card-ic{width:48px;height:48px;font-size:21px;border-radius:14px}",
-  ".pj-grid.sparse .pj-card-name{font-size:16px}",
-  ".pj-grid.sparse .pj-card-desc{font-size:13px;-webkit-line-clamp:3}",
-  ".pj-list{display:flex;flex-direction:column;gap:10px;max-width:760px;margin:0 auto}",
-  ".pj-card{position:relative;cursor:pointer;overflow:visible;border:none;border-bottom:1px solid rgba(255,255,255,0.08);background:transparent;transition:border-color var(--dur) var(--ease)}",
-  ".pj-card:hover{background:transparent;border-bottom-color:rgba(255,255,255,0.28)}",
-  ".pj-card-bar{height:2px;background:var(--pc);opacity:.7}",
-  ".pj-card-in{padding:16px 16px 14px;display:flex;flex-direction:column;gap:12px;min-height:128px}",
-  ".pj-card-row{display:flex;align-items:flex-start;gap:12px}",
-  ".pj-card-ic{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0}",
-  ".pj-card-name{margin:0;font-family:'Manrope',sans-serif;font-size:14px;font-weight:500;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;position:relative;z-index:3;cursor:text}",
-  ".pj-card-tag{display:inline-block;margin-top:6px;padding:3px 9px;border-radius:999px;font-size:10px;line-height:1.4;font-family:'Manrope',sans-serif;letter-spacing:.6px}",
-  ".pj-card-desc{margin:0;font-size:12.5px;color:#A0A0A8;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}",
-  ".pj-card-desc.is-editing,.pj-grid.sparse .pj-card-desc.is-editing{display:block;-webkit-line-clamp:unset;line-clamp:unset;-webkit-box-orient:unset;overflow:visible;white-space:normal}",
-  ".pj-card-desc.is-editing textarea{display:block;width:100%;min-height:3.2em;overflow:auto}",
-  ".pj-mods{display:flex;flex-wrap:wrap;gap:6px}",
-  ".pj-mod{width:24px;height:24px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px;border:1px solid rgba(255,255,255,0.07);background:#0E0E10}",
-  ".pj-card-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:12px;border-top:1px solid rgba(255,255,255,0.06)}",
-  ".pj-ring{position:relative;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0}",
-  ".pj-ring i{position:absolute;inset:4px;border-radius:50%;background:#0E0E10;display:flex;align-items:center;justify-content:center;font-size:10px;font-style:normal;font-family:'Manrope',sans-serif;color:#A0A0A8}",
-  ".pj-roi{padding:4px 10px;border-radius:999px;font-size:10.5px;font-family:'Manrope',sans-serif;font-weight:500;letter-spacing:.3px}",
-  ".pj-act{position:absolute;top:10px;right:10px;display:flex;gap:6px;opacity:1;transition:opacity var(--dur) var(--ease);z-index:8;pointer-events:auto}",
-  ".pj-act button{width:28px;height:28px;border-radius:8px;border:1px solid rgba(255,255,255,0.07);background:rgba(0,0,0,0.45);color:#A0A0A8;cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center;transition:background-color var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease)}",
-  ".pj-act button:hover{background:#1A1A1D;color:#EDEDEF;border-color:rgba(255,255,255,0.14)}",
-  ".pj-act button.del:hover{background:rgba(192,140,140,0.18);color:#C08C8C;border-color:rgba(192,140,140,0.4)}",
-  ".pj-pin{position:absolute;top:10px;left:10px;font-size:12px;color:#C4A57C;z-index:1;}",
-  ".pj-addcard{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:156px;border-radius:14px;border:1px dashed rgba(255,255,255,0.14);background:transparent;cursor:pointer;transition:background-color var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease);color:#6E6E76}",
-  ".pj-addcard:hover{border-color:rgba(255,255,255,0.14);background:#1A1A1D;color:#EDEDEF}",
-  ".pj-addcard span:first-child{font-size:24px;line-height:1;opacity:.7}",
-  ".pj-addcard span:last-child{font-family:'Manrope',sans-serif;font-size:11px;letter-spacing:.6px}",
-  ".pj-rowcard{display:flex;align-items:center;gap:14px;padding:14px 0;border:none;border-bottom:1px solid rgba(255,255,255,0.08);background:transparent;cursor:pointer;position:relative}",
-  ".pj-rowcard:hover{background:transparent;border-bottom-color:rgba(255,255,255,0.28)}",
-  ".pj-rowcard::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--pc);opacity:.6}",
-  ".pj-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:48px 24px;border-radius:14px;border:1px dashed rgba(255,255,255,0.14);background:transparent;text-align:center;max-width:480px;margin:40px auto 0}",
-  ".pj-empty::before{content:'✦';font-family:'Manrope',sans-serif;font-size:22px;line-height:1;color:#6E6E76;margin-bottom:16px}",
-  ".pj-mbk{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,0.7);display:flex;align-items:center;justify-content:center;padding:20px;animation:pjFade var(--dur) var(--ease)}",
-  ".pj-modal{width:min(450px,100%);border:1px solid transparent;border-radius:28px;background:rgba(255,255,255,.1);backdrop-filter:blur(48px) saturate(1.9);-webkit-backdrop-filter:blur(48px) saturate(1.9);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 1px rgba(0,0,0,.3),0 18px 48px rgba(0,0,0,.4);padding:24px 16px;animation:pjFade var(--dur-slow) var(--ease);overflow:hidden}",
-  ".pj-mods-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}",
-  ".pj-mods-grid button{padding:10px 4px;border-radius:14px;border:1px solid transparent;background:rgba(255,255,255,.08);color:rgba(255,255,255,.45);font-size:10px;line-height:1.4;font-family:'Manrope',sans-serif;cursor:pointer;text-align:center;transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease)}",
-  ".pj-mods-grid button.on{background:rgba(255,255,255,.18);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}",
-  ".pj-pal{display:flex;gap:8px;flex-wrap:wrap}",
-  ".pj-pal button{width:28px;height:28px;border-radius:9px;border:2px solid transparent;cursor:pointer;padding:2px;transition:transform var(--dur-fast) var(--ease),border-color var(--dur) var(--ease)}",
-  ".pj-ghost{padding:9px 13px;border-radius:999px;border:1px solid transparent;background:rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.3);color:rgba(255,255,255,.65);font-size:11.5px;cursor:pointer;transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease)}",
-  ".pj-ghost:hover{background:rgba(255,255,255,.16);color:#fff}",
-  "@media(hover:hover){.pj-card:hover{border-bottom-color:rgba(255,255,255,0.28)}.pj-rowcard:hover{border-bottom-color:rgba(255,255,255,0.28)}.pj-card:hover .pj-act,.pj-rowcard:hover .pj-act{opacity:1}.pj-new:hover{color:#fff}.pj-viewtog button:hover{color:#EDEDEF}.pj-preset button:hover{color:#EDEDEF}.pj-mods-grid button:hover{color:#A0A0A8}}",
-  "@media(hover:none),(pointer:coarse){.pj-act{opacity:1}.pj-card:hover,.pj-rowcard:hover,.pj-addcard:hover{transform:none;box-shadow:none}#root .pj-card:hover,#root .pj-rowcard:hover,#root .pj-addcard:hover{transform:none!important;filter:none!important}}",
-  "@media(max-width:1199px){.pj-page{height:100dvh;max-height:100dvh}.pj-top,.pj-scroll,.pj-card,.pj-rowcard,.pj-addcard,.pj-new,.hub-back{pointer-events:auto}.pj-card,.pj-rowcard,.pj-addcard{touch-action:manipulation}.mod-glow{pointer-events:none!important}}",
-  "@media(max-width:1199px){.pj-top{flex-direction:column;flex-wrap:nowrap;align-items:stretch;padding:12px 16px;gap:12px}.pj-top>.pj-ghost{align-self:flex-start;padding:11px 16px;font-size:13px;min-height:44px}.pj-top-head{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%}.pj-brand h1{font-size:16px;letter-spacing:1.2px}.pj-brand span{font-size:11px;padding:3px 9px}.pj-search{order:unset;max-width:none;flex-basis:auto;width:100%}.pj-search input{font-size:16px;padding:12px 12px 12px 36px;border-radius:12px;min-height:46px}.pj-top-actions{display:flex;align-items:center;gap:10px;width:100%}.pj-top-actions .pj-new{flex:1;padding:13px 16px;font-size:13px;border-radius:12px;min-height:46px}.pj-viewtog button{width:46px;height:46px}.pj-scroll{padding:0 16px 88px}.pj-body{padding-top:16px}.pj-hero{padding:16px;margin-bottom:16px}.pj-grid,.pj-grid.sparse{grid-template-columns:1fr;gap:14px}.pj-chips{width:100%}.pj-card-in{min-height:136px;padding:16px}.pj-card-name{font-size:16px}.pj-card-desc{font-size:13.5px;-webkit-line-clamp:3}.pj-card-ic{width:46px;height:46px;font-size:20px}.pj-act{opacity:1;top:12px;right:12px}.pj-act button{width:36px;height:36px;font-size:15px}.pj-rowcard{padding:14px 16px;gap:14px}.pj-empty{margin-top:24px;padding:40px 20px}.pj-modal{width:100%;max-width:100%;border-radius:16px;padding:16px}.pj-mods-grid{grid-template-columns:repeat(3,1fr);gap:8px}.pj-mods-grid button{font-size:11px;padding:14px 6px;min-height:56px}.pj-preset button{min-width:0;padding:14px 8px;font-size:12px;min-height:46px}.pj-pal button{width:36px;height:36px}}",
-  "@media(max-width:1199px){.pj-card-desc.is-editing{display:block;-webkit-line-clamp:unset;line-clamp:unset;overflow:visible}}",
-  "@media(min-width:720px) and (max-width:1199px){.pj-grid,.pj-grid.sparse{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:16px!important}.pj-scroll{padding:0 22px 88px}}",
+  ".pj-page{min-height:100%;color:var(--text)}",
+  ".pj-viewtog{display:inline-flex;padding:3px;border:1px solid var(--line-2);border-radius:var(--radius-sm);background:var(--inset)}",
+  ".pj-viewtog button{display:flex;align-items:center;justify-content:center;width:34px;height:30px;padding:0;border:none;border-radius:7px;background:transparent;color:var(--faint);cursor:pointer}",
+  ".pj-viewtog button:hover{color:var(--text)}",
+  ".pj-viewtog button.on{background:var(--raise);color:var(--text)}",
+  ".pj-top-actions{display:flex;align-items:center;gap:8px}",
+  ".pj-sum{margin-bottom:18px;font-size:14px;color:var(--muted)}",
+  ".pj-sum b{color:var(--text);font-weight:450}",
+  ".pj-sech{margin:0 0 12px;font-size:18px;font-weight:400}",
+  ".pj-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}",
+  ".pj-list{display:flex;flex-direction:column;gap:9px}",
+  ".pj-grid+.pj-sech,.pj-list+.pj-sech{margin-top:28px}",
+  ".pj-card{position:relative;display:flex;flex-direction:column;min-height:214px;padding:18px;cursor:pointer}",
+  ".pj-card-ic{display:flex;align-items:center;justify-content:center;width:42px;height:42px;flex-shrink:0;border-radius:12px;background:color-mix(in srgb,var(--pc) 16%,transparent);color:var(--pc)}",
+  ".pj-card-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px}",
+  ".pj-card-name{font-size:18px;font-weight:450;line-height:1.3;cursor:text;overflow-wrap:anywhere}",
+  ".pj-card-desc{margin-top:4px;font-size:14px;line-height:1.5;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}",
+  ".pj-card-desc.is-editing{display:block;-webkit-line-clamp:unset;line-clamp:unset;overflow:visible}",
+  ".pj-mods{display:flex;gap:9px;color:var(--faint)}",
+  ".pj-card-foot{display:flex;align-items:center;gap:10px;margin-top:auto;padding-top:18px}",
+  ".pj-card-foot .pj-mods{margin-left:auto}",
+  ".pj-prog{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);white-space:nowrap}",
+  ".pj-prog>i{display:block;width:64px;height:5px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}",
+  ".pj-prog>i>i{display:block;height:100%;border-radius:99px;background:var(--lime)}",
+  ".pj-act{display:flex;margin:-5px -6px 0 0}",
+  ".pj-act .ui-x{width:32px;height:32px}",
+  ".pj-act .is-pinned{color:var(--mc)}",
+  ".pj-act .is-pinned svg{fill:currentColor}",
+  "@media(hover:hover) and (pointer:fine){.pj-act .ui-x:not(.is-pinned){opacity:0}.pj-card:hover .ui-x,.pj-rowcard:hover .ui-x,.pj-act .ui-x:focus-visible{opacity:1}}",
+  ".pj-rowcard{display:flex;align-items:center;gap:14px;padding:12px 14px;cursor:pointer}",
+  ".pj-rowcard .pj-row-t{min-width:0;flex:1}",
+  ".pj-rowcard .pj-card-name{font-size:16px}",
+  ".pj-rowcard .pj-card-desc{margin-top:0;-webkit-line-clamp:1;line-clamp:1}",
+  ".pj-rowcard .pj-act{margin:0}",
+  ".pj-addcard{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:214px;cursor:pointer;font-size:14.5px}",
+  ".pj-addcard:hover{border-color:rgba(255,255,255,.24)!important;color:var(--text)!important}",
+  ".pj-empty{display:flex;flex-direction:column;align-items:center;padding:56px 24px;text-align:center}",
+  ".pj-empty h2{font-size:20px;font-weight:400;color:var(--text)}",
+  ".pj-empty p{margin:6px 0 18px;font-size:14.5px}",
+  ".pj-hint{margin-top:9px;font-size:13.5px;line-height:1.5;color:var(--faint)}",
+  ".pj-pal{display:flex;gap:10px;flex-wrap:wrap}",
+  ".pj-pal button{width:30px;height:30px;min-height:0;padding:0;border:none;border-radius:50%;background:var(--c);cursor:pointer}",
+  ".pj-pal button.on{box-shadow:0 0 0 3px var(--pop),0 0 0 5px var(--c)}",
+  ".pj-mods-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}",
+  ".pj-mods-grid button{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border:1px solid var(--line-2);border-radius:12px;background:transparent;color:var(--muted);font-size:14px;text-align:left;cursor:pointer}",
+  ".pj-mods-grid button:hover{color:var(--text)}",
+  ".pj-mods-grid button.on{border-color:transparent;background:rgba(215,139,247,.16);color:#dea0fa}",
+  "@media(max-width:1199px){.pj-top-actions{margin-left:auto!important}.pj-search{order:5!important;flex:1 1 100%!important}.pj-act .ui-x{width:42px;height:42px}.pj-act{margin:-8px -10px 0 0}.pj-pal button{width:36px;height:36px}}",
+  "@media(max-width:719px){.pj-grid{grid-template-columns:1fr;gap:12px}.pj-card,.pj-addcard{min-height:0}.pj-addcard{padding:26px}.pj-rowcard .pj-mods,.pj-rowcard .pj-prog{display:none}}",
 ].join("");
 
 function ProjectsIcon() {
@@ -143,37 +100,11 @@ export { ProjectsIcon };
 
 function projectTypeMeta(p) {
   var t = ((p.name || "") + " " + (p.description || "")).toLowerCase();
-  var color = p.color || ACCENT;
-  if (/hardware|chip|pcb|arduino|component|invent/i.test(t)) return { icon: "◈", tag: "Hardware", color: color };
-  if (/resale|sneaker|sapatilha|venda|flip|streetwear|stock/i.test(t)) return { icon: "◇", tag: "Resale", color: color };
-  if (/software|app|web|code|dev|saas/i.test(t)) return { icon: "⌘", tag: "Software", color: color };
-  return { icon: "✦", tag: "Projeto", color: color };
-}
-
-function GridIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
-      <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
-      <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
-    </svg>
-  );
-}
-function ListIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
-      <rect x="3" y="4" width="18" height="3" rx="1.5"/><rect x="3" y="10.5" width="18" height="3" rx="1.5"/><rect x="3" y="17" width="18" height="3" rx="1.5"/>
-    </svg>
-  );
-}
-
-function ProgressRing(props) {
-  var pct = props.pct;
-  var color = props.color;
-  return (
-    <div className="pj-ring" style={{ background: "conic-gradient(" + color + " " + (pct * 3.6) + "deg,rgba(255,255,255,0.08) 0)" }}>
-      <i>{pct}%</i>
-    </div>
-  );
+  var color = tint(p.color || ACCENT);
+  if (/hardware|chip|pcb|arduino|component|invent/i.test(t)) return { Icon: ChipIcon, tag: "Hardware", color: color };
+  if (/resale|sneaker|sapatilha|venda|flip|streetwear|stock/i.test(t)) return { Icon: TagIcon, tag: "Revenda", color: color };
+  if (/software|app|web|code|dev|saas/i.test(t)) return { Icon: CodeIcon, tag: "Software", color: color };
+  return { Icon: FolderIcon, tag: "Projeto", color: color };
 }
 
 function stopCardOpen(e) {
@@ -186,120 +117,91 @@ function stopCardOpen(e) {
 
 function RoiPill(props) {
   var roi = props.roi;
-  var pos = roi >= 0;
+  return <span className={"ui-pill " + (roi >= 0 ? "is-pos" : "is-neg")}>ROI {(roi >= 0 ? "+" : "") + roi.toFixed(0) + "%"}</span>;
+}
+
+function Progress(props) {
+  var st = props.stats || {};
+  if (!st.total) return <span className="pj-prog">Sem tarefas</span>;
+  var pct = Math.round(((st.total - st.pending) / st.total) * 100);
   return (
-    <span className="pj-roi" style={{
-      color: pos ? "#8FB39B" : "#C08C8C",
-      background: pos ? "rgba(143,179,155,0.1)" : "rgba(192,140,140,0.1)",
-      border: "1px solid " + (pos ? "rgba(143,179,155,0.25)" : "rgba(192,140,140,0.25)"),
-    }}>
-      ROI {(pos ? "+" : "") + roi.toFixed(0) + "%"}
+    <span className="pj-prog" title={pct + "% concluído"}>
+      <i aria-hidden="true"><i style={{ width: pct + "%" }} /></i>
+      {st.pending ? st.pending + " por fazer" : "Tudo feito"}
     </span>
   );
 }
 
-function ProjectCard(props) {
-  var p = props.project, meta = props.meta, st = props.stats || {}, activeMods = props.activeMods;
-  var donePct = st.total > 0 ? Math.round(((st.total - st.pending) / st.total) * 100) : 0;
+function CardActions(props) {
   return (
-    <article className="pj-card" style={{ "--pc": meta.color, "--pcb": meta.color + "55", animationDelay: (props.index * 0.04) + "s" }} onClick={props.onOpen}>
-      <div className="pj-card-bar" />
-      {props.pinned && <span className="pj-pin" title="Fixado">★</span>}
-      <div className="pj-act" onClick={stopCardOpen} onPointerDown={stopCardOpen} onMouseDown={stopCardOpen}>
-        <button type="button" title={props.pinned ? "Desafixar" : "Fixar"} onClick={props.onPin} onPointerDown={stopCardOpen} onMouseDown={stopCardOpen} style={props.pinned ? { color: "#C4A57C", borderColor: "rgba(196,165,124,0.4)" } : null}>★</button>
-        <button type="button" className="del" title="Apagar" onClick={props.onDelete} onPointerDown={stopCardOpen} onMouseDown={stopCardOpen}>×</button>
+    <div className="pj-act" onClick={stopCardOpen} onPointerDown={stopCardOpen} onMouseDown={stopCardOpen}>
+      <button type="button" className={"ui-x" + (props.pinned ? " is-pinned" : "")} title={props.pinned ? "Desafixar" : "Fixar"} aria-label={(props.pinned ? "Desafixar " : "Fixar ") + props.project.name} aria-pressed={props.pinned} onClick={props.onPin} onPointerDown={stopCardOpen} onMouseDown={stopCardOpen}><PinIcon /></button>
+      <button type="button" className="ui-x is-del" title="Apagar" aria-label={"Apagar " + props.project.name} onClick={props.onDelete} onPointerDown={stopCardOpen} onMouseDown={stopCardOpen}><TrashIcon /></button>
+    </div>
+  );
+}
+
+function Mods(props) {
+  return (
+    <span className="pj-mods">
+      {props.list.map(function(m) { return <span key={m.id} title={m.label}><ModuleIcon id={m.id} size={17} /></span>; })}
+    </span>
+  );
+}
+
+function CardText(props) {
+  return (
+    <>
+      <InlineName tag="h2" className="pj-card-name" value={props.project.name} onSave={props.onRename} onSingleClick={props.onOpen} />
+      <InlineName
+        tag="p"
+        className="pj-card-desc"
+        multiline
+        allowEmpty
+        placeholder="Adicionar descrição"
+        title="Duplo clique para editar a descrição"
+        value={props.project.description || ""}
+        onSave={props.onRenameDesc}
+        onSingleClick={props.onOpen}
+      />
+    </>
+  );
+}
+
+function ProjectCard(props) {
+  var meta = props.meta, st = props.stats || {};
+  return (
+    <article className="pj-card" style={{ "--pc": meta.color }} onClick={props.onOpen}>
+      <div className="pj-card-top">
+        <div className="pj-card-ic" title={meta.tag}><meta.Icon size={21} /></div>
+        <CardActions {...props} />
       </div>
-      <div className="pj-card-in">
-        <div className="pj-card-row">
-          <div className="pj-card-ic" style={{ background: meta.color + "14", color: meta.color }}>{meta.icon}</div>
-            <div style={{ minWidth: 0, flex: 1, paddingRight: 76 }}>
-            <InlineName tag="h2" className="pj-card-name" value={p.name} onSave={props.onRename} onSingleClick={props.onOpen} />
-            <span className="pj-card-tag" style={{ color: meta.color, background: meta.color + "14", border: "1px solid " + meta.color + "33" }}>{meta.tag}</span>
-          </div>
-        </div>
-          <InlineName
-            tag="p"
-            className="pj-card-desc"
-            multiline
-            allowEmpty
-            placeholder="Adicionar descrição"
-            title="Duplo clique para editar a descrição"
-            value={p.description || ""}
-            onSave={props.onRenameDesc}
-            onSingleClick={props.onOpen}
-          />
-        <div className="pj-mods">
-          {activeMods.map(function(m) {
-            return <span key={m.id} className="pj-mod" title={m.label} style={{ borderColor: meta.color + "22", color: meta.color + "cc" }}>{MODULE_ICONS[m.id] || "·"}</span>;
-          })}
-        </div>
-        <div className="pj-card-foot">
-          {st.total > 0 ? (
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <ProgressRing pct={donePct} color={meta.color} />
-              <span style={{ fontSize: 11, fontFamily: "'Manrope',sans-serif", color: "#A0A0A8" }}>{st.pending} por fazer</span>
-            </div>
-          ) : (
-            <span style={{ fontSize: 11, fontFamily: "'Manrope',sans-serif", color: "#6E6E76" }}>Sem tarefas</span>
-          )}
-          {st.hasInvestments && <RoiPill roi={st.roi} />}
-        </div>
+      <CardText {...props} />
+      <div className="pj-card-foot">
+        <Progress stats={st} />
+        {st.hasInvestments && <RoiPill roi={st.roi} />}
+        <Mods list={props.activeMods} />
       </div>
     </article>
   );
 }
 
 function ProjectRow(props) {
-  var p = props.project, meta = props.meta, st = props.stats || {}, activeMods = props.activeMods;
-  var donePct = st.total > 0 ? Math.round(((st.total - st.pending) / st.total) * 100) : 0;
+  var meta = props.meta, st = props.stats || {};
   return (
-    <div className="pj-rowcard" style={{ "--pc": meta.color, "--pcb": meta.color + "55", animationDelay: (props.index * 0.03) + "s" }} onClick={props.onOpen}>
-      <div className="pj-card-ic" style={{ width: 38, height: 38, borderRadius: 11, background: meta.color + "1a", color: meta.color, fontSize: 17 }}>{meta.icon}</div>
-      <div style={{ minWidth: 0, flex: 1 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          {props.pinned && <span style={{ color: "#C4A57C", fontSize: 11 }}>★</span>}
-          <InlineName tag="h2" className="pj-card-name" style={{ fontSize: 14 }} value={p.name} onSave={props.onRename} onSingleClick={props.onOpen} />
-          <span className="pj-card-tag" style={{ marginTop: 0, color: meta.color, background: meta.color + "14", border: "1px solid " + meta.color + "33" }}>{meta.tag}</span>
-        </div>
-        <InlineName
-          tag="p"
-          className="pj-card-desc"
-          style={{ WebkitLineClamp: 1, marginTop: 4 }}
-          multiline
-          allowEmpty
-          placeholder="Adicionar descrição"
-          title="Duplo clique para editar a descrição"
-          value={p.description || ""}
-          onSave={props.onRenameDesc}
-          onSingleClick={props.onOpen}
-        />
-      </div>
-      <div className="pj-mods" style={{ flexShrink: 0 }}>
-        {activeMods.slice(0, 5).map(function(m) {
-          return <span key={m.id} className="pj-mod" title={m.label} style={{ borderColor: meta.color + "22", color: meta.color + "cc" }}>{MODULE_ICONS[m.id] || "·"}</span>;
-        })}
-      </div>
-      {st.total > 0 && (
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-          <ProgressRing pct={donePct} color={meta.color} />
-          <span style={{ fontSize: 11, fontFamily: "'Manrope',sans-serif", color: "#A0A0A8", width: 60 }}>{st.pending} restam</span>
-        </div>
-      )}
+    <article className="pj-rowcard" style={{ "--pc": meta.color }} onClick={props.onOpen}>
+      <div className="pj-card-ic" title={meta.tag}><meta.Icon size={21} /></div>
+      <div className="pj-row-t"><CardText {...props} /></div>
+      <Mods list={props.activeMods} />
+      <Progress stats={st} />
       {st.hasInvestments && <RoiPill roi={st.roi} />}
-      <div style={{ display: "flex", gap: 6, flexShrink: 0, position: "relative", zIndex: 8 }} onClick={stopCardOpen} onPointerDown={stopCardOpen} onMouseDown={stopCardOpen}>
-        <button type="button" title={props.pinned ? "Desafixar" : "Fixar"} onClick={props.onPin} onPointerDown={stopCardOpen} onMouseDown={stopCardOpen}
-          style={{ width: 28, height: 28, borderRadius: 8, border: "1px solid rgba(255,255,255,0.07)", background: "#0E0E10", color: props.pinned ? "#C4A57C" : "#6E6E76", cursor: "pointer", fontSize: 12 }}>★</button>
-        <button type="button" title="Apagar" onClick={props.onDelete} onPointerDown={stopCardOpen} onMouseDown={stopCardOpen}
-          style={{ width: 28, height: 28, borderRadius: 8, border: "1px solid rgba(255,255,255,0.07)", background: "#0E0E10", color: "#6E6E76", cursor: "pointer", fontSize: 13 }}>×</button>
-      </div>
-    </div>
+      <CardActions {...props} />
+    </article>
   );
 }
 
 export default function Projects() {
   var navigate = useNavigate();
-  var vwS = useState(window.innerWidth);
-  var isMobile = vwS[0] < COMPACT_BP;
   var projectsS = useState([]);
   var projects = projectsS[0], setProjects = projectsS[1];
   var loadedS = useState(false);
@@ -326,12 +228,9 @@ export default function Projects() {
   var preset = presetS[0], setPreset = presetS[1];
 
   useEffect(function() {
-    function onResize() { vwS[1](window.innerWidth); }
     function onPrefs() { setPins(loadPins()); }
-    window.addEventListener("resize", onResize);
     window.addEventListener("sinapse-prefs", onPrefs);
     return function() {
-      window.removeEventListener("resize", onResize);
       window.removeEventListener("sinapse-prefs", onPrefs);
     };
   }, []);
@@ -507,7 +406,7 @@ export default function Projects() {
   if (!loaded) {
     return (
       <div className="pl-screen">
-        <PageLoader accent={ACCENT} label="Projetos" />
+        <PageLoader label="Projetos" />
       </div>
     );
   }
@@ -517,22 +416,22 @@ export default function Projects() {
   var isSparse = filtered.length > 0 && filtered.length <= 4 && !query;
   var showSplitSections = pinnedItems.length > 0 && !query && filtered.length > 4;
 
-  function renderAddCard(idx) {
+  function renderAddCard() {
     if (!isSparse || view === "list") return null;
     return (
-      <button type="button" key="add-card" className="pj-addcard" style={{ animationDelay: (idx * 0.04) + "s" }} onClick={openModal}>
-        <span>+</span>
+      <button type="button" key="add-card" className="pj-addcard" onClick={openModal}>
+        <PlusIcon size={22} />
         <span>Novo projeto</span>
       </button>
     );
   }
 
-  function renderItem(p, idx) {
+  function renderItem(p) {
     var meta = projectTypeMeta(p);
     var activeMods = synapseStore.MODULE_META.filter(function(m) { return p.modules && p.modules[m.id]; });
     var pinned = pins.indexOf(p.id) >= 0;
     var common = {
-      key: p.id, project: p, meta: meta, stats: stats[p.id], activeMods: activeMods, index: idx, pinned: pinned,
+      key: p.id, project: p, meta: meta, stats: stats[p.id], activeMods: activeMods, pinned: pinned,
       onOpen: function() { openProject(p); },
       onRename: function(name) { renameProject(p.id, name); },
       onRenameDesc: function(description) { renameDescription(p.id, description); },
@@ -543,135 +442,90 @@ export default function Projects() {
   }
 
   return (
-    <div className="pj-page" style={{ "--mc": ACCENT }}>
-      <style>{MODULE_ENTRY_CSS + HUB_BACK_CSS + PROJ_CSS}</style>
-      <div className="mod-glow" style={{ top: -80, right: "4%", background: moduleGlow(ACCENT), pointerEvents: "none" }} aria-hidden="true" />
-
-      <header className={"pj-top" + (isMobile ? " pj-top-mob" : "")}>
-        <HubBack />
-        {isMobile ? (
-          <div className="pj-top-head">
-            <div className="pj-brand"><h1>Projetos</h1><span>{projects.length}</span></div>
+    <div className="pj-page mod-main">
+      <style>{MODULE_ENTRY_CSS + PROJ_CSS}</style>
+      <div className="ui-page">
+        <header className="ui-head">
+          <h1 className="mod-h1">Projetos</h1>
+          <div className="pj-search">
+            <input type="search" value={query} onChange={function(e) { setQuery(e.target.value); }} placeholder="Procurar" aria-label="Procurar projetos" />
           </div>
-        ) : (
-          <div className="pj-brand"><h1>Projetos</h1><span>{projects.length}</span></div>
-        )}
-        <div className="pj-search">
-          <input className="page-search" value={query} onChange={function(e) { setQuery(e.target.value); }} placeholder="Procurar..." />
-        </div>
-        <div className="pj-top-actions">
-          <div className="pj-viewtog">
-            <button type="button" className={view === "grid" ? "on" : ""} onClick={function() { setViewPersist("grid"); }} title="Grelha"><GridIcon /></button>
-            <button type="button" className={view === "list" ? "on" : ""} onClick={function() { setViewPersist("list"); }} title="Lista"><ListIcon /></button>
-          </div>
-          <button type="button" className="pj-new" onClick={openModal}>+ Novo</button>
-        </div>
-      </header>
-
-      <div className="pj-scroll" data-scrollable>
-        <div className={"pj-body" + (isSparse ? "" : " dense")}>
-          {filtered.length > 0 && isSparse ? (
-            <div className="pj-hero">
-              <div>
-                <h2>{filtered.length === 1 ? "O teu workspace" : filtered.length + " workspaces"}</h2>
-                <p>{filtered.length === 1 ? "Abre o projeto ou cria mais um workspace modular." : "Escolhe um projeto para continuar ou cria outro."}</p>
-              </div>
-              <div className="pj-chips">
-                <span className="pj-chip"><strong>{overview.pending}</strong> tarefas por fazer</span>
-                {overview.total > 0 ? <span className="pj-chip"><strong>{overview.total}</strong> no total</span> : null}
-                {overview.withRoi > 0 ? <span className="pj-chip"><strong>{overview.withRoi}</strong> com ROI</span> : null}
-              </div>
+          <div className="pj-top-actions">
+            <div className="pj-viewtog" role="group" aria-label="Vista">
+              <button type="button" className={view === "grid" ? "on" : ""} aria-pressed={view === "grid"} onClick={function() { setViewPersist("grid"); }} title="Grelha" aria-label="Grelha"><GridIcon /></button>
+              <button type="button" className={view === "list" ? "on" : ""} aria-pressed={view === "list"} onClick={function() { setViewPersist("list"); }} title="Lista" aria-label="Lista"><ListIcon /></button>
             </div>
+            <button type="button" className="pj-new" onClick={openModal}><PlusIcon />Novo projeto</button>
+          </div>
+        </header>
+
+        <div className="ui-page-body">
+          {filtered.length > 0 ? (
+            <p className="pj-sum"><b>{filtered.length}</b> {filtered.length === 1 ? "projeto" : "projetos"}, <b>{overview.pending}</b> {overview.pending === 1 ? "tarefa" : "tarefas"} por fazer</p>
           ) : null}
 
           {filtered.length === 0 ? (
             <div className="pj-empty">
-              <p style={{ margin: "0 0 8px", fontFamily: "'Manrope',sans-serif", fontSize: 15, fontWeight: 500, color: ACCENT }}>Nenhum projeto encontrado</p>
-              <p style={{ margin: "0 0 20px", fontSize: 12.5, lineHeight: 1.55, color: "#A0A0A8" }}>
-                {query ? "Ajusta a pesquisa." : "Cria o teu primeiro workspace modular."}
-              </p>
-              <button type="button" className="pj-new" onClick={openModal}>+ Criar projeto</button>
+              <h2>{query ? "Nenhum projeto encontrado" : "Ainda sem projetos"}</h2>
+              <p>{query ? "Experimenta outra palavra." : "Cada projeto junta notas, contas, metas e stock num só sítio."}</p>
+              {query ? null : <button type="button" className="pj-new" onClick={openModal}>Criar projeto</button>}
             </div>
           ) : showSplitSections ? (
             <>
-              <p className="pj-sech">FIXADOS</p>
-              <div className={view === "list" ? "pj-list" : "pj-grid"} style={{ marginBottom: 24 }} data-stagger>
-                {pinnedItems.map(function(p, idx) { return renderItem(p, idx); })}
-              </div>
-              <p className="pj-sech">TODOS OS PROJETOS</p>
-              <div className={view === "list" ? "pj-list" : "pj-grid"} data-stagger>
-                {otherItems.map(function(p, idx) { return renderItem(p, idx); })}
-              </div>
+              <h2 className="pj-sech">Fixados</h2>
+              <div className={view === "list" ? "pj-list" : "pj-grid"} data-stagger>{pinnedItems.map(renderItem)}</div>
+              <h2 className="pj-sech">Todos</h2>
+              <div className={view === "list" ? "pj-list" : "pj-grid"} data-stagger>{otherItems.map(renderItem)}</div>
             </>
           ) : (
-            <div className={(view === "list" ? "pj-list" : "pj-grid") + (isSparse && view !== "list" ? " sparse" : "")} data-stagger>
-              {filtered.map(function(p, idx) { return renderItem(p, idx); })}
-              {renderAddCard(filtered.length)}
+            <div className={view === "list" ? "pj-list" : "pj-grid"} data-stagger>
+              {filtered.map(renderItem)}
+              {renderAddCard()}
             </div>
           )}
         </div>
       </div>
 
       {modalOpen && (
-        <div className="pj-mbk" onClick={function(e) { if (e.target === e.currentTarget) setModalOpen(false); }}>
-          <div className="pj-modal" onClick={function(e) { e.stopPropagation(); }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
-              <p style={{ margin: 0, fontSize: 10, fontFamily: "'Manrope',sans-serif", color: ACCENT, letterSpacing: 1.6 }}>NOVO PROJETO</p>
-              <button type="button" className="pj-ghost" onClick={function() { setModalOpen(false); }} style={{ padding: "6px 11px" }}>×</button>
+        <div className="ui-sheet-bg" onClick={function(e) { if (e.target === e.currentTarget) setModalOpen(false); }}>
+          <div className="ui-sheet" role="dialog" aria-modal="true" aria-label="Novo projeto">
+            <div className="ui-sheet-hd">
+              <h2>Novo projeto</h2>
+              <button type="button" className="ui-x" aria-label="Fechar" onClick={function() { setModalOpen(false); }}><CloseIcon size={18} /></button>
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              <input value={name} onChange={function(e) { setName(e.target.value); }} placeholder="Nome do projeto"
-                style={inputStyle()} onKeyDown={function(e) { if (e.key === "Enter") createProject(); }} autoFocus />
-              <textarea value={description} onChange={function(e) { setDescription(e.target.value); }} placeholder="Descrição — ex: Resale sneakers, SaaS, hardware..."
-                rows={2} style={Object.assign({}, inputStyle(), { resize: "none", lineHeight: 1.55, fontSize: 13.5 })} />
-              <div>
-                <p style={lblMini()}>TIPO DE PROJETO</p>
-                <div className="pj-preset">
-                  {PRESETS.map(function(pr) {
-                    return <button type="button" key={pr.id} className={preset === pr.id ? "on" : ""} onClick={function() { applyPreset(pr); }}>{pr.label}</button>;
-                  })}
-                </div>
-                {preset === "stock" ? (
-                  <p style={{ margin: "8px 0 0", fontSize: 12, color: "#A0A0A8", lineHeight: 1.5 }}>
-                    Loja completa: stock, vendas, custos extra, meta de lucro, estatísticas e gráficos semanais.
-                  </p>
-                ) : null}
+            <div className="ui-sheet-body">
+              <input className="tk-in ui-in" value={name} onChange={function(e) { setName(e.target.value); }} placeholder="Nome do projeto" aria-label="Nome do projeto"
+                onKeyDown={function(e) { if (e.key === "Enter") createProject(); }} autoFocus />
+              <textarea className="tk-in ui-in" style={{ marginTop: 8, resize: "vertical" }} value={description} onChange={function(e) { setDescription(e.target.value); }} placeholder="Descrição" aria-label="Descrição" rows={2} />
+              <p className="ui-lbl">Tipo</p>
+              <div className="ui-chips">
+                {PRESETS.map(function(pr) {
+                  return <button type="button" key={pr.id} className={"ui-chip" + (preset === pr.id ? " is-on" : "")} aria-pressed={preset === pr.id} onClick={function() { applyPreset(pr); }}>{pr.label}</button>;
+                })}
               </div>
-              <div>
-                <p style={lblMini()}>COR</p>
-                <div className="pj-pal">
-                  {PALETTE.map(function(c) {
-                    return <button type="button" key={c} onClick={function() { setColor(c); }} style={{ background: c + "33", borderColor: color === c ? c : "transparent" }} title={c}>
-                      <span style={{ display: "block", width: "100%", height: "100%", borderRadius: 5, background: c }} />
-                    </button>;
-                  })}
-                </div>
+              {preset === "stock" ? (
+                <p className="pj-hint">Loja completa: stock, vendas, custos extra, meta de lucro e gráficos por semana.</p>
+              ) : null}
+              <p className="ui-lbl">Cor</p>
+              <div className="pj-pal">
+                {PALETTE.map(function(c, idx) {
+                  return <button type="button" key={c} className={color === c ? "on" : ""} style={{ "--c": tint(c) }} aria-label={"Cor " + (idx + 1)} aria-pressed={color === c} onClick={function() { setColor(c); }} />;
+                })}
               </div>
-              <div>
-                <p style={lblMini()}>MÓDULOS</p>
-                <div className="pj-mods-grid">
-                  {synapseStore.MODULE_META.map(function(m) {
-                    return <button type="button" key={m.id} className={modules[m.id] ? "on" : ""} onClick={function() { toggleModule(m.id); }} title={m.desc}>
-                      <div style={{ fontSize: 13, marginBottom: 4 }}>{MODULE_ICONS[m.id]}</div>{m.label}
-                    </button>;
-                  })}
-                </div>
+              <p className="ui-lbl">O que vai ter</p>
+              <div className="pj-mods-grid">
+                {synapseStore.MODULE_META.map(function(m) {
+                  return <button type="button" key={m.id} className={modules[m.id] ? "on" : ""} aria-pressed={!!modules[m.id]} onClick={function() { toggleModule(m.id); }} title={m.desc}><ModuleIcon id={m.id} size={18} />{m.label}</button>;
+                })}
               </div>
-              <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
-                <button type="button" className="pj-new" style={{ flex: 1, padding: "11px 16px", textAlign: "center", display: "block" }} onClick={createProject}>Criar e abrir</button>
-                <button type="button" className="pj-ghost" onClick={function() { setModalOpen(false); }}>Cancelar</button>
-              </div>
+            </div>
+            <div className="ui-sheet-foot">
+              <button type="button" className="pj-ghost" onClick={function() { setModalOpen(false); }}>Cancelar</button>
+              <button type="button" className="pj-new" onClick={createProject}>Criar e abrir</button>
             </div>
           </div>
         </div>
       )}
     </div>
   );
-}
-
-function inputStyle() {
-  return { width: "100%", background: "#0E0E10", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 10, color: "#EDEDEF", padding: "11px 13px", fontSize: 14, lineHeight: 1.5, outline: "none", fontFamily: "inherit", boxSizing: "border-box" };
-}
-function lblMini() {
-  return { margin: "0 0 8px", fontSize: 10, fontFamily: "'Manrope',sans-serif", fontWeight: 500, color: "#6E6E76", letterSpacing: 1.6 };
 }

@@ -43,7 +43,8 @@ function normKind(raw) {
 
 export function parseAmount(raw) {
   if (raw == null || String(raw).trim() === "") return NaN;
-  var s = String(raw).trim().replace(/[€eE]/g, "").replace(/\s/g, "").replace(",", ".");
+  var s = String(raw).trim().replace(/[€eE]/g, "").replace(/\s/g, "");
+  if (s.indexOf(",") >= 0) s = s.replace(/\./g, "").replace(",", ".");
   var n = parseFloat(s);
   return isFinite(n) ? n : NaN;
 }
@@ -175,15 +176,4 @@ export function shortcutUrl(kind, withQueryPlaceholder) {
   var base = quickBaseUrl() + "?kind=" + encodeURIComponent(kind || "expense");
   if (withQueryPlaceholder) return base + "&q=";
   return base;
-}
-
-export function financeCaptureUrl(kind, seq, title, amount) {
-  var u = quickBaseUrl()
-    + "?kind=" + encodeURIComponent(kind || "expense")
-    + "&seq=" + encodeURIComponent(seq || "geral");
-  if (title) u += "&title=" + encodeURIComponent(title);
-  if (amount != null && String(amount) !== "" && isFinite(Number(amount))) {
-    u += "&amount=" + encodeURIComponent(amount);
-  }
-  return u;
 }
