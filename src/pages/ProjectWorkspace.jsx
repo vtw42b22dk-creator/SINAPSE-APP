@@ -8,74 +8,26 @@ import { ProjectStock } from "../components/ProjectStock";
 
 import { moduleColor, tint } from "../lib/theme";
 import { PageLoader } from "../components/PageLoader";
-import { HubBack, HUB_BACK_CSS } from "../components/HubBack";
+import { LeftIcon, ModuleIcon } from "../components/icons";
 import { InlineName } from "../components/InlineName";
 import { useCloudSync } from "../lib/useCloudSync";
 import { pauseCloudPull, isCloudPullPaused } from "../lib/cloudSyncGuard";
 import { onSync } from "../lib/syncEvents";
 import { useProjectNav } from "../components/AppShell";
-import { COMPACT_BP } from "../lib/mobileUi";
 
 var ACCENT = moduleColor("projects");
 
-var MODULE_ICONS = {
-  documents: "✦",
-  investments: "€",
-  notes: "✎",
-  analytics: "◈",
-  inventory: "▦",
-  stock: "◎",
-};
-
-var MODULE_COLORS = {
-  documents: "#82B4FF",
-  investments: "#5FD08A",
-  notes: "#F0B75E",
-  analytics: "#F2778A",
-  inventory: "#A2A2AB",
-  stock: "#82B4FF",
-};
-
-var SIDEBAR_CSS = [
-  ".pw{height:100vh;height:100dvh;display:flex;flex-direction:column;background:transparent;color:#F3F3F5;overflow:hidden;font-family:var(--font);isolation:isolate}",
-  ".pw-head{position:relative;flex-shrink:0;min-height:60px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;border-bottom:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,.08);z-index:60;pointer-events:auto;border-radius:0 0 24px 24px}",
-  ".pw-hbtn{display:inline-flex;align-items:center;justify-content:center;height:36px;min-width:36px;padding:0 4px;border:none;border-bottom:1px solid currentColor;background:transparent;color:#A2A2AB;cursor:pointer;font-size:13px;font-family:inherit;flex-shrink:0}",
-  ".pw-shell{flex:1;display:flex;min-height:0}",
-  ".pw-side{width:clamp(212px,17vw,256px);flex-shrink:0;display:flex;flex-direction:column;padding:16px 12px;border-right:1px solid transparent;background:rgba(255,255,255,.07);overflow-y:auto;transition:width var(--dur) var(--ease),padding var(--dur) var(--ease);border-radius:0 24px 24px 0}",
-  ".pw-side--closed{width:0;min-width:0;padding:0;border:none;overflow:hidden;pointer-events:none;visibility:hidden}",
-  ".pw-side--mini{width:66px;padding:16px 8px;align-items:center}",
-  ".pw-side--mini .pw-lbl,.pw-side--mini .pw-sec,.pw-side--mini .pw-pcard-meta,.pw-side--mini .pw-foot{display:none}",
-  ".pw-pcard{display:flex;align-items:center;gap:12px;padding:14px 0;border:none;border-bottom:1px solid rgba(255,255,255,0.08);background:transparent;margin-bottom:20px}",
-  ".pw-side--mini .pw-pcard{padding:0;border:none;background:none;justify-content:center;margin-bottom:20px}",
-  ".pw-pic{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}",
-  ".pw-pname{margin:0;font-family:var(--font);font-size:14px;font-weight:500;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:text;position:relative;z-index:3}",
-  ".pw-pcard-meta{margin:4px 0 0;font-size:12px;font-family:var(--font);color:#8A8A94;}",
-  ".pw-sec{margin:4px 4px 12px;font-size:12px;font-family:var(--font);font-weight:500;color:#8A8A94;}",
-  ".pw-link{position:relative;display:flex;align-items:center;gap:12px;width:100%;padding:11px 12px;margin-bottom:4px;border-radius:10px;border:1px solid var(--line);background:transparent;color:#A2A2AB;cursor:pointer;font-family:var(--font);font-size:12.5px;line-height:1.5;text-align:left;transition:background-color var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease);overflow:hidden}",
-  ".pw-side--mini .pw-link{justify-content:center;padding:11px 0;width:46px;margin:0 auto 6px}",
-  ".pw-link.on{color:#fff;background:rgba(255,255,255,.16);border-color:transparent;border-radius:16px}",
-  ".pw-link.on::before{content:'';position:absolute;left:0;top:7px;bottom:7px;width:2px;border-radius:0 2px 2px 0;background:var(--lc);opacity:.7}",
-  ".pw-lic{width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;transition:background-color var(--dur) var(--ease),color var(--dur) var(--ease)}",
-  ".pw-go{display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:0;border:none;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}",
-  ".pw-side--mini .pw-go{justify-content:center;flex:none}",
-  ".pw-lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}",
-  ".pw-rm{margin-left:auto;width:22px;height:22px;border:none;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;background:transparent;color:#8A8A94;font-size:15px;line-height:1;flex-shrink:0;padding:0;cursor:pointer;font-family:inherit}",
-  ".pw-rm:hover{background:rgba(242,119,138,0.16);color:#F2778A}",
-  ".pw-side--mini .pw-rm{display:none}",
-  ".pw-add{margin-top:10px}",
-  ".pw-add-btn{display:flex;align-items:center;gap:12px;width:100%;padding:11px 12px;border-radius:10px;border:1px dashed rgba(255,255,255,0.16);background:transparent;color:#A2A2AB;cursor:pointer;font-family:var(--font);font-size:12.5px;line-height:1.5;text-align:left}",
-  ".pw-add-btn.on{border-style:solid;border-color:rgba(255,255,255,0.14);background:#1D1E21;color:#F3F3F5}",
-  ".pw-add-list{margin-top:6px}",
-  ".pw-side--mini .pw-add-btn{justify-content:center;padding:11px 0;width:46px;margin:0 auto}",
-  ".pw-side--mini .pw-add-lbl,.pw-side--mini .pw-add-list{display:none}",
-  ".pw-foot{margin-top:auto;padding:16px 8px 4px;font-size:12px;color:#8A8A94;line-height:1.55;border-top:1px solid rgba(255,255,255,0.06);cursor:text;white-space:pre-line}",
-  ".pw-foot.is-editing{overflow:visible}",
-  ".pw-foot.is-editing textarea{display:block;width:100%;min-height:3.2em;color:inherit;font:inherit}",
-  ".pw-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;position:relative;z-index:1;pointer-events:auto}",
-  ".pw-main-in{flex:1;min-width:0;min-height:0;overflow:hidden;pointer-events:auto}",
-  ".pw-bk{position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:40;animation:appearIn var(--dur) var(--ease)}",
-  "@media(hover:hover){.pw-hbtn:hover{background:#1D1E21;color:#F3F3F5;border-color:rgba(255,255,255,0.14)}.pw-link:hover,.pw-add-btn:hover{color:#F3F3F5;background:#1D1E21}}",
-  "@media(max-width:1199px){.pw{height:100dvh;max-height:100dvh}.pw-head{height:auto;min-height:58px;padding:6px 12px 6px 56px!important;z-index:60;gap:8px}.pw-hbtn{height:44px;min-width:44px;padding:0 14px;font-size:15px}.pw-shell{position:relative;min-height:0}.pw-side{position:fixed;top:58px;left:0;bottom:0;z-index:50;width:min(86vw,280px);box-shadow:16px 0 60px rgba(0,0,0,0.5);pointer-events:auto;visibility:visible;transform:none}.pw-side.pw-side--closed,.pw-side--closed{width:0!important;min-width:0;padding:0;border:none;box-shadow:none;overflow:hidden;pointer-events:none!important;visibility:hidden;transform:translate3d(-110%,0,0)}.pw-side--mini{width:min(86vw,280px);padding:16px 12px;align-items:stretch}.pw-side--mini .pw-lbl,.pw-side--mini .pw-sec,.pw-side--mini .pw-pcard-meta,.pw-side--mini .pw-foot,.pw-side--mini .pw-add-lbl,.pw-side--mini .pw-add-list{display:block}.pw-side--mini .pw-rm{display:inline-flex}.pw-side--mini .pw-add-btn{width:100%;justify-content:flex-start;padding:13px 14px;min-height:48px}.pw-side--mini .pw-pcard{padding:14px 12px;border:1px solid rgba(255,255,255,0.07);background:#17181A;justify-content:flex-start}.pw-link{padding:13px 14px;min-height:48px}.pw-side--mini .pw-link{justify-content:flex-start;padding:13px 14px;width:100%;margin:0 0 4px;font-size:14px!important}.pw-lbl{font-size:13px!important}.pw-rm{width:32px;height:32px;font-size:18px}.pw-head-title{font-size:15px!important}.pw-bk{top:58px;z-index:45}.pw-main-in{overflow-y:auto;-webkit-overflow-scrolling:touch}}",
+var PW_CSS = [
+  ".pw{display:flex;flex-direction:column;color:var(--text);overflow:hidden}",
+  ".pw-head{position:relative;z-index:60;flex-shrink:0;display:flex;align-items:center;gap:14px;padding:22px 32px 16px}",
+  ".pw-t{min-width:0;flex:1}",
+  ".pw-t h1{font-size:24px;font-weight:400;letter-spacing:-.02em;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+  ".pw-t p{margin-top:1px;max-width:80ch;font-size:13.5px;line-height:1.4;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+  ".pw-t .is-editing{white-space:normal;overflow:visible}",
+  "#root .pw-hbtn{width:38px;height:38px;padding:0;flex-shrink:0}",
+  ".pw-main-in{flex:1;min-width:0;min-height:0;overflow:hidden;position:relative}",
+  "@media(max-width:1199px){.pw-head{padding:calc(env(safe-area-inset-top) + 18px) 22px 12px}#root .pw-hbtn{width:42px;height:42px}}",
+  "@media(max-width:719px){.pw-head{padding:calc(env(safe-area-inset-top) + 14px) 14px 10px;gap:12px}.pw-t h1{font-size:21px}}",
 ].join("");
 
 var LAST_MODULE_KEY = "sinapse-project-module-v1";
@@ -121,20 +73,8 @@ export default function ProjectWorkspace() {
   var projects = projectsS[0], setProjects = projectsS[1];
   var loadedS = useState(false);
   var loaded = loadedS[0], setLoaded = loadedS[1];
-  var sidebarS = useState(function() { return window.innerWidth >= COMPACT_BP; });
-  var sidebarOpen = sidebarS[0], setSidebarOpen = sidebarS[1];
-  var navCollapsedS = useState(false);
-  var navCollapsed = navCollapsedS[0], setNavCollapsed = navCollapsedS[1];
-  var vwS = useState(window.innerWidth);
-  var isMobile = vwS[0] < COMPACT_BP;
   var addOpenS = useState(false);
   var addOpen = addOpenS[0], setAddOpen = addOpenS[1];
-
-  useEffect(function() {
-    function onResize() { vwS[1](window.innerWidth); }
-    window.addEventListener("resize", onResize);
-    return function() { window.removeEventListener("resize", onResize); };
-  }, []);
 
   useEffect(function() {
     synapseStore.loadProjects().then(function(list) {
@@ -170,10 +110,6 @@ export default function ProjectWorkspace() {
     });
   }, [loaded, projectId]);
 
-  useEffect(function() {
-    if (isMobile) setSidebarOpen(false);
-  }, [isMobile]);
-
   var project = useMemo(function() {
     return projects.find(function(p) { return p.id === projectId; }) || null;
   }, [projects, projectId]);
@@ -201,7 +137,6 @@ export default function ProjectWorkspace() {
 
   function goModule(id) {
     navigate("/projects/" + projectId + "/" + id);
-    if (isMobile) setSidebarOpen(false);
   }
 
   function disableModule(e, id) {
@@ -240,7 +175,6 @@ export default function ProjectWorkspace() {
     pauseCloudPull(6000, "synapse_projects");
     synapseStore.saveProjects(nextProjects);
     navigate("/projects/" + projectId + "/" + id);
-    if (isMobile) setSidebarOpen(false);
   }
 
   function toggleAdd() {
@@ -254,10 +188,10 @@ export default function ProjectWorkspace() {
     moduleId: moduleId,
     addOpen: addOpen,
     modules: activeModules.map(function(m) {
-      return { id: m.id, label: m.label, icon: MODULE_ICONS[m.id] || "·", color: MODULE_COLORS[m.id] || ACCENT };
+      return { id: m.id, label: m.label, icon: <ModuleIcon id={m.id} size={16} /> };
     }),
     extras: inactiveModules.map(function(m) {
-      return { id: m.id, label: m.label, icon: MODULE_ICONS[m.id] || "·", color: MODULE_COLORS[m.id] || ACCENT };
+      return { id: m.id, label: m.label, icon: <ModuleIcon id={m.id} size={16} /> };
     }),
     goModule: goModule,
     enableModule: enableModule,
@@ -313,48 +247,25 @@ export default function ProjectWorkspace() {
     return null;
   }
 
-  var isFullBleed = moduleId === "documents";
-  var pColor = tint(project.color || ACCENT);
-
   return (
-    <div className="pw" style={{ "--mc": pColor }}>
-      <style>{HUB_BACK_CSS + SIDEBAR_CSS}</style>
-
+    <div className="pw">
+      <style>{PW_CSS}</style>
       <header className="pw-head">
-        <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, flex: 1 }}>
-          <button type="button" className="pw-hbtn" onClick={function() { navigate("/projects"); }} title="Projetos">←</button>
-          <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1, marginLeft: 8 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-              <span style={{ width: 8, height: 8, borderRadius: "50%", background: pColor, flexShrink: 0 }} />
-              <InlineName
-                tag="h1"
-                value={project.name}
-                onSave={renameProject}
-                style={{ margin: 0, fontSize: 14, fontFamily: "var(--font)", fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: pColor, flex: 1 }}
-              />
-            </div>
-            <InlineName
-              tag="p"
-              multiline
-              allowEmpty
-              placeholder="Adicionar descrição"
-              title="Duplo clique para editar a descrição"
-              value={project.description || ""}
-              onSave={renameDescription}
-              style={{ margin: "4px 0 0 18px", fontSize: 12, color: "#8A8A94", lineHeight: 1.4, maxWidth: "52ch" }}
-            />
-          </div>
+        <button type="button" className="pw-hbtn" onClick={function() { navigate("/projects"); }} title="Projetos" aria-label="Voltar aos projetos"><LeftIcon size={18} /></button>
+        <div className="pw-t">
+          <InlineName tag="h1" value={project.name} onSave={renameProject} />
+          <InlineName
+            tag="p"
+            multiline
+            allowEmpty
+            placeholder="Adicionar descrição"
+            title="Duplo clique para editar a descrição"
+            value={project.description || ""}
+            onSave={renameDescription}
+          />
         </div>
-        <HubBack />
       </header>
-
-      <div className="pw-shell">
-        <main className="pw-main">
-          <div className="pw-main-in" style={isFullBleed ? { padding: 0, overflow: "hidden", position: "relative", minHeight: 0 } : null}>
-            {renderModule()}
-          </div>
-        </main>
-      </div>
+      <main className="pw-main-in">{renderModule()}</main>
     </div>
   );
 }

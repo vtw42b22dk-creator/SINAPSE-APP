@@ -1,91 +1,52 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as projectModuleStore from "../lib/projectModuleStore";
-import { ModuleShell, PrimaryBtn } from "./ProjectModules";
+import { ModuleShell, PrimaryBtn, Stat } from "./ProjectModules";
+import Segmented from "./Segmented";
+import { CloseIcon, EyeIcon, MoreIcon, PencilIcon, TrashIcon, UploadIcon } from "./icons";
 import { useCloudSync } from "../lib/useCloudSync";
 import { pauseCloudPull, isCloudPullPaused } from "../lib/cloudSyncGuard";
 import { onSync } from "../lib/syncEvents";
 
-var MC = "#82B4FF";
-
 var STOCK_CSS = [
-  ".pm-wrap{padding:14px 16px 40px!important}",
-  ".pm-head{margin-bottom:10px!important;align-items:center!important}",
-  ".ps-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}",
-  ".ps-hide.on{background:#1D1E21;border-color:rgba(255,255,255,.42);color:#fff}",
-  ".ps-top{margin-bottom:8px}",
-  ".ps-add{display:grid;grid-template-columns:1fr 110px auto;gap:8px;align-items:end}",
-  ".ps-week{margin:0 0 10px}",
-  ".ps-week-h{margin:0 0 2px;font-size:12px;font-family:var(--font);color:#A2A2AB;}",
-  ".ps-week-h span{color:#8A8A94;letter-spacing:0;text-transform:none;font-weight:400;margin-left:8px}",
-  ".ps-week .ps-stats{grid-template-columns:repeat(3,minmax(0,1fr));margin:0}",
-  ".ps-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 8px}",
-  ".ps-stat{min-width:0;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.08)}",
-  ".ps-stat p{margin:0;font-size:12px;font-family:var(--font);color:#8A8A94;}",
-  ".ps-stat b{display:block;margin-top:5px;font-size:16px;font-family:var(--font);font-weight:500;line-height:1.15;word-break:break-word}",
-  ".ps-meta{padding:8px 0;margin:0 0 8px;border-bottom:1px solid rgba(255,255,255,0.08)}",
-  ".ps-meta-row{display:flex;align-items:center;justify-content:space-between;gap:12px}",
-  ".ps-meta-bar{height:7px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;margin:8px 0 0}",
-  ".ps-meta-fill{height:100%;border-radius:999px;background:#82B4FF}",
-  ".ps-ghost{border:none;border-bottom:1px solid rgba(255,255,255,0.2);background:transparent;color:#A2A2AB;font-family:var(--font);font-size:12px;padding:6px 2px;cursor:pointer}",
-  ".ps-charts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 10px}",
-  ".ps-chart h3{margin:0 0 4px;font-size:12px;font-family:var(--font);color:#A2A2AB;}",
-  ".ps-chart svg{width:100%;height:auto;display:block}",
-  ".ps-tabs{display:flex;gap:8px;margin:0 0 6px;flex-wrap:wrap}",
-  ".ps-tabs .pm-seg{flex-wrap:wrap}",
-  ".ps-hint{margin:0 0 12px;font-size:12px;line-height:1.5;color:#A2A2AB}",
-  ".ps-check{display:flex;align-items:center;gap:8px;font-size:13px;color:#A2A2AB;cursor:pointer}",
-  ".ps-check input{accent-color:#F0B75E}",
-  ".ps-h{margin:0 0 2px;padding:0;font-size:12px;font-family:var(--font);font-weight:500;color:#A2A2AB}",
-  ".ps-list{display:flex;flex-direction:column;margin:0}",
-  ".ps-list.marks{padding-left:22px}",
-  ".ps-line{position:relative}",
-  ".ps-clock{position:absolute;left:-20px;top:9px;width:14px;height:14px;color:#F0B75E;pointer-events:none}",
-  ".ps-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.08)}",
-  ".ps-card h4{margin:0;font-size:13.5px;font-weight:500;line-height:1.25;overflow-wrap:anywhere}",
-  ".ps-card h4.suspenso{color:#F2778A}",
-  ".ps-menu{position:fixed;z-index:90;min-width:188px;background:#17181A;border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:6px;box-shadow:0 16px 40px rgba(0,0,0,0.5)}",
-  ".ps-menu button{display:block;width:100%;text-align:left;border:none;background:transparent;color:#F3F3F5;font-family:var(--font);font-size:12px;padding:10px 12px;border-radius:8px;cursor:pointer}",
-  ".ps-menu button:hover{background:rgba(255,255,255,0.06)}",
-  ".ps-menu button.on{color:#F2778A}",
-  ".ps-menu button.limit.on{color:#F0B75E}",
-  ".ps-card .meta{margin:3px 0 0;font-size:12px;font-family:var(--font);color:#A2A2AB;line-height:1.35;overflow-wrap:anywhere}",
-  ".ps-acts{display:flex;flex-direction:row;gap:14px;align-items:center;flex-wrap:wrap}",
-  ".ps-link{border:none;background:none;padding:0;font-family:var(--font);font-size:12px;font-weight:500;cursor:pointer;color:#A2A2AB}",
-  ".ps-link.sell{color:#5FD08A}",
-  ".ps-link.arrive{color:#F0B75E}",
-  ".ps-link.del{color:#F2778A}",
-  ".ps-stat-sub{display:block;margin-top:4px;font-size:12px;font-family:var(--font);font-weight:500;color:#A2A2AB}",
-  ".ps-expect{display:inline-flex;align-items:center;margin-top:6px;border:1px solid rgba(240,183,94,0.45);background:transparent;color:#F0B75E;font-family:var(--font);font-size:12px;font-weight:500;padding:3px 8px;border-radius:999px;cursor:pointer;line-height:1.2}",
-  ".ps-expect:hover{background:rgba(240,183,94,0.12)}",
-  ".ps-sheet.expect{width:min(480px,100%);max-height:min(88vh,760px);display:flex;flex-direction:column;overflow:hidden}",
-  ".ps-expect-list{overflow:auto;flex:1 1 auto;min-height:0;margin:0 0 8px}",
-  ".ps-expect-row{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:8px 10px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.08)}",
-  ".ps-expect-row h4{margin:0;font-size:13.5px;font-weight:500;line-height:1.25;overflow-wrap:anywhere}",
-  ".ps-expect-row .meta{margin:3px 0 0;font-size:12px;font-family:var(--font);color:#A2A2AB;line-height:1.35}",
-  ".ps-expect-row .pm-input{min-height:36px;padding:8px 10px}",
-  ".ps-expect-sum{margin:0;font-family:var(--font);font-size:12px;color:#A2A2AB}",
-  ".ps-expect-sum b{font-weight:500}",
-  ".ps-err{margin:0 0 8px;font-size:12px;color:#F2778A;font-family:var(--font)}",
-  ".ps-ok{margin:0 0 8px;font-size:12px;color:#5FD08A;font-family:var(--font)}",
-  ".ps-empty{padding:10px 0;font-size:12px;color:#8A8A94}",
-  ".ps-sheet-bk{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,0.62);display:flex;align-items:flex-end;justify-content:center;padding:12px}",
-  ".ps-sheet{width:min(440px,100%);background:#111214;border:1px solid rgba(255,255,255,0.12);border-radius:18px 18px 12px 12px;padding:18px 16px 16px}",
-  ".ps-sheet h3{margin:0 0 14px;font-family:var(--font);font-size:14px;font-weight:500}",
-  ".ps-sheet .row{display:flex;flex-direction:column;gap:10px}",
-  ".ps-sheet .acts{display:flex;gap:8px;margin-top:14px}",
-  ".ps-more{margin:12px 0 0;font-size:12px;color:#8A8A94;background:none;border:none;cursor:pointer;font-family:var(--font)}",
-  "@media(max-width:1199px){",
-  ".ps-add{grid-template-columns:1fr 1fr}.ps-add .pm-btn{grid-column:1/-1;justify-content:center;min-height:44px}",
-  ".ps-stats{grid-template-columns:1fr 1fr;gap:6px}",
-  ".ps-week .ps-stats{grid-template-columns:1fr 1fr}",
-  ".ps-stat b{font-size:15px}",
-  ".ps-charts{grid-template-columns:1fr;gap:8px}",
-  ".ps-card{grid-template-columns:1fr;padding:8px 0 10px}",
-  ".ps-link{min-height:32px;font-size:12px}",
-  ".ps-expect{min-height:28px;font-size:12px}",
-  ".ps-sheet-bk{padding:0}.ps-sheet{border-radius:18px 18px 0 0;padding:18px 16px 22px}",
-  "}",
-  "@media(min-width:1200px){.ps-sheet-bk{align-items:center}.ps-sheet{border-radius:16px}}",
+  ".ps-actions{display:flex;gap:8px;flex-wrap:wrap}",
+  "#root .ps-hide.on{border-color:transparent;background:rgba(215,139,247,.16);color:#dea0fa}",
+  ".ps-msg{margin-bottom:14px;padding:11px 14px;border-radius:12px;background:rgba(60,190,100,.12);color:var(--pos);font-size:14px}",
+  ".ps-msg.is-bad{background:rgba(240,80,110,.12);color:var(--neg)}",
+  ".pm-stat .ps-expect{margin-top:9px;min-height:30px;padding:0 11px;border:1px solid var(--line-2);border-radius:999px;background:transparent;color:var(--muted);font-size:13px;cursor:pointer}",
+  ".pm-stat .ps-expect:hover{color:var(--text);border-color:rgba(255,255,255,.24)}",
+  ".ps-main{display:flex;flex-direction:column;gap:16px;min-width:0}",
+  ".ps-charts{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}",
+  ".ps-chart svg{display:block;width:100%;height:auto;margin-top:12px;overflow:visible}",
+  ".ps-chart text{fill:var(--faint);font-size:12.5px;font-family:var(--font)}",
+  ".ps-tabs{display:flex;margin-bottom:12px}",
+  ".ps-hint{margin-bottom:14px;font-size:14px;line-height:1.5;color:var(--muted)}",
+  ".ps-row{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 0;border-top:1px solid var(--line)}",
+  ".ps-row>div:first-child{flex:1;min-width:0}",
+  ".ps-row h4{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px;font-weight:400;line-height:1.3;overflow-wrap:anywhere}",
+  ".ps-row .meta{margin-top:2px;font-size:13px;color:var(--faint);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}",
+  ".ps-acts{display:flex;align-items:center;gap:2px;flex-shrink:0}",
+  ".ps-acts .ui-line-btn,.ps-acts .ps-sell{min-height:34px;margin-right:6px;padding:0 13px}",
+  ".ps-acts .ps-sell{border:none;border-radius:9px;background:rgba(185,220,60,.15);color:#c9e85a;font-size:13.5px;cursor:pointer}",
+  ".ps-acts .ps-sell:hover{background:rgba(185,220,60,.26)}",
+  ".ps-meta-v{margin-top:8px;font-size:26px;font-weight:350;letter-spacing:-.025em}",
+  ".ps-meta-v small{font-size:15px;color:var(--faint);letter-spacing:0}",
+  ".ps-meta-bar{height:7px;margin:14px 0 10px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}",
+  ".ps-meta-bar i{display:block;height:100%;border-radius:99px;background:var(--lime)}",
+  ".ps-meta-ft{display:flex;align-items:center;justify-content:space-between;font-size:13.5px;color:var(--faint)}",
+  ".ps-plain{min-height:32px;padding:0;border:none;background:none;color:var(--muted);font-size:13.5px;cursor:pointer}",
+  ".ps-plain:hover{color:var(--text)}",
+  ".ps-menu{position:fixed;z-index:121;min-width:200px;padding:6px;border:1px solid var(--line-2);border-radius:14px;background:var(--pop);box-shadow:var(--shadow-pop)}",
+  ".ps-menu button{display:block;width:100%;min-height:40px;padding:0 12px;border:none;border-radius:9px;background:transparent;color:var(--text);font-size:14px;text-align:left;cursor:pointer}",
+  ".ps-menu button:hover{background:var(--hover)}",
+  ".ps-check{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:10px;font-size:14px;cursor:pointer}",
+  ".ps-check input{width:17px;height:17px}",
+  ".ps-expect-row{display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}",
+  ".ps-expect-row h4{font-size:14.5px;font-weight:400}",
+  ".ps-expect-row .meta{font-size:13px;color:var(--faint)}",
+  ".ps-expect-sum{margin-right:auto;align-self:center;font-size:13.5px;color:var(--muted)}",
+  ".ps-expect-sum b{display:block;font-size:17px;font-weight:450}",
+  "@media(max-width:1199px){.ps-acts .ui-x{width:42px;height:42px}.ps-acts .ui-line-btn,.ps-acts .ps-sell{min-height:42px}.ps-main{order:0}}",
+  "@media(max-width:719px){.ps-charts{grid-template-columns:minmax(0,1fr);gap:12px}.ps-row{flex-wrap:wrap}.ps-row>div:first-child{flex:1 1 100%}.ps-acts{width:100%}.ps-acts .ui-x:first-of-type{margin-left:auto}.ps-tabs .ui-seg{width:100%}.ps-tabs .ui-seg button{flex:1;padding:0 6px}}",
 ].join("");
 
 function parseMoney(raw) {
@@ -107,15 +68,6 @@ function nowMs() {
 
 function apontamentoId() {
   return "ap_" + nowMs().toString(36) + Math.random().toString(36).slice(2, 6);
-}
-
-function ClockMark() {
-  return (
-    <svg className="ps-clock" viewBox="0 0 16 16" aria-hidden="true">
-      <circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" strokeWidth="1.4" />
-      <path d="M8 4.6V8.2L10.4 9.6" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
 }
 
 function stockUiKey(projectId) {
@@ -152,48 +104,58 @@ function fmtDay(iso) {
 function ChartFrame(props) {
   var labels = props.labels || [];
   var values = props.values || [];
-  var color = props.color || MC;
   var kind = props.kind || "line";
-  var w = 640, h = 168, padL = 36, padR = 10, padT = 12, padB = 28;
+  var w = 440, h = 150, padL = 62, padR = 14, padT = 10, padB = 28;
   var innerW = w - padL - padR, innerH = h - padT - padB;
   var max = Math.max.apply(null, values.concat([0]));
   var min = Math.min.apply(null, values.concat([0]));
   if (max === min) max = min + 1;
   function xAt(i) {
     if (labels.length <= 1) return padL + innerW / 2;
-    return padL + (i / (labels.length - 1)) * innerW;
+    return padL + 12 + (i / (labels.length - 1)) * (innerW - 24);
   }
   function yAt(v) {
     return padT + (1 - ((v - min) / (max - min))) * innerH;
   }
   var points = values.map(function(v, i) { return xAt(i) + "," + yAt(v); }).join(" ");
   var area = values.length
-    ? (padL + "," + yAt(0) + " " + points + " " + (labels.length <= 1 ? padL + innerW / 2 : padL + innerW) + "," + yAt(0))
+    ? (xAt(0) + "," + yAt(min) + " " + points + " " + xAt(labels.length - 1) + "," + yAt(min))
     : "";
-  var barW = labels.length ? Math.min(28, innerW / labels.length * 0.45) : 16;
-  var showEvery = labels.length > 8 ? 2 : 1;
+  var barW = labels.length ? Math.min(16, innerW / labels.length * 0.45) : 16;
+  var showEvery = Math.ceil(labels.length / 6);
+
+  var line = values.map(function(v, i) { return (i ? "L" : "M") + xAt(i) + " " + yAt(v); }).join(" ");
+  var last = values.length - 1;
 
   return (
-    <svg viewBox={"0 0 " + w + " " + h} role="img" aria-label={props.title}>
-      <line x1={padL} y1={padT + innerH} x2={padL + innerW} y2={padT + innerH} stroke="rgba(255,255,255,0.1)" />
+    <svg viewBox={"0 0 " + w + " " + h} role="img" aria-label={props.title + ": " + labels.map(function(l, i) { return l + " " + fmtShort(values[i]); }).join(", ")}>
+      <defs>
+        <linearGradient id="ps-orchid" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#D78BF7" stopOpacity=".32" /><stop offset="1" stopColor="#D78BF7" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      {[max, (max + min) / 2, min].map(function(v) {
+        return (
+          <g key={v}>
+            <line x1={padL} y1={yAt(v)} x2={w - padR} y2={yAt(v)} stroke="rgba(255,255,255,.12)" strokeDasharray="2 6" />
+            <text x={0} y={yAt(v) + 4}>{Math.round(v)}€</text>
+          </g>
+        );
+      })}
       {kind === "line" && values.length > 0 && (
         <g>
-          <polygon points={area} fill={color} opacity="0.18" />
-          <polyline points={points} fill="none" stroke={color} strokeWidth="2.4" />
+          <polygon points={area} fill="url(#ps-orchid)" />
+          <path d={line} fill="none" stroke="#D78BF7" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx={xAt(last)} cy={yAt(values[last])} r="5" fill="#D78BF7" stroke="#1b1c1f" strokeWidth="3" />
         </g>
       )}
       {kind === "bar" && values.map(function(v, i) {
-        var y = yAt(Math.max(v, 0));
-        var bh = Math.abs(yAt(0) - yAt(v));
-        return <rect key={i} x={xAt(i) - barW / 2} y={v >= 0 ? y : yAt(0)} width={barW} height={Math.max(bh, 1)} fill={color} opacity="0.75" rx="3" />;
+        var bh = Math.max(Math.abs(yAt(0) - yAt(v)), v ? 6 : 3);
+        return <rect key={i} x={xAt(i) - barW / 2} y={yAt(0) - bh} width={barW} height={bh} fill={v ? "#B9DC3C" : "rgba(255,255,255,.14)"} rx={Math.min(barW / 2, bh / 2)} />;
       })}
       {labels.map(function(label, i) {
-        if (i % showEvery !== 0 && i !== labels.length - 1) return null;
-        return (
-          <text key={label + i} x={xAt(i)} y={h - 8} fill="#8A8A94" fontSize="8" textAnchor="middle" fontFamily="Manrope,monospace">
-            {String(label).replace("Sem ", "")}
-          </text>
-        );
+        if (i % showEvery !== 0) return null;
+        return <text key={label + i} x={xAt(i)} y={h - 4} textAnchor="middle">{String(label).replace(/\/\d+$/, "")}</text>;
       })}
     </svg>
   );
@@ -225,8 +187,6 @@ export function ProjectStock(props) {
   var metaValS = useState("");
   var metaVal = metaValS[0], setMetaVal = metaValS[1];
   var fileRef = useRef(null);
-  var showMoreS = useState(false);
-  var showMore = showMoreS[0], setShowMore = showMoreS[1];
   var ui0 = readStockUi(projectId);
   var tabS = useState(ui0.hidden && ui0.tab === "invest" ? "stock" : ui0.tab);
   var tab = tabS[0], setTab = tabS[1];
@@ -609,9 +569,7 @@ export function ProjectStock(props) {
 
   if (!data || !stats) {
     return (
-      <ModuleShell mc={MC} icon="◎" title="Loja" subtitle="A carregar…">
-        <style>{STOCK_CSS}</style>
-      </ModuleShell>
+      <ModuleShell id="stock" title="Loja" subtitle="A carregar…" />
     );
   }
 
@@ -669,381 +627,272 @@ export function ProjectStock(props) {
     flash("Expectativa guardada.");
   }
 
+  function openMenu(item, x, y) {
+    setCtx({ id: item.id, x: Math.max(8, Math.min(x, window.innerWidth - 210)), y: Math.max(8, Math.min(y, window.innerHeight - 108)) });
+  }
+
+  function field(label, value, set, focus) {
+    return (
+      <label>
+        <span className="ui-lbl">{label}</span>
+        <input className="pm-input" value={value} onChange={function(e) { set(e.target.value); }} inputMode="decimal" placeholder="0€" autoFocus={!!focus} />
+      </label>
+    );
+  }
+
+  function renderSheet(title, action, confirm, body, extra) {
+    return (
+      <div className="ui-sheet-bg" onClick={function(e) { if (e.target === e.currentTarget) setSheet(null); }}>
+        <div className="ui-sheet" role="dialog" aria-modal="true" aria-label={title}>
+          <div className="ui-sheet-hd">
+            <h2>{title}</h2>
+            <button type="button" className="ui-x" aria-label="Fechar" onClick={function() { setSheet(null); }}><CloseIcon size={18} /></button>
+          </div>
+          <div className="ui-sheet-body">
+            {msg ? <p className={"ps-msg" + (msg.kind === "err" ? " is-bad" : "")} role="status">{msg.text}</p> : null}
+            {body}
+          </div>
+          <div className="ui-sheet-foot">
+            {extra || null}
+            <button type="button" className="pm-btn" onClick={function() { setSheet(null); }}>Cancelar</button>
+            <PrimaryBtn onClick={confirm}>{action}</PrimaryBtn>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <ModuleShell mc={MC} icon="◎" title="Loja" subtitle={hidden ? ("Oculto · " + disponiveis.length + " compras · " + vendidos.length + " vendas") : (stats.disponiveis + " em stock · " + stats.vendidos + " vendidas")}
+    <ModuleShell id="stock" title="Loja" subtitle={hidden ? (disponiveis.length + " compras, " + vendidos.length + " vendas") : (stats.disponiveis + " em stock, " + stats.vendidos + " vendidas")}
       action={(
         <div className="ps-actions">
           <button type="button" className={"pm-btn ps-hide" + (hidden ? " on" : "")} onClick={toggleHidden}
             title={hidden ? "Mostrar lucro, gráficos e meta" : "Esconder resultados e mostrar só o que compraste e vendeste"}
-            aria-pressed={hidden}
-            style={{ background: hidden ? "#1D1E21" : "#1D1E21", border: hidden ? "1px solid rgba(255,255,255,.45)" : "1px solid rgba(255,255,255,0.14)", color: "#F3F3F5" }}>
-            {hidden ? "Oculto" : "Ocultar"}
-          </button>
-          {hidden ? null : <PrimaryBtn onClick={function() { setSheet({ type: "meta" }); setMsg(null); }}>+ Meta</PrimaryBtn>}
-          <button type="button" className="ps-ghost" onClick={exportExcel}>Excel</button>
+            aria-pressed={hidden}><EyeIcon />{hidden ? "Mostrar valores" : "Esconder valores"}</button>
+          <button type="button" className="pm-btn" onClick={function() { if (fileRef.current) fileRef.current.click(); }}><UploadIcon />Importar</button>
+          <button type="button" className="pm-btn" onClick={exportExcel}>Exportar Excel</button>
+          <input ref={fileRef} type="file" accept=".json,application/json" aria-label="Importar stock_data.json" style={{ display: "none" }}
+            onChange={function(e) { importJsonFile(e.target.files && e.target.files[0]); e.target.value = ""; }} />
         </div>
       )}>
       <style>{STOCK_CSS}</style>
 
-      <div className="ps-top">
-        <div className="ps-add">
-          <div>
-            <label className="pm-label">Artigo</label>
-            <input id="ps-nome" className="pm-input" value={nome} onChange={function(e) { setNome(e.target.value); }} placeholder="Nome"
-              onKeyDown={function(e) { if (e.key === "Enter") addCompra(); }} />
-          </div>
-          <div>
-            <label className="pm-label">Compra</label>
-            <input className="pm-input" value={compra} onChange={function(e) { setCompra(e.target.value); }} inputMode="decimal" placeholder="0€"
-              style={{ fontFamily: "var(--font)" }} />
-          </div>
-          <PrimaryBtn onClick={addCompra}>Guardar</PrimaryBtn>
-        </div>
-      </div>
-
-      {msg && <p className={msg.kind === "err" ? "ps-err" : "ps-ok"}>{msg.text}</p>}
-
-      {!hidden && week ? (
-        <div className="ps-week">
-          <h3 className="ps-week-h">Esta semana<span>{fmtDay(week.start)} – {fmtDay(week.end)}</span></h3>
-          <div className="ps-stats">
-            <div className="ps-stat">
-              <p>Lucro</p>
-              <b style={{ color: week.lucro >= 0 ? "#5FD08A" : "#F2778A" }}>{fmtShort(week.lucro)}</b>
-            </div>
-            <div className="ps-stat">
-              <p>Vendas</p>
-              <b>{fmtShort(week.vendas)}</b>
-              <span className="ps-stat-sub">{week.nVendas} {week.nVendas === 1 ? "venda" : "vendas"}</span>
-            </div>
-            <div className="ps-stat">
-              <p>Compras</p>
-              <b>{fmtShort(week.compras)}</b>
-              <span className="ps-stat-sub">{week.nCompras} {week.nCompras === 1 ? "artigo" : "artigos"}</span>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      {msg && !sheet && <p className={"ps-msg" + (msg.kind === "err" ? " is-bad" : "")} role="status">{msg.text}</p>}
 
       {hidden ? null : (
-        <>
-      <h3 className="ps-week-h">Total</h3>
-      <div className="ps-stats">
-        <div className="ps-stat"><p>Lucro</p><b style={{ color: stats.lucroTotal >= 0 ? "#5FD08A" : "#F2778A" }}>{fmtShort(stats.lucroTotal)}</b></div>
-        <div className="ps-stat"><p>Faturação</p><b>{fmtShort(stats.totalFaturado)}</b></div>
-        <div className="ps-stat">
-          <p>Em stock</p>
-          <b style={{ color: "#F0B75E" }}>{fmtShort(stats.capitalAtivo)}</b>
-          {retornoEsperado != null ? (
-            <span className="ps-stat-sub" style={{ color: retornoEsperado >= 0 ? "#5FD08A" : "#F2778A" }}>
-              {(retornoEsperado >= 0 ? "+" : "") + fmtShort(retornoEsperado)}
-            </span>
-          ) : null}
-          <button type="button" className="ps-expect" onClick={openExpect}>Expectativa</button>
+        <div className="pm-stats">
+          <Stat label="Lucro" value={fmtShort(stats.lucroTotal)} tone={stats.lucroTotal >= 0 ? "pos" : "neg"} sub={week ? (week.lucro >= 0 ? "+" : "") + fmtShort(week.lucro) + " esta semana" : null} />
+          <Stat label="Faturação" value={fmtShort(stats.totalFaturado)} sub={week ? fmtShort(week.vendas) + " em " + week.nVendas + (week.nVendas === 1 ? " venda" : " vendas") + " esta semana" : null} />
+          <Stat label="Em stock" value={fmtShort(stats.capitalAtivo)} sub={week ? fmtShort(week.compras) + " em " + week.nCompras + (week.nCompras === 1 ? " compra" : " compras") + " esta semana" : null}>
+            <button type="button" className="ps-expect" onClick={openExpect}>
+              {retornoEsperado != null ? "Retorno esperado " + (retornoEsperado >= 0 ? "+" : "") + fmtShort(retornoEsperado) : "Definir expectativa"}
+            </button>
+          </Stat>
+          <Stat label="Margem" value={stats.margemMedia.toFixed(0) + "%"} sub={"Média de " + fmtShort(stats.mediaLucro) + " por venda"} />
         </div>
-        <div className="ps-stat">
-          <p>Margem</p>
-          <b>{stats.margemMedia.toFixed(0)}%</b>
-          <span className="ps-stat-sub">média {fmtShort(stats.mediaLucro)}</span>
-        </div>
-      </div>
-        </>
       )}
-
-      {!hidden && stats.metaAtiva ? (
-        <div className="ps-meta">
-          <div className="ps-meta-row">
-            <div>
-              <p className="pm-label" style={{ marginBottom: 4 }}>Meta de lucro</p>
-              <p style={{ margin: 0, fontFamily: "var(--font)", fontSize: 16, fontWeight: 500 }}>
-                {fmtShort(stats.lucroTotal)} <span style={{ color: "#8A8A94", fontSize: 12 }}>/ {fmtShort(stats.meta)}</span>
-              </p>
-              <p style={{ margin: "5px 0 0", fontSize: 12, color: "#A2A2AB", fontFamily: "var(--font)" }}>
-                {stats.percentagem.toFixed(0)}% · {stats.dias} dias
-              </p>
-            </div>
-            <button type="button" className="ps-ghost" onClick={retirarMeta}>Retirar</button>
-          </div>
-          <div className="ps-meta-bar"><div className="ps-meta-fill" style={{ width: stats.percentagem + "%" }} /></div>
-        </div>
-      ) : null}
 
       {hidden ? null : (
-      <div className="ps-charts">
-        <div className="ps-chart">
-          <h3>Lucro / semana</h3>
-          <ChartFrame title="Lucro semanal" kind="line" color="#82B4FF" labels={weekly.labels} values={weekly.lucros} />
+        <div className="ps-charts">
+          <section className="pm-card ps-chart">
+            <h3>Lucro por semana</h3>
+            <ChartFrame title="Lucro por semana" kind="line" labels={weekly.labels} values={weekly.lucros} />
+          </section>
+          <section className="pm-card ps-chart">
+            <h3>Compras por semana</h3>
+            <ChartFrame title="Compras por semana" kind="bar" labels={weekly.labels} values={weekly.compras} />
+          </section>
         </div>
-        <div className="ps-chart">
-          <h3>Compras / semana</h3>
-          <ChartFrame title="Compras semanais" kind="bar" color="#5FD08A" labels={weekly.labels} values={weekly.compras} />
-        </div>
-      </div>
       )}
 
-      <div className="ps-tabs">
-        <div className="pm-seg">
-          <button type="button" className={tab === "stock" ? "on" : ""} onClick={function() { selectTab("stock"); }}
-            style={tab === "stock" ? { background: "#F3F3F5" } : null}>{hidden ? "Compras" : "Stock"} · {hidden ? disponiveis.length : emStock.length}</button>
-          <button type="button" className={tab === "vendas" ? "on" : ""} onClick={function() { selectTab("vendas"); }}
-            style={tab === "vendas" ? { background: "#F3F3F5" } : null}>Vendidos · {vendidos.length}</button>
-          {hidden ? null : (
-          <button type="button" className={tab === "invest" ? "on" : ""} onClick={function() { selectTab("invest"); }}
-            style={tab === "invest" ? { background: "#F3F3F5" } : null}>Investimentos · {apontamentos.length}</button>
-          )}
-        </div>
-      </div>
+      <div className="pm-duo">
+        <div className="ps-main">
+          <section className="pm-card">
+            <div className="ps-tabs">
+              <Segmented label="Lista" value={tab} onChange={selectTab} options={[
+                { id: "stock", label: (hidden ? "Compras " : "Stock ") + (hidden ? disponiveis.length : emStock.length) },
+                { id: "vendas", label: "Vendidos " + vendidos.length },
+              ].concat(hidden ? [] : [{ id: "invest", label: "Investido " + apontamentos.length }])} />
+            </div>
 
-      {tab === "stock" && (
-        disponiveis.length === 0 ? (
-          <p className="ps-empty">Nada em stock. Adiciona uma compra acima.</p>
-        ) : (
-          <div className="ps-list marks">
-            {disponiveis.map(function(item) {
+            {tab === "stock" && (disponiveis.length === 0 ? (
+              <p className="pm-none">Nada em stock. Regista a primeira compra.</p>
+            ) : disponiveis.map(function(item) {
               return (
-                <div key={item.id} className="ps-line">
-                {item.limite ? <ClockMark /> : null}
-                <article className="ps-card" onContextMenu={function(e) {
-                  e.preventDefault();
-                  var x = Math.max(8, Math.min(e.clientX, window.innerWidth - 210));
-                  var y = Math.max(8, Math.min(e.clientY, window.innerHeight - 108));
-                  setCtx({ id: item.id, x: x, y: y });
-                }}>
+                <article key={item.id} className="ps-row" onContextMenu={function(e) { e.preventDefault(); openMenu(item, e.clientX, e.clientY); }}>
                   <div>
-                    <h4 className={item.suspenso ? "suspenso" : ""}>{item.nome}</h4>
-                    <p className="meta">#{item.id} · compra {fmtShort(item.compra)}{item.custo_adicional ? " · extra " + fmtShort(item.custo_adicional) : ""} · {fmtDay(item.data_compra)}{item.suspenso ? " · suspenso" : ""}</p>
+                    <h4>
+                      {item.nome}
+                      {item.suspenso ? <span className="ui-pill is-neg">Suspenso</span> : null}
+                      {item.limite ? <span className="ui-pill is-warn">Limite atingido</span> : null}
+                    </h4>
+                    <p className="meta">{fmtShort(item.compra)}{item.custo_adicional ? " + " + fmtShort(item.custo_adicional) + " extra" : ""}, {fmtDay(item.data_compra)}, nº {item.id}</p>
                   </div>
                   <div className="ps-acts">
-                    <button type="button" className="ps-link sell" onClick={function() { openSell(item); }}>Vender</button>
-                    {!item.chegou ? (
-                      <button type="button" className="ps-link arrive" onClick={function() { markArrived(item); }}>a chegar...</button>
-                    ) : null}
-                    <button type="button" className="ps-link" onClick={function() { openEdit(item); }}>Editar</button>
-                    <button type="button" className="ps-link del" onClick={function() { removeItem(item); }}>Remover</button>
+                    {!item.chegou ? <button type="button" className="ui-line-btn" title="Marcar que já chegou" onClick={function() { markArrived(item); }}>Já chegou</button> : null}
+                    <button type="button" className="ps-sell" onClick={function() { openSell(item); }}>Vender</button>
+                    <button type="button" className="ui-x" aria-label={"Editar " + item.nome} title="Editar" onClick={function() { openEdit(item); }}><PencilIcon /></button>
+                    <button type="button" className="ui-x" aria-label={"Mais opções de " + item.nome} title="Mais opções" onClick={function(e) { var r = e.currentTarget.getBoundingClientRect(); openMenu(item, r.right - 200, r.bottom + 6); }}><MoreIcon /></button>
+                    <button type="button" className="ui-x is-del" aria-label={"Remover " + item.nome} title="Remover" onClick={function() { removeItem(item); }}><TrashIcon /></button>
                   </div>
                 </article>
-                </div>
               );
-            })}
-          </div>
-        )
-      )}
+            }))}
 
-      {tab === "invest" && (
-        <div>
-          <p className="ps-hint">Aponta o que investiste neste projeto. Estes valores ficam só aqui e não entram no lucro, na faturação, na margem nem na meta.</p>
-          <div className="ps-add" style={{ marginBottom: 12 }}>
-            <div>
-              <label className="pm-label">Descrição</label>
-              <input className="pm-input" value={invTitle} onChange={function(e) { setInvTitle(e.target.value); }} placeholder="Envios, anúncios, stock inicial..."
-                onKeyDown={function(e) { if (e.key === "Enter") addApontamento(); }} />
-            </div>
-            <div>
-              <label className="pm-label">Valor</label>
-              <input className="pm-input" value={invAmount} onChange={function(e) { setInvAmount(e.target.value); }} inputMode="decimal" placeholder="0€"
-                style={{ fontFamily: "var(--font)" }} onKeyDown={function(e) { if (e.key === "Enter") addApontamento(); }} />
-            </div>
-            <PrimaryBtn onClick={addApontamento}>Apontar</PrimaryBtn>
-          </div>
-          {apontamentos.length === 0 ? (
-            <p className="ps-empty">Ainda sem investimentos apontados.</p>
-          ) : (
-            <div className="ps-list">
-              <p className="ps-hint" style={{ marginBottom: 4 }}>Total apontado {fmtShort(apontado)}</p>
-              {apontamentos.map(function(row) {
-                return (
-                  <article key={row.id} className="ps-card">
-                    <div>
-                      <h4>{row.titulo}</h4>
-                      <p className="meta">{fmtDay(row.dia)} · {fmtShort(row.valor)}</p>
-                    </div>
-                    <div className="ps-acts">
-                      <button type="button" className="ps-link del" onClick={function() { removeApontamento(row.id); }}>Remover</button>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
+            {tab === "invest" && (
+              <div>
+                <p className="ps-hint">O que investiste neste projeto{apontamentos.length ? ", " + fmtShort(apontado) + " no total" : ""}. Estes valores ficam só aqui: não contam para o lucro, a margem nem a meta.</p>
+                {apontamentos.length === 0 ? (
+                  <p className="pm-none">Ainda sem investimentos apontados.</p>
+                ) : apontamentos.map(function(row) {
+                  return (
+                    <article key={row.id} className="ps-row">
+                      <div>
+                        <h4>{row.titulo}</h4>
+                        <p className="meta">{fmtDay(row.dia)}</p>
+                      </div>
+                      <span className="pm-num">{fmtShort(row.valor)}</span>
+                      <div className="ps-acts">
+                        <button type="button" className="ui-x is-del" aria-label={"Remover " + row.titulo} onClick={function() { removeApontamento(row.id); }}><TrashIcon /></button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
 
-      {tab === "vendas" && (
-        vendidos.length === 0 ? (
-          <p className="ps-empty">Ainda sem vendas.</p>
-        ) : (
-          <div className="ps-list">
-            {vendidos.map(function(item) {
+            {tab === "vendas" && (vendidos.length === 0 ? (
+              <p className="pm-none">Ainda sem vendas.</p>
+            ) : vendidos.map(function(item) {
               var lucro = projectModuleStore.stockItemProfit(item);
               return (
-                <article key={item.id} className="ps-card">
+                <article key={item.id} className="ps-row">
                   <div>
                     <h4>{item.nome}</h4>
                     <p className="meta">
-                      #{item.id} · compra {fmtShort(item.compra)} · venda {fmtShort(item.venda)}
-                      {item.custo_adicional ? " · extra " + fmtShort(item.custo_adicional) : ""}
-                      {hidden ? "" : " · "}
-                      {hidden ? null : <span style={{ color: lucro >= 0 ? "#5FD08A" : "#F2778A", fontWeight: 500 }}>{(lucro >= 0 ? "+" : "") + fmtShort(lucro)}</span>}
-                      {item.data_venda ? " · " + fmtDay(item.data_venda) : ""}
+                      {fmtShort(item.compra)}{item.custo_adicional ? " + " + fmtShort(item.custo_adicional) + " extra" : ""}, vendido por {fmtShort(item.venda)}{item.data_venda ? ", " + fmtDay(item.data_venda) : ""}, nº {item.id}
                     </p>
                   </div>
+                  {hidden ? null : <span className={"ui-pill " + (lucro >= 0 ? "is-pos" : "is-neg")}>{(lucro >= 0 ? "+" : "") + fmtShort(lucro)}</span>}
                   <div className="ps-acts">
-                    <button type="button" className="ps-link" onClick={function() { openEdit(item); }}>Editar</button>
-                    <button type="button" className="ps-link del" onClick={function() { removeItem(item); }}>Remover</button>
+                    <button type="button" className="ui-x" aria-label={"Editar " + item.nome} title="Editar" onClick={function() { openEdit(item); }}><PencilIcon /></button>
+                    <button type="button" className="ui-x is-del" aria-label={"Remover " + item.nome} title="Remover" onClick={function() { removeItem(item); }}><TrashIcon /></button>
                   </div>
                 </article>
               );
-            })}
-          </div>
-        )
-      )}
-
-      <button type="button" className="ps-more" onClick={function() { setShowMore(!showMore); }}>
-        {showMore ? "Esconder extras" : "Importar JSON"}
-      </button>
-      {showMore && (
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
-          <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: "none" }}
-            onChange={function(e) { importJsonFile(e.target.files && e.target.files[0]); e.target.value = ""; }} />
-          <PrimaryBtn onClick={function() { if (fileRef.current) fileRef.current.click(); }}>Importar stock_data.json</PrimaryBtn>
+            }))}
+          </section>
         </div>
-      )}
+
+        <aside className="pm-side">
+          {tab === "invest" ? (
+            <section className="pm-card">
+              <h3>Apontar investimento</h3>
+              <div className="pm-fields">
+                <input className="pm-input" value={invTitle} onChange={function(e) { setInvTitle(e.target.value); }} placeholder="Envios, anúncios, stock inicial" aria-label="Descrição"
+                  onKeyDown={function(e) { if (e.key === "Enter") addApontamento(); }} />
+                <input className="pm-input" value={invAmount} onChange={function(e) { setInvAmount(e.target.value); }} inputMode="decimal" placeholder="Valor €" aria-label="Valor em euros"
+                  onKeyDown={function(e) { if (e.key === "Enter") addApontamento(); }} />
+                <PrimaryBtn onClick={addApontamento}>Apontar</PrimaryBtn>
+              </div>
+            </section>
+          ) : (
+            <section className="pm-card">
+              <h3>Nova compra</h3>
+              <div className="pm-fields">
+                <input id="ps-nome" className="pm-input" value={nome} onChange={function(e) { setNome(e.target.value); }} placeholder="Artigo" aria-label="Artigo"
+                  onKeyDown={function(e) { if (e.key === "Enter") addCompra(); }} />
+                <input className="pm-input" value={compra} onChange={function(e) { setCompra(e.target.value); }} inputMode="decimal" placeholder="Preço de compra €" aria-label="Preço de compra"
+                  onKeyDown={function(e) { if (e.key === "Enter") addCompra(); }} />
+                <PrimaryBtn onClick={addCompra}>Guardar compra</PrimaryBtn>
+              </div>
+            </section>
+          )}
+
+          {hidden ? null : (
+            <section className="pm-card">
+              <h3>Meta de lucro</h3>
+              {stats.metaAtiva ? (
+                <>
+                  <p className="ps-meta-v">{fmtShort(stats.lucroTotal)} <small>de {fmtShort(stats.meta)}</small></p>
+                  <div className="ps-meta-bar"><i style={{ width: stats.percentagem + "%" }} /></div>
+                  <div className="ps-meta-ft">
+                    <span>{stats.percentagem.toFixed(0)}% em {stats.dias} {stats.dias === 1 ? "dia" : "dias"}</span>
+                    <span style={{ display: "flex", gap: 14 }}>
+                      <button type="button" className="ps-plain" onClick={function() { setSheet({ type: "meta" }); setMsg(null); }}>Alterar</button>
+                      <button type="button" className="ps-plain" onClick={retirarMeta}>Retirar</button>
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <div className="pm-fields">
+                  <button type="button" className="pm-btn" onClick={function() { setSheet({ type: "meta" }); setMsg(null); }}>Definir meta</button>
+                </div>
+              )}
+            </section>
+          )}
+        </aside>
+      </div>
 
       {ctx && ctxItem ? (
-        <div className="ps-menu-bk" style={{ position: "fixed", inset: 0, zIndex: 89 }} onClick={function() { setCtx(null); }} onContextMenu={function(e) { e.preventDefault(); setCtx(null); }}>
-          <div className="ps-menu" style={{ left: ctx.x, top: ctx.y }} onClick={function(e) { e.stopPropagation(); }}>
-            <button type="button" className={ctxItem.suspenso ? "on" : ""} onClick={function() { toggleSuspenso(ctxItem); }}>
+        <div style={{ position: "fixed", inset: 0, zIndex: 120 }} onClick={function() { setCtx(null); }} onContextMenu={function(e) { e.preventDefault(); setCtx(null); }}>
+          <div className="ps-menu" role="menu" style={{ left: ctx.x, top: ctx.y }} onClick={function(e) { e.stopPropagation(); }}>
+            <button type="button" role="menuitem" onClick={function() { toggleSuspenso(ctxItem); }}>
               {ctxItem.suspenso ? "Retirar suspensão" : "Pedido suspenso"}
             </button>
-            <button type="button" className={ctxItem.limite ? "limit on" : ""} onClick={function() { toggleLimite(ctxItem); }}>
+            <button type="button" role="menuitem" onClick={function() { toggleLimite(ctxItem); }}>
               {ctxItem.limite ? "Retirar limite" : "Limite atingido"}
             </button>
           </div>
         </div>
       ) : null}
 
-      {sheet && (
-        <div className="ps-sheet-bk" onClick={function(e) { if (e.target === e.currentTarget) setSheet(null); }}>
-          <div className={"ps-sheet" + (sheet.type === "expect" ? " expect" : "")}>
-            {sheet.type === "sell" && sheetItem && (
-              <>
-                <h3>Vender · {sheetItem.nome}</h3>
-                <div className="row">
-                  <div>
-                    <label className="pm-label">Preço de venda</label>
-                    <input className="pm-input" value={venda} onChange={function(e) { setVenda(e.target.value); }} inputMode="decimal" placeholder="55" autoFocus
-                      style={{ fontFamily: "var(--font)" }} />
-                  </div>
-                  <div>
-                    <label className="pm-label">Custos extra</label>
-                    <input className="pm-input" value={extra} onChange={function(e) { setExtra(e.target.value); }} inputMode="decimal"
-                      style={{ fontFamily: "var(--font)" }} />
-                  </div>
+      {sheet && sheet.type === "sell" && sheetItem && renderSheet("Vender " + sheetItem.nome, "Registar venda", confirmSell, (
+        <>
+          {field("Preço de venda", venda, setVenda, true)}
+          {field("Custos extra", extra, setExtra)}
+        </>
+      ))}
+      {sheet && sheet.type === "edit" && sheetItem && renderSheet("Editar artigo", "Guardar", confirmEdit, (
+        <>
+          <label><span className="ui-lbl">Nome</span><input className="pm-input" value={editNome} onChange={function(e) { setEditNome(e.target.value); }} /></label>
+          {field("Preço de compra", editCompra, setEditCompra)}
+          {field("Custos extra", editExtra, setEditExtra)}
+          {field("Preço de venda, vazio se ainda está em stock", venda, setVenda)}
+          <label className="ps-check">
+            <input type="checkbox" checked={aChegar} onChange={function(e) { setAChegar(e.target.checked); }} />
+            Ainda a chegar
+          </label>
+        </>
+      ))}
+      {sheet && sheet.type === "meta" && renderSheet(stats.metaAtiva ? "Alterar meta" : "Nova meta", "Ativar", definirMeta, field("Lucro que queres atingir, em euros", metaVal, setMetaVal, true))}
+      {sheet && sheet.type === "expect" && renderSheet("Expectativa de venda", "Guardar", confirmExpect, (
+        <>
+          <p className="ps-hint">Por quanto esperas vender cada artigo. O retorno é a venda menos a compra e os extras.</p>
+          {emStock.length === 0 ? <p className="pm-none">Nada em stock.</p> : emStock.map(function(item) {
+            var raw = expectMap[item.id] != null ? expectMap[item.id] : "";
+            var linha = null;
+            if (String(raw).trim() !== "") {
+              var val = parseMoney(raw);
+              if (!isNaN(val) && val > 0) linha = projectModuleStore.stockExpectedProfit(item, val);
+            }
+            return (
+              <div key={item.id} className="ps-expect-row">
+                <div>
+                  <h4>{item.nome}</h4>
+                  <p className="meta">
+                    {fmtShort(item.compra)}{item.custo_adicional ? " + " + fmtShort(item.custo_adicional) + " extra" : ""}
+                    {linha == null ? null : <span style={{ marginLeft: 8, color: linha >= 0 ? "var(--pos)" : "var(--neg)" }}>{(linha >= 0 ? "+" : "") + fmtShort(linha)}</span>}
+                  </p>
                 </div>
-                <div className="acts">
-                  <PrimaryBtn onClick={confirmSell}>Registar venda</PrimaryBtn>
-                  <button type="button" className="ps-ghost" onClick={function() { setSheet(null); }}>Cancelar</button>
-                </div>
-              </>
-            )}
-            {sheet.type === "edit" && sheetItem && (
-              <>
-                <h3>Editar · #{sheetItem.id}</h3>
-                <div className="row">
-                  <div>
-                    <label className="pm-label">Nome</label>
-                    <input className="pm-input" value={editNome} onChange={function(e) { setEditNome(e.target.value); }} />
-                  </div>
-                  <div>
-                    <label className="pm-label">Compra</label>
-                    <input className="pm-input" value={editCompra} onChange={function(e) { setEditCompra(e.target.value); }} inputMode="decimal"
-                      style={{ fontFamily: "var(--font)" }} />
-                  </div>
-                  <div>
-                    <label className="pm-label">Custos extra</label>
-                    <input className="pm-input" value={editExtra} onChange={function(e) { setEditExtra(e.target.value); }} inputMode="decimal"
-                      style={{ fontFamily: "var(--font)" }} />
-                  </div>
-                  <div>
-                    <label className="pm-label">Venda (vazio = em stock)</label>
-                    <input className="pm-input" value={venda} onChange={function(e) { setVenda(e.target.value); }} inputMode="decimal"
-                      style={{ fontFamily: "var(--font)" }} />
-                  </div>
-                  <label className="ps-check">
-                    <input type="checkbox" checked={aChegar} onChange={function(e) { setAChegar(e.target.checked); }} />
-                    Ainda a chegar
-                  </label>
-                </div>
-                <div className="acts">
-                  <PrimaryBtn onClick={confirmEdit}>Guardar</PrimaryBtn>
-                  <button type="button" className="ps-ghost" onClick={function() { setSheet(null); }}>Cancelar</button>
-                </div>
-              </>
-            )}
-            {sheet.type === "expect" && (
-              <>
-                <h3>Expectativa de venda</h3>
-                <p className="ps-hint">Preço a que esperas vender cada artigo em stock. O retorno é a soma do lucro esperado: venda − compra − extra.</p>
-                {emStock.length === 0 ? (
-                  <p className="ps-empty">Nada em stock.</p>
-                ) : (
-                  <div className="ps-expect-list">
-                    {emStock.map(function(item) {
-                      var raw = expectMap[item.id] != null ? expectMap[item.id] : "";
-                      var linha = null;
-                      if (String(raw).trim() !== "") {
-                        var val = parseMoney(raw);
-                        if (!isNaN(val) && val > 0) linha = projectModuleStore.stockExpectedProfit(item, val);
-                      }
-                      return (
-                        <div key={item.id} className="ps-expect-row">
-                          <div>
-                            <h4>{item.nome}</h4>
-                            <p className="meta">
-                              compra {fmtShort(item.compra)}
-                              {item.custo_adicional ? " · extra " + fmtShort(item.custo_adicional) : ""}
-                              {linha == null ? "" : " · "}
-                              {linha == null ? null : <span style={{ color: linha >= 0 ? "#5FD08A" : "#F2778A" }}>{(linha >= 0 ? "+" : "") + fmtShort(linha)}</span>}
-                            </p>
-                          </div>
-                          <input className="pm-input" value={raw} onChange={function(e) { setExpect(item.id, e.target.value); }} inputMode="decimal" placeholder="0€"
-                            style={{ fontFamily: "var(--font)" }} />
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-                <p className="ps-expect-sum">
-                  Retorno esperado{" "}
-                  <b style={{ color: draftRetorno == null ? "#8A8A94" : draftRetorno >= 0 ? "#5FD08A" : "#F2778A" }}>
-                    {draftRetorno == null ? "—" : (draftRetorno >= 0 ? "+" : "") + fmtShort(draftRetorno)}
-                  </b>
-                </p>
-                <div className="acts">
-                  <PrimaryBtn onClick={confirmExpect}>Guardar</PrimaryBtn>
-                  <button type="button" className="ps-ghost" onClick={function() { setSheet(null); }}>Cancelar</button>
-                </div>
-              </>
-            )}
-            {sheet.type === "meta" && (
-              <>
-                <h3>{stats.metaAtiva ? "Alterar meta" : "Nova meta"}</h3>
-                <div className="row">
-                  <div>
-                    <label className="pm-label">Objetivo de lucro €</label>
-                    <input className="pm-input" value={metaVal} onChange={function(e) { setMetaVal(e.target.value); }} inputMode="decimal" placeholder="500"
-                      style={{ fontFamily: "var(--font)" }} />
-                  </div>
-                </div>
-                <div className="acts">
-                  <PrimaryBtn onClick={definirMeta}>Ativar</PrimaryBtn>
-                  <button type="button" className="ps-ghost" onClick={function() { setSheet(null); }}>Cancelar</button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+                <input className="pm-input" value={raw} aria-label={"Venda esperada de " + item.nome} onChange={function(e) { setExpect(item.id, e.target.value); }} inputMode="decimal" placeholder="0€" />
+              </div>
+            );
+          })}
+        </>
+      ), draftRetorno == null ? null : (
+        <p className="ps-expect-sum">Retorno esperado <b style={{ color: draftRetorno >= 0 ? "var(--pos)" : "var(--neg)" }}>{(draftRetorno >= 0 ? "+" : "") + fmtShort(draftRetorno)}</b></p>
+      ))}
     </ModuleShell>
   );
 }
