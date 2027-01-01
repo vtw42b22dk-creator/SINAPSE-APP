@@ -202,7 +202,7 @@ export default function ProjectWorkspace() {
   if (!loaded) {
     return (
       <div className="pl-screen">
-        <PageLoader accent={ACCENT} label="Projeto" />
+        <PageLoader label="Projeto" />
       </div>
     );
   }

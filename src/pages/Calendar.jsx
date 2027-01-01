@@ -1907,7 +1907,7 @@ export default function Calendar() {
     return (
       <div className="ch-root">
         <style>{CHRO_CSS}</style>
-        <div className="pl-screen"><PageLoader accent={ACCENT} label="Calendário" /></div>
+        <div className="pl-screen"><PageLoader label="Calendário" /></div>
       </div>
     );
   }

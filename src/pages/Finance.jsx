@@ -194,7 +194,7 @@ export default function Finance() {
               sequence={seq}
               accent={accent}
               label={tab === "income" ? "Registar recurso" : "Registar gasto"}
-              loader={<PageLoader accent={accent} lines={4} />}
+              loader={<PageLoader />}
               onDataChange={refreshData}
             />
           </div>

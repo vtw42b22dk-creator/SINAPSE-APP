@@ -709,7 +709,7 @@ export default function Tasks() {
       </header>
 
       <div data-scrollable className="ui-page-body tk-body">
-        {!loaded ? <PageLoader accent={ACCENT} lines={6} /> : (
+        {!loaded ? <PageLoader /> : (
         <>
         {syncWarn ? (
           <p className="tk-warn">{syncWarn}</p>

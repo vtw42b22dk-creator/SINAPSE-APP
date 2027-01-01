@@ -320,7 +320,7 @@ export default function Wishlist() {
       <div className="ui-page-body">
       {!loaded ? (
         <div>
-          <PageLoader accent={accent} lines={6} />
+          <PageLoader />
         </div>
       ) : (
         <div className="wl-shell">

@@ -921,7 +921,7 @@ export default function Focus() {
   if (!isHydrated) {
     return (
       <div className="pl-screen">
-        <PageLoader accent={ACCENT} label="Estúdio" />
+        <PageLoader label="Estúdio" />
       </div>
     );
   }

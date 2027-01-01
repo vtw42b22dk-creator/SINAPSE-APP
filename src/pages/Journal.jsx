@@ -1363,7 +1363,7 @@ export default function Journal() {
         <p className="nt-warn">{sessionWarn}</p>
       ) : null}
 
-      {!isHydrated ? <PageLoader accent={ACCENT} lines={7} /> : (
+      {!isHydrated ? <PageLoader /> : (
         <div className="nt-split">
             {(!isMobile || !mobileNoteOpen) ? (
               <aside className="nt-list" data-scrollable>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { emailLembrado, lembrarEmail, useAuth } from "../lib/AuthContext";
-import { COLORS, MODULE_COLORS } from "../lib/theme";
+import Mark from "./Mark";
+import { EyeIcon } from "./icons";
 import { PageLoader } from "./PageLoader";
 import { SESSION_END_EVENT, sessionEnd, sessionEndText } from "../lib/sessionWatch";
 
@@ -21,6 +22,8 @@ export default function AuthGate(props) {
   var agoraS = useState(Date.now());
   var agora = agoraS[0], setAgora = agoraS[1];
   var falta = Math.max(0, Math.ceil((esperaAte - agora) / 1000));
+  var verS = useState(false);
+  var ver = verS[0], setVer = verS[1];
   var vistoS = useState(0);
   var setVisto = vistoS[1];
   var fim = sessionEnd();
@@ -40,8 +43,8 @@ export default function AuthGate(props) {
 
   if (auth && auth.loading) {
     return (
-      <div className="pl-screen" style={{ minHeight: "100vh", position: "relative", overflow: "hidden", "--mc": MODULE_COLORS.auth }}>
-        <PageLoader accent={MODULE_COLORS.auth} label="Sinapse" />
+      <div className="pl-screen" style={{ minHeight: "100dvh" }}>
+        <PageLoader label="Sinapse" />
       </div>
     );
   }
@@ -55,7 +58,7 @@ export default function AuthGate(props) {
     try {
       if (lerEspera() > Date.now()) {
         setEsperaAte(lerEspera());
-        setError("O servidor ainda está a bloquear entradas. Espera o tempo do botão e carrega uma vez.");
+        setError("O servidor ainda não deixa entrar. Espera o tempo que está no botão.");
         setBusy(false);
         return;
       }
@@ -85,53 +88,67 @@ export default function AuthGate(props) {
   var ok = error && error.indexOf("Conta criada") >= 0;
 
   return (
-    <div className="ag-wrap" style={{
-      minHeight: "100vh", background: "transparent", color: COLORS.text,
-      fontFamily: "var(--font)", position: "relative", overflow: "hidden",
-      display: "flex", alignItems: "stretch", "--mc": MODULE_COLORS.auth,
-    }}>
+    <div className="ag-wrap">
       <style>{AUTH_CSS}</style>
-      <aside className="ag-aside" aria-hidden="true">
-        <p className="ag-aside-k">Ecossistema</p>
-        <p className="ag-aside-t">Sinapse</p>
-        <p className="ag-aside-d">Calendário, tarefas, notas, foco e o resto — no mesmo sítio.</p>
-      </aside>
-      <form className="ag-form" onSubmit={submit}>
-        <p className="ag-kicker">Conta</p>
-        <h1 className="ag-title">{mode === "login" ? "Entrar" : "Criar conta"}</h1>
-        <p className="ag-lead">
-          Sincroniza calendário, tarefas, sinapses e notas entre dispositivos.
-        </p>
-        {porque ? (
-          <p className="ag-why">
-            <strong>Saíste da conta {quando(fim.at)}.</strong> {porque}
-          </p>
-        ) : null}
-        <label className="ag-field">
-          <span>Email</span>
-          <input value={email} onChange={function(e) { setEmail(e.target.value); }} type="email" required autoComplete="email" />
-        </label>
-        <label className="ag-field">
-          <span>Password</span>
-          <input value={password} onChange={function(e) { setPassword(e.target.value); }} type="password" required minLength={6} autoComplete={mode === "login" ? "current-password" : "new-password"} />
-        </label>
-        {error && (
-          <p style={{ fontSize: 13, color: ok ? COLORS.positive : COLORS.negative, lineHeight: 1.5, margin: "0 0 20px" }}>{error}</p>
-        )}
-        <button disabled={busy || falta > 0} type="submit" className="ag-go">
-          {falta > 0 ? ("Tenta em " + formatarEspera(falta)) : busy ? "Aguarda…" : mode === "login" ? "Entrar" : "Criar conta"}
-          {falta > 0 ? null : <span aria-hidden="true"> →</span>}
-        </button>
-        <button type="button" className="ag-switch" onClick={function() { setMode(mode === "login" ? "signup" : "login"); setError(""); }}>
-          {mode === "login" ? "Ainda não tenho conta" : "Já tenho conta"}
-        </button>
-        {!auth.configured && (
-          <p style={{ fontSize: 12, color: COLORS.warning, lineHeight: 1.5, marginTop: 28 }}>
-            Supabase não está configurado no .env.
-          </p>
-        )}
-      </form>
+      <main className="ag-main">
+        <p className="ag-brand"><Mark size={28} />Sinapse</p>
+        <form className="ag-form" onSubmit={submit}>
+          <h1>{mode === "login" ? saudacao() : "Criar conta"}</h1>
+          <p className="ag-lead">{mode === "login" ? "Entra para continuares onde ficaste." : "Os teus dados ficam iguais em todos os aparelhos."}</p>
+          {porque ? <p className="ag-msg is-warn"><b>Saíste da conta {quando(fim.at)}.</b> {porque}</p> : null}
+          <label><span className="ui-lbl">Email</span>
+            <input className="ui-in ag-in" value={email} onChange={function(e) { setEmail(e.target.value); }} type="email" required autoComplete="email" autoFocus={!email} /></label>
+          <label><span className="ui-lbl">Password</span>
+            <span className="ag-pass">
+              <input className="ui-in ag-in" value={password} onChange={function(e) { setPassword(e.target.value); }} type={ver ? "text" : "password"} required minLength={6} autoFocus={Boolean(email)} autoComplete={mode === "login" ? "current-password" : "new-password"} />
+              <button type="button" className={"ui-x" + (ver ? " is-on" : "")} aria-pressed={ver} aria-label="Mostrar password" title="Mostrar password" onClick={function() { setVer(!ver); }}><EyeIcon size={18} /></button>
+            </span></label>
+          {error ? <p className={"ag-msg " + (ok ? "is-pos" : "is-neg")} role="alert">{error}</p> : null}
+          <button disabled={busy || falta > 0} type="submit" className="is-primary ag-go">
+            {falta > 0 ? "Tenta em " + formatarEspera(falta) : busy ? "A entrar" : mode === "login" ? "Entrar" : "Criar conta"}
+          </button>
+          <button type="button" className="ag-switch" onClick={function() { setMode(mode === "login" ? "signup" : "login"); setError(""); }}>
+            {mode === "login" ? "Ainda não tens conta? Cria uma" : "Já tens conta? Entra"}
+          </button>
+          {!auth.configured && <p className="ag-msg is-warn">Falta configurar o Supabase no ficheiro .env.</p>}
+        </form>
+      </main>
+      <Painel />
     </div>
+  );
+}
+
+function saudacao() {
+  var h = new Date().getHours();
+  if (h >= 5 && h < 12) return "Bom dia";
+  return h >= 12 && h < 20 ? "Boa tarde" : "Boa noite";
+}
+
+var BARRAS = [34, 52, 41, 68, 47, 84, 58, 73, 45, 62, 38, 55];
+
+/** Relógio, semana e barras: o ar da app antes de entrar. */
+function Painel() {
+  var nowS = useState(function() { return new Date(); });
+  var now = nowS[0], setNow = nowS[1];
+  useEffect(function() {
+    var id = setInterval(function() { setNow(new Date()); }, 10000);
+    return function() { clearInterval(id); };
+  }, [setNow]);
+  var segunda = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7);
+  return (
+    <aside className="ag-aside" aria-hidden="true">
+      <div>
+        <p className="ag-clock">{now.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}</p>
+        <p className="ag-date">{now.toLocaleDateString("pt-PT", { weekday: "long", day: "numeric", month: "long" })}</p>
+      </div>
+      <div className="ag-bars">{BARRAS.map(function(h, i) { return <i key={i} className={i === 5 ? "is-on" : ""} style={{ height: h + "%", animationDelay: i * 45 + "ms" }} />; })}</div>
+      <div className="ag-week">
+        {["seg", "ter", "qua", "qui", "sex", "sáb", "dom"].map(function(d, i) {
+          var dia = new Date(segunda.getFullYear(), segunda.getMonth(), segunda.getDate() + i);
+          return <p key={d} className={dia.getDate() === now.getDate() ? "is-on" : ""}>{d}<b>{dia.getDate()}</b></p>;
+        })}
+      </div>
+    </aside>
   );
 }
 
@@ -173,42 +190,39 @@ function erroLogin(msg, seg) {
 }
 
 var AUTH_CSS = [
-  ".ag-aside{position:relative;z-index:1;isolation:isolate;width:min(42vw,420px);flex-shrink:0;display:flex;flex-direction:column;justify-content:flex-end;",
-  "margin:16px;padding:48px 36px 56px;border:1px solid var(--line);border-radius:36px;background:rgba(255,255,255,.1);",
-  "overflow:hidden}",
-  ".ag-aside::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;",
-  "background:var(--card);",
-  "-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}",
-  ".ag-aside > *{position:relative;z-index:2}",
-  ".ag-aside-k{margin:0 0 16px;font-family:var(--font);font-size:12px;color:rgba(255,255,255,.45)}",
-  ".ag-aside-t{margin:0;font-family:var(--font);font-size:clamp(40px,5vw,64px);font-weight:500;line-height:.9;color:#fff}",
-  ".ag-aside-d{margin:18px 0 0;max-width:28ch;font-size:15px;line-height:1.55;color:rgba(255,255,255,.65)}",
-  ".ag-form{position:relative;z-index:1;isolation:isolate;width:min(420px,100%);margin:auto 0 auto clamp(28px,6vw,80px);",
-  "padding:40px 28px 48px;border-radius:32px;background:rgba(255,255,255,.1);",
-  "border:1px solid var(--line);",
-  "animation:appearUp var(--dur-slow) var(--ease) both;overflow:hidden}",
-  ".ag-form::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;",
-  "background:var(--card);",
-  "-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}",
-  ".ag-form > *{position:relative;z-index:2}",
-  ".ag-kicker{font-family:var(--font);font-size:12px;",
-  "color:var(--mc);margin:0 0 28px}",
-  ".ag-title{font-family:var(--font);font-size:clamp(36px,6vw,52px);margin:0 0 12px;",
-  "font-weight:500;line-height:.95;color:#fff}",
-  ".ag-lead{font-size:15px;color:rgba(255,255,255,.65);line-height:1.65;margin:0 0 40px;max-width:34ch}",
-  ".ag-why{margin:-24px 0 28px;padding:12px 14px;border-radius:16px;background:rgba(255,190,90,.1);color:rgba(255,255,255,.78);font-size:13px;line-height:1.55}",
-  ".ag-why strong{color:#fff;font-weight:500}",
-  ".ag-field{display:block;margin:0 0 22px}",
-  ".ag-field span{display:block;font-family:var(--font);font-size:12px;",
-  "color:rgba(255,255,255,.45);margin-bottom:8px}",
-  ".ag-field input{width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid var(--line);",
-  "background:rgba(255,255,255,0.1);color:#fff;outline:none;font-size:16px;font-family:inherit;border-radius:16px}",
-  ".ag-field input:focus{background:rgba(255,255,255,0.14)}",
-  ".ag-go{display:inline-flex;align-items:center;gap:8px;margin-top:12px;padding:11px 22px;background:rgba(255,255,255,.14);border:1px solid var(--line);border-radius:999px;color:#fff;font-family:var(--font);font-size:14px;",
-  "font-weight:400;cursor:pointer;transition:background var(--dur) var(--ease)}",
-  ".ag-go:hover{background:rgba(255,255,255,.2)}",
-  ".ag-switch{display:block;margin-top:28px;background:none;border:none;color:rgba(255,255,255,.4);font-size:13px;",
-  "cursor:pointer;font-family:inherit;padding:8px 12px}",
-  ".ag-switch:hover{color:#fff}",
-  "@media(max-width:1199px){.ag-wrap{justify-content:center}.ag-aside{display:none}.ag-form{align-self:center;flex:0 0 auto;margin:16px;width:min(420px,calc(100% - 32px));height:auto;padding:32px 20px 48px;border-radius:28px}}",
+  ".ag-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);min-height:100dvh;color:var(--text);font-family:var(--font)}",
+  ".ag-main{display:flex;flex-direction:column;padding:34px 40px 40px}",
+  ".ag-brand{display:flex;align-items:center;gap:11px;font-size:20px}",
+  ".ag-form{width:min(380px,100%);margin:auto;padding:32px 0;animation:appearUp var(--dur-slow) var(--ease) both}",
+  ".ag-form h1{font-size:clamp(36px,3.4vw,46px);font-weight:350;letter-spacing:-.035em;line-height:1.1}",
+  ".ag-lead{margin:10px 0 30px;font-size:16px;line-height:1.5;color:var(--muted)}",
+  ".ag-in{width:100%}",
+  "#root .ag-in{min-height:50px;font-size:16px}",
+  ".ag-pass{position:relative;display:block}",
+  ".ag-pass .ag-in{padding-right:54px}",
+  ".ag-pass .ui-x{position:absolute;top:7px;right:7px}",
+  ".ag-pass .ui-x.is-on{color:#dea0fa}",
+  ".ag-msg{margin-top:16px;padding:12px 15px;border-radius:var(--radius-md);background:rgba(255,255,255,.06);font-size:14.5px;line-height:1.5;color:var(--muted)}",
+  ".ag-msg b{font-weight:450;color:var(--text)}",
+  ".ag-msg.is-warn{background:rgba(240,183,94,.11);color:#e6c48f}",
+  ".ag-msg.is-neg{background:rgba(242,119,138,.12);color:#f5a0ae}",
+  ".ag-msg.is-pos{background:rgba(95,208,138,.12);color:#8fdcae}",
+  ".ag-lead+.ag-msg{margin:-10px 0 20px}",
+  "#root .ag-go{width:100%;min-height:52px;margin-top:26px;font-size:16.5px}",
+  ".ag-switch{display:block;width:100%;min-height:44px;margin-top:10px;border:none;background:none;color:var(--muted);font-size:15px;cursor:pointer}",
+  ".ag-switch:hover{color:var(--text)}",
+  ".ag-aside{display:flex;flex-direction:column;justify-content:space-between;gap:32px;margin:16px 16px 16px 0;padding:44px;border:1px solid var(--line);border-radius:32px;background:radial-gradient(90% 70% at 78% 100%,rgba(215,139,247,.17),transparent 70%),var(--card);overflow:hidden}",
+  ".ag-clock{font-size:clamp(84px,10.5vw,158px);font-weight:250;letter-spacing:-.06em;line-height:.95;font-variant-numeric:tabular-nums}",
+  ".ag-date{margin-top:14px;font-size:20px;font-weight:350;color:var(--muted)}",
+  ".ag-bars{display:flex;flex:1;align-items:flex-end;justify-content:space-between;max-height:300px;min-height:120px}",
+  ".ag-bars i{width:16px;border-radius:99px;background:linear-gradient(180deg,#a568c0 0%,rgba(120,72,142,.75) 45%,rgba(90,56,106,.12) 100%);transform-origin:bottom;animation:agBar .7s var(--ease) both}",
+  ".ag-bars i.is-on{width:26px;background:linear-gradient(180deg,#eebcff 0%,#d78bf7 32%,#9c5bb9 78%,#c982e8 100%)}",
+  "@keyframes agBar{from{transform:scaleY(.1);opacity:0}}",
+  ".ag-week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}",
+  ".ag-week p{display:flex;flex-direction:column;align-items:center;gap:5px;padding:12px 0;border-radius:16px;font-size:13.5px;color:var(--muted)}",
+  ".ag-week b{font-size:19px;font-weight:400;color:var(--text)}",
+  ".ag-week .is-on{background:var(--lime);color:var(--on-lime)}",
+  ".ag-week .is-on b{color:inherit}",
+  "@media(max-width:1023px){.ag-wrap{grid-template-columns:minmax(0,1fr)}.ag-aside{display:none}}",
+  "@media(max-width:719px){.ag-main{padding:max(24px,env(safe-area-inset-top)) 22px 28px}.ag-form{padding:24px 0}}",
 ].join("");

@@ -124,7 +124,7 @@ export default function Vinted() {
         </header>
 
         <main className="ui-page-body">
-          {ponte.loading ? <PageLoader accent={VINTED_ACCENT} /> : null}
+          {ponte.loading ? <PageLoader /> : null}
           {!ponte.loading && ponte.erro ? <p className="vin-note">{ponte.erro}</p> : null}
           {ponte.aviso ? <p className="vin-note" role="status">{ponte.aviso}</p> : null}
           {ponte.ultimoErro ? <p className="vin-note err" role="alert">{ponte.ultimoErro}</p> : null}

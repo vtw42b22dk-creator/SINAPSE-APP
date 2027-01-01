@@ -1,4 +1,5 @@
 /* eslint-disable react-refresh/only-export-components, no-unused-vars, no-empty */
+import Mark from "./Mark";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext";
@@ -39,16 +40,6 @@ var COLLAPSE_KEY = "sinapse-shell-collapsed-v1";
 
 function loadCollapsed() {
   try { return localStorage.getItem(COLLAPSE_KEY) === "1"; } catch (e) { return false; }
-}
-
-export function Mark(props) {
-  var size = props.size || 24;
-  return (
-    <svg className="sh-mark" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M11 3.1v17.8A9 9 0 0 1 11 3.1Z" fill="#F3F3F5" />
-      <path d="M13 3.1a9 9 0 0 1 0 17.8V3.1Z" fill="#B9DC3C" />
-    </svg>
-  );
 }
 
 function PanelIcon() {

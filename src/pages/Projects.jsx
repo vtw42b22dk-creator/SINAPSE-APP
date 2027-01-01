@@ -406,7 +406,7 @@ export default function Projects() {
   if (!loaded) {
     return (
       <div className="pl-screen">
-        <PageLoader accent={ACCENT} label="Projetos" />
+        <PageLoader label="Projetos" />
       </div>
     );
   }
