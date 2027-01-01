@@ -27,7 +27,7 @@ export var MOBILE_GLOBAL_CSS = [
   "[data-scrollable]{-webkit-overflow-scrolling:touch}",
   "input,select,textarea{font-size:16px!important}",
   ".shell-stage>*,.mod-main,.ch-root,.tk-page,.nt-root,.vin-root,.wl-page,.fs-root,.pj-page,.pw,.hub-scroll,.qa-page,.br{min-width:0;max-width:100%}",
-  ".ch-head,.tk-head,.pj-top,.pw-head,.wl-head,.nt-head,.gn-header,.fin-head,.vin-inner{max-width:100%;box-sizing:border-box}",
+  ".ch-head,.tk-head,.pj-top,.pw-head,.wl-head,.nt-head,.fin-head,.vin-inner{max-width:100%;box-sizing:border-box}",
   "}",
   "@media(pointer:coarse){",
   "button,a,[role='button']{touch-action:manipulation}",

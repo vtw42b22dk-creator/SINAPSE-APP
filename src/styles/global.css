@@ -251,7 +251,7 @@ input[type="range"] {
   font-family: var(--font);
 }
 
-#root :is(.tk-head, .pj-top, .pw-head, .wl-head, .gn-header, .nt-head, .ch-head, .fin-head, .fs-head) {
+#root :is(.tk-head, .pj-top, .pw-head, .wl-head, .nt-head, .ch-head, .fin-head, .fs-head) {
   position: relative;
   padding: 24px 32px 18px;
   background: transparent;
@@ -516,7 +516,7 @@ input[type="range"] {
 }
 
 /* ── Modais, folhas e menus ─────────────────────────────── */
-#root :is(.pj-modal, .fx-modal, .cal-event-popup-panel, .ch-sheet, .nt-menu) {
+#root :is(.pj-modal, .fx-modal, .cal-event-popup-panel, .ch-sheet) {
   background: var(--pop);
   border: 1px solid var(--line-2);
   border-radius: var(--radius-xl);
@@ -657,7 +657,7 @@ input[type="range"] {
     .pj-new, .tk-new-btn, .tk-save, .ch-save, .ag-go, .wl-submit, .is-primary
   ) { min-height: 42px; }
 
-  #root :is(.tk-head, .pj-top, .wl-head, .gn-header, .nt-head, .ch-head, .fs-head) {
+  #root :is(.tk-head, .pj-top, .wl-head, .nt-head, .ch-head, .fs-head) {
     padding: calc(env(safe-area-inset-top) + 20px) 22px 16px;
   }
 
@@ -676,7 +676,6 @@ input[type="range"] {
     height: 44px;
   }
 
-  #root .nt-tools { flex-wrap: wrap; align-items: stretch; }
 }
 
 @media (max-width: 1199px) {
@@ -686,7 +685,7 @@ input[type="range"] {
 
 @media (max-width: 719px) {
   .ui-head,
-  #root :is(.tk-head, .pj-top, .wl-head, .gn-header, .nt-head, .ch-head, .fs-head) {
+  #root :is(.tk-head, .pj-top, .wl-head, .nt-head, .ch-head, .fs-head) {
     padding: calc(env(safe-area-inset-top) + 18px) 14px 14px;
   }
   .ui-page-body { padding: 0 14px 24px; }
@@ -710,7 +709,4 @@ input[type="range"] {
     font-size: 25px;
   }
 
-  #root .nt-tools { flex-direction: column; }
-
-  #root :is(.nt-search, .nt-new) { width: 100%; flex: 1 1 auto; }
 }
