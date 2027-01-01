@@ -222,7 +222,7 @@ export function ProjectInvestments(props) {
         <Stat label="Injetado" value={fmtEuro(totals.injected)} />
         <Stat label="Retorno" value={fmtEuro(totals.returned)} />
         <Stat label="Saldo" value={fmtEuro(totals.net)} tone={sign(totals.net)} />
-        <Stat label="ROI" value={(totals.roi >= 0 ? "+" : "") + totals.roi.toFixed(1) + "%"} tone={sign(totals.roi)} />
+        <Stat label="ROI" value={(totals.roi >= 0 ? "+" : "") + totals.roi.toFixed(1).replace(".", ",") + "%"} tone={sign(totals.roi)} />
       </div>
 
       <div className="pm-duo">

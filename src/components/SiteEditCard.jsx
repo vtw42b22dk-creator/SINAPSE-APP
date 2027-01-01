@@ -7,34 +7,35 @@ import {
 var CSS = [
   ".se-card{width:100%;box-sizing:border-box;padding:16px;border-radius:20px;background:var(--pop);border:1px solid var(--line-2);box-shadow:var(--shadow-pop);color:var(--text);font-family:var(--font);font-size:13.5px;line-height:1.5}",
   ".se-top{display:flex;align-items:center;gap:8px;margin:0 0 8px}",
-  ".se-k{font-size:12px;color:rgba(255,255,255,.5)}",
+  ".se-k{font-size:12px;color:var(--muted)}",
   ".se-dot{width:8px;height:8px;border-radius:50%;background:var(--mc);flex-shrink:0}",
   ".se-dot.is-busy{animation:sePulse 1.3s ease-in-out infinite}",
-  ".se-dot.is-bad{background:#F2778A}",
+  ".se-dot.is-bad{background:var(--neg)}",
   "@keyframes sePulse{0%,100%{opacity:.35}50%{opacity:1}}",
-  ".se-t{margin:0 0 8px;font-size:14px;color:#F3F3F5}",
-  ".se-p{margin:0 0 10px;color:rgba(255,255,255,.72)}",
-  ".se-p a{color:#5FD08A}",
-  ".se-area{width:100%;box-sizing:border-box;min-height:64px;resize:vertical;padding:9px 10px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.07);color:#F3F3F5;font:inherit;outline:none;margin:0 0 10px}",
-  ".se-in{width:100%;box-sizing:border-box;padding:9px 10px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.07);color:#F3F3F5;font:inherit;outline:none}",
+  ".se-t{margin:0 0 8px;font-size:16px;color:var(--text)}",
+  ".se-time{margin-left:6px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}",
+  ".se-p{margin:0 0 10px;color:var(--muted)}",
+  ".se-p a,.se-note a{color:var(--mc)}",
+  ".se-area{width:100%;box-sizing:border-box;min-height:64px;resize:vertical;padding:9px 10px;border-radius:12px;border:1px solid var(--line-2);background:var(--inset);color:var(--text);font:inherit;outline:none;margin:0 0 10px}",
+  ".se-in{width:100%;box-sizing:border-box;padding:9px 10px;border-radius:12px;border:1px solid var(--line-2);background:var(--inset);color:var(--text);font:inherit;outline:none}",
   ".se-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}",
   ".se-btn{border:none;border-radius:10px;min-height:38px;padding:0 14px;cursor:pointer;font-size:13.5px;background:var(--lime);color:var(--on-lime)}",
-  ".se-btn.is-soft{background:rgba(255,255,255,.1);color:#F3F3F5}",
+  ".se-btn.is-soft{background:rgba(255,255,255,.07);color:var(--text)}",
   ".se-btn.is-go{background:var(--lime);color:var(--on-lime)}",
   ".se-btn:disabled{opacity:.5;cursor:default}",
-  ".se-link{color:#5FD08A;font-size:12px;text-decoration:none;margin-left:auto}",
+  ".se-link{color:var(--mc);font-size:12.5px;text-decoration:none;margin-left:auto}",
   ".se-files{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:4px}",
   ".se-file{display:flex;gap:8px;font-family:ui-monospace,Menlo,monospace;font-size:12.5px;color:rgba(255,255,255,.78)}",
-  ".se-file b{font-weight:400;color:#5FD08A}",
-  ".se-file i{font-style:normal;color:#F2778A}",
-  ".se-diff{margin:0 0 10px;padding:10px;border-radius:12px;background:rgba(0,0,0,.35);font-family:ui-monospace,Menlo,monospace;font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;max-height:260px;overflow:auto}",
-  ".se-diff .is-add{color:#5FD08A}",
-  ".se-diff .is-del{color:#F2778A}",
+  ".se-file b{font-weight:400;color:var(--pos)}",
+  ".se-file i{font-style:normal;color:var(--neg)}",
+  ".se-diff{margin:0 0 10px;padding:10px;border-radius:12px;background:var(--inset);font-family:ui-monospace,Menlo,monospace;font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;max-height:260px;overflow:auto}",
+  ".se-diff .is-add{color:var(--pos)}",
+  ".se-diff .is-del{color:var(--neg)}",
   ".se-diff .is-at{color:rgba(255,255,255,.4)}",
   ".se-bar{height:3px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;margin:0 0 10px}",
   ".se-bar span{display:block;height:100%;width:35%;background:var(--mc);border-radius:3px;animation:seSlide 1.6s ease-in-out infinite}",
   "@keyframes seSlide{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}",
-  ".se-note{margin:8px 0 0;font-size:12.5px;color:rgba(255,255,255,.5)}",
+  ".se-note{margin:8px 0 0;font-size:12.5px;color:var(--muted)}",
 ].join("\n");
 
 function clock(ms) {
@@ -153,7 +154,7 @@ export default function SiteEditCard(props) {
   } else if (job.stage === "a-preparar") {
     body = (
       <>
-        <p className="se-t">{undo ? "A preparar para desfazer" : "A preparar a alteração"} · {clock(now - (job.started || job.at))}</p>
+        <p className="se-t">{undo ? "A preparar para desfazer" : "A preparar a alteração"} <span className="se-time">{clock(now - (job.started || job.at))}</span></p>
         <div className="se-bar"><span /></div>
         <p className="se-p">«{bare(job.pedido)}». O GitHub está a escrever o código, a fazer o build e a testar. Costuma levar 2 a 5 minutos. Podes continuar a usar o site.</p>
         <div className="se-row">
@@ -183,7 +184,7 @@ export default function SiteEditCard(props) {
   } else if (job.stage === "a-publicar") {
     body = (
       <>
-        <p className="se-t">A publicar · {clock(now - (job.publishing || job.at))}</p>
+        <p className="se-t">A publicar <span className="se-time">{clock(now - (job.publishing || job.at))}</span></p>
         <div className="se-bar"><span /></div>
         <p className="se-p">{job.summary} O GitHub Pages está a atualizar o site.</p>
       </>
@@ -219,7 +220,7 @@ export default function SiteEditCard(props) {
       <style>{CSS}</style>
       <div className="se-top">
         <span className={dot} aria-hidden="true" />
-        <span className="se-k">Sina · site</span>
+        <span className="se-k">Alterar o site</span>
       </div>
       {body}
     </section>

@@ -848,18 +848,12 @@ export function stockThisWeek(data, now) {
   };
 }
 
+/** Segunda-feira da semana, em AAAA-MM-DD. */
 function weekKeyFromDate(dateStr) {
-  try {
-    var dt = new Date(dateStr + "T12:00:00");
-    if (isNaN(dt.getTime())) return "Outros";
-    var jan1 = new Date(dt.getFullYear(), 0, 1);
-    var days = Math.floor((dt - jan1) / 86400000);
-    var week = Math.floor((days + jan1.getDay()) / 7);
-    var ww = week < 10 ? "0" + week : String(week);
-    return "Sem " + ww + "/" + dt.getFullYear();
-  } catch (e) {
-    return "Outros";
-  }
+  var dt = new Date(dateStr + "T12:00:00");
+  if (isNaN(dt.getTime())) return "";
+  dt.setDate(dt.getDate() - (dt.getDay() + 6) % 7);
+  return dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
 }
 
 export function stockWeeklySeries(data) {
@@ -875,17 +869,10 @@ export function stockWeeklySeries(data) {
     comprasPorSemana[ck] = (comprasPorSemana[ck] || 0) + 1;
   });
   var semanas = Object.keys(lucroPorSemana).concat(Object.keys(comprasPorSemana)).filter(function(v, i, a) { return a.indexOf(v) === i; });
-  semanas.sort(function(a, b) {
-    function parts(s) {
-      var m = String(s).match(/(\d+)\s*\/\s*(\d+)/);
-      return m ? [Number(m[2]), Number(m[1])] : [0, 0];
-    }
-    var pa = parts(a), pb = parts(b);
-    return pa[0] !== pb[0] ? pa[0] - pb[0] : pa[1] - pb[1];
-  });
-  if (!semanas.length) semanas = ["Semana Atual"];
+  semanas.sort();
+  if (!semanas.length) semanas = [weekKeyFromDate(todayKey())];
   return {
-    labels: semanas,
+    labels: semanas.map(function(s) { return s ? s.slice(8) + "/" + s.slice(5, 7) : "Sem data"; }),
     lucros: semanas.map(function(s) { return lucroPorSemana[s] || 0; }),
     compras: semanas.map(function(s) { return comprasPorSemana[s] || 0; }),
   };

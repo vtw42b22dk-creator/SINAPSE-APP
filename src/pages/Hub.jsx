@@ -402,7 +402,7 @@ async function loadSnapshot(pull) {
     resaleId = projects[0].id;
     resalePath = "/projects/" + projects[0].id;
   }
-  if (stockData) lucro = projectModuleStore.stockStats(stockData).lucroTotal;
+  if (stockData && stockData.items && stockData.items.length) lucro = projectModuleStore.stockStats(stockData).lucroTotal;
 
   var focusDaily = {}, spentDaily = {};
   metrics.forEach(function(m) { focusDaily[m.day_key] = (focusDaily[m.day_key] || 0) + (Number(m.minutes) || 0); });

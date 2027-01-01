@@ -14,7 +14,9 @@ import { vaultReady } from "../lib/keyVault";
 import { askSiteChange, askSiteUndo, cancelSite, confirmSite, githubToken, onSiteJob, siteJob } from "../lib/siteEdit";
 import { siteAnswer } from "../lib/siteChanges";
 import SiteEditCard from "./SiteEditCard";
+import Segmented from "./Segmented";
 import VoiceBars from "./VoiceBars";
+import { CloseIcon } from "./icons";
 import { onSinaOpen } from "../lib/sinaEvents";
 
 var BRIDGE = "http://127.0.0.1:47321/voz?take=1";
@@ -41,10 +43,11 @@ function captureMime() {
 }
 
 var CSS = [
-  ".vx-anchor{position:fixed;z-index:130;left:50%;bottom:24px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;width:min(440px,calc(100vw - 28px));pointer-events:none}",
-  ".vx-anchor>*{pointer-events:auto}",
+  ".vx-anchor{position:fixed;z-index:130;left:50%;bottom:24px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;width:min(440px,calc(100vw - 28px));max-height:calc(100dvh - 48px);pointer-events:none}",
+  ".vx-anchor>*{pointer-events:auto;flex-shrink:0}",
+  ".vx-anchor:has(.vx-sheet){width:min(520px,calc(100vw - 20px))}",
   "@media(min-width:1200px){.vx-anchor:not(:has(.vx-sheet,.vx-plan)){left:auto;right:28px;transform:none;width:360px}}",
-  "@media(max-width:1199px){.vx-anchor{bottom:calc(108px + env(safe-area-inset-bottom));width:min(440px,calc(100vw - 20px))}.vx-sheet,.vx-plan{max-height:min(52vh,480px)}}",
+  "@media(max-width:1199px){.vx-anchor{bottom:calc(108px + env(safe-area-inset-bottom));width:min(440px,calc(100vw - 20px));max-height:calc(100dvh - 120px - env(safe-area-inset-bottom) - env(safe-area-inset-top))}.vx-plan{max-height:min(52vh,480px)}}",
   "@media(max-width:719px){.vx-anchor:not(:has(.vx-sheet,.vx-plan)){top:calc(env(safe-area-inset-top) + 10px);bottom:auto}}",
   ".vx-toasts{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%}",
   ".vx-toast{display:flex;align-items:flex-start;gap:10px;margin:0;padding:11px 16px;border-radius:14px;background:var(--pop);border:1px solid var(--line-2);box-shadow:var(--shadow-pop);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.4;animation:appearUp var(--dur-slow) var(--ease) both}",
@@ -81,7 +84,46 @@ var CSS = [
   ".vx-plan-no{border:1px solid var(--line-2);border-radius:10px;min-height:40px;padding:0 14px;background:transparent;color:var(--text);font-size:14px;cursor:pointer}",
   ".vx-plan-hint{margin:8px 2px 0;font-size:12.5px;color:#A2A2AB;line-height:1.4}",
   ".vx-wave{flex:1;min-width:0;height:28px;display:block}",
-  ".vx-words{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}",
+  ".vx-sheet{display:flex;flex-direction:column;flex:0 1 auto;min-height:220px;height:min(72vh,580px);width:100%;box-sizing:border-box;overflow:hidden;border-radius:22px;background:var(--pop);border:1px solid var(--line-2);box-shadow:var(--shadow-pop);color:var(--text);font-family:var(--font);animation:appearUp var(--dur-slow) var(--ease) both}",
+  ".vx-sheet-top{flex:none;padding:14px 16px 14px 20px;border-bottom:1px solid var(--line)}",
+  ".vx-sheet-hd{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px}",
+  ".vx-sheet h2{margin:0;font-size:20px;font-weight:450}",
+  ".vx-sheet .ui-seg{display:flex;margin-right:4px}.vx-sheet .ui-seg button{flex:1}",
+  ".vx-sheet-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px 20px 20px}",
+  ".vx-sheet-body>:first-child{margin-top:0}.vx-sheet-body>:last-child{margin-bottom:0}",
+  ".vx-sheet a{color:var(--mc)}",
+  ".vx-note{margin:0 0 16px;color:var(--muted);font-size:13px;line-height:1.5}",
+  ".vx-rows{list-style:none;margin:0 0 14px;padding:0}",
+  ".vx-rows li{padding:10px 0;border-bottom:1px solid var(--line)}",
+  ".vx-rows b{display:block;font-size:14px;font-weight:450;line-height:1.4}",
+  ".vx-rows span{display:block;margin-top:2px;font-size:13px;line-height:1.4;color:var(--muted)}",
+  ".vx-sheet h3{margin:0 0 4px;font-size:16px;font-weight:450}.vx-find{width:100%;margin:0 0 6px}",
+  ".vx-sheet .ui-in{box-sizing:border-box;min-height:40px;padding:9px 12px;border-radius:10px;border:1px solid var(--line-2);background:var(--inset);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.45;outline:none}",
+  ".vx-sheet .ui-in:focus{border-color:color-mix(in srgb,var(--mc) 70%,transparent)}",
+  ".vx-group{border-bottom:1px solid var(--line)}",
+  ".vx-group summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;cursor:pointer;list-style:none;font-size:14px}",
+  ".vx-group summary::-webkit-details-marker{display:none}",
+  ".vx-group summary span{min-width:20px;text-align:right;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}",
+  ".vx-group[open] summary{color:var(--mc)}",
+  ".vx-group p{margin:0;padding:0 0 9px;font-size:13.5px;line-height:1.45;color:var(--muted)}",
+  ".vx-line{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;margin:0 0 10px;padding:0;border:none;background:none;color:var(--text);font-family:inherit;text-align:left;cursor:pointer}",
+  ".vx-line:disabled{cursor:default;opacity:.6}",
+  ".vx-line b{display:block;font-size:14.5px;font-weight:450}.vx-line small{display:block;margin-top:3px;font-size:13px;line-height:1.4;color:var(--muted)}",
+  ".vx-set{display:flex;align-items:center;gap:12px;margin:0 0 16px}",
+  ".vx-cap{margin:0 0 8px;font-size:13px;color:var(--muted)}.vx-set .vx-cap{margin:0;flex:none}",
+  ".vx-voices{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 10px}",
+  ".vx-voices button{min-height:36px;padding:0 13px;border:1px solid var(--line-2);background:transparent;color:var(--muted);border-radius:999px;cursor:pointer;font-family:var(--font);font-size:13px}",
+  ".vx-voices button:hover{color:var(--text)}",
+  ".vx-voices button.is-on{border-color:transparent;background:rgba(215,139,247,.16);color:#dea0fa}",
+  ".vx-do,.vx-fetch{min-height:40px;padding:0 16px;border-radius:10px;cursor:pointer;font-family:var(--font);font-size:14px;white-space:nowrap}",
+  ".vx-do{border:none;background:var(--lime);color:var(--on-lime);font-weight:500}.vx-do:hover{background:#c8ea4e}",
+  ".vx-fetch{border:1px solid var(--line-2);background:rgba(255,255,255,.04);color:var(--text)}.vx-fetch:hover{background:rgba(255,255,255,.08)}",
+  ".vx-sheet-body form,.vx-sheet-body>.vx-fetch{margin:0 0 18px}",
+  ".vx-duo{display:flex;gap:8px}.vx-duo .ui-in{flex:1;min-width:0}",
+  ".vx-swap{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}.vx-swap label{display:grid;gap:6px;min-width:0;font-size:13px;color:var(--muted)}.vx-swap .ui-in{width:100%}",
+  ".vx-site .ui-in{width:100%;resize:vertical}.vx-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}",
+  ".vx-words{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}",
+  "@media(max-width:719px){.vx-swap{grid-template-columns:1fr 1fr}.vx-swap .vx-do{grid-column:1/-1}.vx-do,.vx-fetch{min-height:46px}.vx-voices button{min-height:42px}}",
   ".vx-word{display:inline-flex;align-items:center;gap:6px;padding:5px 6px 5px 10px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);font-size:12.5px}",
   ".vx-word button{appearance:none;border:none;background:rgba(255,255,255,.1);color:#F3F3F5;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:12px;line-height:20px;padding:0}",
   ".vx-word button:hover{background:rgba(242,119,138,.45)}",
@@ -101,48 +143,44 @@ var CSS = [
   ".vx-btn:hover{background:rgba(255,255,255,.16)}",
   ".vx-mic{display:flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:50%;border:none;cursor:pointer;background:var(--lime);color:var(--on-lime);flex:0 0 auto}",
   ".vx-pill.is-on .vx-mic{background:var(--mc);color:#1d0f24}",
-  ".vx-sheet{width:100%;box-sizing:border-box;max-height:min(66vh,580px);overflow:auto;padding:20px 20px 10px;border-radius:20px;background:var(--pop);border:1px solid var(--line-2);box-shadow:var(--shadow-pop);color:var(--text);font-family:var(--font)}",
-  ".vx-sheet h2{margin:0 0 6px;font-size:20px;font-weight:450}",
-  ".vx-sheet p{margin:0 0 12px;color:rgba(243,243,245,.72);font-size:12.5px;line-height:1.45}",
-  ".vx-sheet a{color:#F3F3F5}",
-  ".vx-group{margin:0 0 12px}",
-  ".vx-group h3{margin:0 0 6px;font-size:13px;font-weight:500;color:var(--mc)}",
-  ".vx-ex{margin:0 0 4px;font-size:13px;line-height:1.4}",
   ".vx-key{display:flex;gap:8px;width:100%;padding:10px;border-radius:14px;background:var(--pop);border:1px solid var(--line-2)}",
   ".vx-heard{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;padding:8px 8px 8px 14px;border-radius:18px;background:var(--pop);border:1px solid var(--line-2);box-shadow:var(--shadow-pop);color:#F3F3F5;font-family:var(--font);font-size:12.5px}",
   ".vx-heard-k{flex-shrink:0;font-size:12.5px;color:var(--faint)}",
   ".vx-heard-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:rgba(255,255,255,.82)}",
-  ".vx-heard-go{flex-shrink:0;border:none;background:rgba(95,208,138,.22);color:#5FD08A;border-radius:999px;padding:6px 11px;cursor:pointer;font-family:inherit;font-size:12px}",
-  ".vx-heard-go:hover{background:rgba(95,208,138,.36)}",
+  ".vx-heard-go{flex-shrink:0;border:none;background:rgba(255,255,255,.08);color:var(--text);border-radius:999px;padding:7px 13px;cursor:pointer;font-family:inherit;font-size:12px}",
+  ".vx-heard-go:hover{background:rgba(255,255,255,.14)}",
   ".vx-heard-x{flex-shrink:0;border:none;background:transparent;color:rgba(255,255,255,.5);width:24px;height:24px;border-radius:50%;cursor:pointer;font-size:15px;line-height:24px;padding:0}",
   ".vx-fix{flex-direction:column;align-items:stretch;box-sizing:border-box}",
   ".vx-fix-k{margin:0 2px;font-size:12.5px;color:rgba(255,255,255,.55);font-family:var(--font)}",
   ".vx-fix input{padding:9px 10px;border-radius:12px;background:rgba(255,255,255,.08)}",
   ".vx-fix-acts{display:flex;flex-wrap:wrap;gap:6px}",
   ".vx-key button.vx-fix-soft{background:rgba(255,255,255,.08);color:var(--text)}",
-  ".vx-addword{align-items:center;box-sizing:border-box;margin:0 0 12px}",
-  ".vx-addword input{padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.07)}",
-  ".vx-addword span{color:rgba(255,255,255,.4);font-size:12px}",
-  ".vx-siteask{box-sizing:border-box;margin:0 0 6px}",
-  ".vx-siteask input{padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.07)}",
-  ".vx-site-note{font-size:12px;color:rgba(255,255,255,.55)}",
-  ".vx-linkbtn{border:none;background:none;padding:0;color:#5FD08A;font:inherit;text-decoration:underline;cursor:pointer}",
   ".vx-key input{flex:1;min-width:0;border:none;background:transparent;color:#F3F3F5;font-family:var(--font);font-size:13px;outline:none}",
   ".vx-key button{border:none;background:var(--lime);color:var(--on-lime);border-radius:10px;padding:9px 14px;cursor:pointer;font-size:13px}",
-  ".vx-voices{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}",
-  ".vx-voices button{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#F3F3F5;border-radius:999px;padding:7px 11px;cursor:pointer;font-family:var(--font);font-size:12.5px}",
-  ".vx-voices button.is-on{background:#F3F3F5;color:#17181A;border-color:#F3F3F5}",
-  ".vx-cap{margin:8px 0 6px;font-size:13px;color:var(--muted)}",
-  ".vx-fetch{border:1px solid rgba(255,255,255,.16);background:transparent;color:#F3F3F5;border-radius:999px;padding:7px 12px;cursor:pointer;font-family:var(--font);font-size:12.5px;margin:0 0 12px}",
-  ".vx-eleven{display:flex;flex-direction:column;gap:8px;margin:0 0 12px}",
-  ".vx-set{display:flex;align-items:center;gap:12px;margin:0 0 12px}",
-  ".vx-set .vx-cap{margin:0;flex:0 0 auto}",
   ".vx-range{flex:1;min-width:0;accent-color:var(--lime);cursor:pointer}",
   ".vx-val{flex:0 0 auto;min-width:44px;text-align:right;font-size:12.5px;font-variant-numeric:tabular-nums}",
-  ".vx-switch{margin-left:auto;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#F3F3F5;border-radius:999px;padding:7px 12px;cursor:pointer;font-family:var(--font);font-size:12.5px}",
-  ".vx-switch.is-on{background:var(--lime);border-color:var(--lime);color:var(--on-lime)}",
-  ".vx-switch:disabled{cursor:default;opacity:.6}",
 ].join("");
+
+var SINA_TABS = [
+  { id: "comandos", label: "Comandos" }, { id: "voz", label: "Voz" }, { id: "palavras", label: "Palavras" }, { id: "site", label: "Site" },
+];
+
+var SINA_BASICS = [
+  ["Sina, o que tenho a seguir?", "Diz o próximo evento"],
+  ["Bom dia", "As horas, o que vem a seguir e as tarefas de hoje"],
+  ["O que tenho esta semana?", "Abre o relatório e explica-o"],
+  ["Vamos organizar o dia", "Despejas tudo e ela monta uma lista para confirmares"],
+  ["Lembra-me às 18h de ligar ao banco", "Avisa em voz alta, com o site aberto"],
+  ["Desliga os avisos", "Deixa de avisar dez minutos antes dos eventos"],
+  ["Volta atrás", "Anula o último pedido"],
+  ["Continua a falar comigo", "Fica à escuta até dizeres «pára»"],
+  ["Fala mais depressa", "Também «mais devagar» e «velocidade normal»"],
+  ["0sina", "Escrito no teclado, liga o microfone e volta a escrever para enviar. Esc cancela"],
+];
+
+function plain(value) {
+  return String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+}
 
 function Speech() {
   return window.SpeechRecognition || window.webkitSpeechRecognition || null;
@@ -158,6 +196,10 @@ export default function VoiceCommand() {
   var toasts = toastsS[0], setToasts = toastsS[1];
   var helpS = useState(false);
   var help = helpS[0], setHelp = helpS[1];
+  var tabS = useState("comandos");
+  var tab = tabS[0], setTab = tabS[1];
+  var cmdS = useState("");
+  var cmdQuery = cmdS[0], setCmdQuery = cmdS[1];
   var keyS = useState(false);
   var askKey = keyS[0], setAskKey = keyS[1];
   var draftKeyS = useState("");
@@ -1732,7 +1774,11 @@ export default function VoiceCommand() {
 
   var canWake = wakeSupported();
   var waking = wake && canWake && phase === "idle";
-  var groups = toolsByGroup();
+  var needle = plain(cmdQuery);
+  var groups = toolsByGroup().map(function(group) {
+    if (!needle || plain(group.name).indexOf(needle) >= 0) return group;
+    return { name: group.name, items: group.items.filter(function(item) { return plain(item.example).indexOf(needle) >= 0; }) };
+  }).filter(function(group) { return group.items.length; });
   var voiceLive = phase !== "idle" || plan.on || help || askKey || heardBar != null;
   var hint = phase === "think"
     ? "A interpretar…"
@@ -1785,7 +1831,7 @@ export default function VoiceCommand() {
                           <span className={"vx-chip k-" + item.tipo}>{PLAN_LABEL[item.tipo]}</span>
                           <span className="vx-plan-t">{item.titulo}</span>
                         </span>
-                        <span className="vx-plan-meta">{planMeta(item, planToday)}{item.detalhe ? " · " + item.detalhe : ""}</span>
+                        <span className="vx-plan-meta">{planMeta(item, planToday)}{item.detalhe ? ", " + item.detalhe : ""}</span>
                         {item.corrigido ? <span className="vx-plan-fix">Corrigi: {item.corrigido}</span> : null}
                       </span>
                     </li>
@@ -1811,176 +1857,195 @@ export default function VoiceCommand() {
           </div>
         ) : null}
         {help ? (
-          <div className="vx-sheet" role="dialog" aria-label="Comandos de voz">
-            <h2>Comandos de voz</h2>
-            <div className="vx-set">
-              <span className="vx-cap">Velocidade</span>
-              <input
-                className="vx-range"
-                type="range"
-                min={SPEED_MIN}
-                max={SPEED_MAX}
-                step={SPEED_STEP}
-                value={speed}
-                onChange={changeSpeed}
-                aria-label="Velocidade da voz"
-              />
-              <span className="vx-val">{speedLabel(speed)}</span>
-            </div>
-            <div className="vx-set">
-              <span className="vx-cap">Ligar ao dizer «Sina»</span>
-              <button
-                type="button"
-                className={"vx-switch" + (wake && canWake ? " is-on" : "")}
-                aria-pressed={wake && canWake}
-                disabled={!canWake}
-                onClick={toggleWake}
-              >{canWake ? (wake ? "Ligado" : "Desligado") : "Só no computador, com o Chrome"}</button>
-            </div>
-            <p>Com «Sina» ligado, diz «Sina» e o pedido, por exemplo «Sina, o que tenho a seguir?», sem escrever nada. Envia quando paras de falar. O microfone guarda uns segundos antes de ouvires «Sina», para não perder o início se já estiveres a falar. Só ouve no computador, com o site aberto e à vista. Enquanto está ligado, o Chrome mostra o microfone ativo e o que ouve passa pelo reconhecimento de voz do Google. «Desliga a Sina» desliga. Se ainda disseres Jarvis, também ouço. «Fala mais depressa», «mais devagar» ou «velocidade normal» mudam a velocidade.</p>
-            <p>Para organizar o dia, diz «Sina, vamos organizar o dia» e despeja tudo como te vier: mensagens a mandar, lembretes, coisas a fazer, um sonho ou uma ideia da noite. Ela junta tudo, corrige o que ouviu mal e mostra um menu: diz «sim» para criar, «só as tarefas», «tira a segunda», ou acrescenta e corrige à vontade. Carrega numa linha para a desmarcar. Se disseres várias coisas soltas de seguida, ela abre o menu sozinha. «Volta atrás» desfaz tudo o que o menu criou.</p>
-            <p>Ele sabe em que ecrã estás, se tens um foco a decorrer e o que vem a seguir, e usa isso para perceber melhor. Se ouvir mal uma palavra, diz «não é massagem, é mensagem», «quando digo Cloto quero dizer Clotilde» ou «corrige vinta para Vinted» e ele aprende: daí em diante troca sempre, no computador e no telemóvel, porque fica guardado na tua conta. Depois de cada pedido aparece por cima o que ele ouviu: «Corrigir» deixa-te emendar o texto, guarda as palavras trocadas e refaz o pedido. Também podes juntar palavras aqui em baixo.</p>
-            {learned.length ? (
-              <>
-                <p className="vx-cap">Palavras aprendidas</p>
-                <div className="vx-words" data-words>
-                  {learned.map(function(item) {
+          <div className="vx-sheet" role="dialog" aria-label="Sina">
+            <header className="vx-sheet-top">
+              <div className="vx-sheet-hd">
+                <h2>Sina</h2>
+                <button type="button" className="ui-x" aria-label="Fechar" onClick={function() { setHelp(false); }}><CloseIcon size={16} /></button>
+              </div>
+              <Segmented label="Secções da Sina" value={tab} options={SINA_TABS} onChange={setTab} />
+            </header>
+            <div className="vx-sheet-body" key={tab}>
+              {tab === "comandos" ? (
+                <>
+                  <input className="ui-in vx-find" type="search" placeholder="Procurar" aria-label="Procurar um comando" value={cmdQuery} onChange={function(event) { setCmdQuery(event.target.value); }} />
+                  {needle ? null : (
+                    <>
+                      <ul className="vx-rows">
+                        {SINA_BASICS.map(function(row) {
+                          return <li key={row[0]}><b>«{row[0]}»</b><span>{row[1]}</span></li>;
+                        })}
+                      </ul>
+                      <p className="vx-note">Podes pedir várias coisas na mesma frase e parar a meio para pensar. Se houver dúvida, ela pergunta antes de fazer.</p>
+                      <h3>Todos os comandos</h3>
+                    </>
+                  )}
+                  {groups.length ? groups.map(function(group) {
                     return (
-                      <span key={item.ouvido} className="vx-word">
-                        {item.ouvido} → {item.certo}
-                        <button type="button" aria-label={"Esquecer " + item.ouvido} onClick={function() {
-                          forgetLearnedWord(item.ouvido);
-                          setLearned(loadWords());
-                        }}>×</button>
-                      </span>
+                      <details key={group.name + (needle ? "-q" : "")} className="vx-group" open={!!needle}>
+                        <summary>{group.name}<span>{group.items.length}</span></summary>
+                        {group.items.map(function(item) { return <p key={item.name}>«{item.example}»</p>; })}
+                      </details>
                     );
-                  })}
-                </div>
-              </>
-            ) : null}
-            <form className="vx-key vx-addword" onSubmit={addWord}>
-              <input value={wordDraft.ouvido} placeholder="Ele ouve…" aria-label="Palavra que ele ouve mal"
-                onChange={function(event) { setWordDraft({ ouvido: event.target.value, certo: wordDraft.certo }); }} />
-              <span aria-hidden="true">→</span>
-              <input value={wordDraft.certo} placeholder="Querias dizer…" aria-label="Palavra certa"
-                onChange={function(event) { setWordDraft({ ouvido: wordDraft.ouvido, certo: event.target.value }); }} />
-              <button type="submit">Guardar</button>
-            </form>
-            <p className="vx-cap">Alterar o site</p>
-            <form className="vx-key vx-siteask" onSubmit={askSite}>
-              <input value={siteDraft} placeholder="Ex.: põe o título do calendário maior" aria-label="O que mudar no site"
-                onChange={function(event) { setSiteDraft(event.target.value); }} />
-              <button type="submit">Pedir</button>
-            </form>
-            <p className="vx-site-note">
-              Também por voz: «Sina, muda o site…». Pergunto antes de preparar e outra vez antes de publicar. Chave do GitHub: {githubToken() ? "guardada" : "em falta (peço-ta quando for preciso)"}.{" "}
-              <button type="button" className="vx-linkbtn" onClick={undoSite}>Desfazer a última alteração do site</button>
-            </p>
-            <p>Escreve 0sina para ligar o microfone, em maiúsculas ou minúsculas. Podes parar a meio para pensar: ele continua à escuta. Escreve 0sina outra vez para enviar. Escape cancela. Podes pedir duas ou três coisas na mesma frase. Se houver dúvida, ela pergunta antes de fazer. Pergunta o que tens hoje, numa sexta, ou esta semana: abre-se o relatório e ela explica-o. Lembra-se das últimas falas, e um pedido novo não repete o anterior. «Continua a falar comigo» deixa-o à escuta sem clicar. «Pára» acaba. «Volta atrás» anula o último pedido. «Bom dia» diz-te a hora, o que vem a seguir e as tarefas de hoje. «O que tenho a seguir» diz o próximo evento. «Lembra-me daqui a 20 minutos de…» ou «lembra-me às 18h de…» avisa-te em voz alta, com o site aberto. Dez minutos antes de cada evento também avisa; «desliga os avisos» cala isso. Também responde a perguntas e dá conselhos sobre o dia. No computador, ela ouve a gravação do que disseste e não só a transcrição. A voz Séria é de Portugal e é gratuita. Enquanto fala, o microfone está fechado.</p>
-            <div className="vx-voices" role="group" aria-label="Voz da IA">
-              {VOICE_CHOICES.concat(elevenVoices).concat(extra).map(function(choice) {
-                return (
+                  }) : <p className="vx-note">Nenhum comando com essas palavras.</p>}
+                </>
+              ) : null}
+              {tab === "voz" ? (
+                <>
+                  <button type="button" className={"vx-line" + (wake && canWake ? " is-on" : "")} aria-pressed={wake && canWake} disabled={!canWake} onClick={toggleWake}>
+                    <span><b>Ligar ao dizer «Sina»</b><small>{canWake ? "Ouve com o site aberto e à vista. Envia quando paras de falar." : "Só no computador, com o Chrome."}</small></span>
+                    <i className="ui-switch" aria-hidden="true" />
+                  </button>
+                  <p className="vx-note">Enquanto está ligado, o Chrome mostra o microfone ativo e o que ouve passa pelo reconhecimento de voz do Google.</p>
+                  <div className="vx-set">
+                    <span className="vx-cap">Velocidade</span>
+                    <input className="vx-range" type="range" min={SPEED_MIN} max={SPEED_MAX} step={SPEED_STEP} value={speed} onChange={changeSpeed} aria-label="Velocidade da voz" />
+                    <span className="vx-val">{speedLabel(speed)}</span>
+                  </div>
+                  <p className="vx-cap">Voz</p>
+                  <div className="vx-voices" role="group" aria-label="Voz da IA">
+                    {VOICE_CHOICES.concat(elevenVoices).concat(extra).map(function(choice) {
+                      return (
+                        <button
+                          key={choice.id}
+                          type="button"
+                          className={pickedVoice === choice.id ? "is-on" : ""}
+                          onClick={function() {
+                            ensureAudio();
+                            var next = saveVoiceName(choice.id);
+                            setPickedVoice(next);
+                            if (!isLocalVoice(next) && !isElevenVoice(next) && !hasGeminiKey()) {
+                              setAskKey(true);
+                              pushToast("Primeiro guarda a chave, para eu poder falar.", true);
+                              return;
+                            }
+                            if (isElevenVoice(next) && !elevenKey()) {
+                              pushToast("Cola a chave do ElevenLabs.", true);
+                              return;
+                            }
+                            say("Olá, Martim. Esta é a voz " + choice.label.toLowerCase() + ".");
+                          }}
+                        >{choice.label}</button>
+                      );
+                    })}
+                  </div>
+                  <p className="vx-note">A Séria é de Portugal, gratuita e não precisa de instalação.</p>
                   <button
-                    key={choice.id}
                     type="button"
-                    className={pickedVoice === choice.id ? "is-on" : ""}
+                    className="vx-fetch"
+                    disabled={bringing}
                     onClick={function() {
-                      ensureAudio();
-                      var next = saveVoiceName(choice.id);
-                      setPickedVoice(next);
-                      if (!isLocalVoice(next) && !isElevenVoice(next) && !hasGeminiKey()) {
+                      if (bringing) return;
+                      if (!hasGeminiKey()) {
                         setAskKey(true);
-                        pushToast("Primeiro guarda a chave, para eu poder falar.", true);
+                        pushToast("Primeiro guarda a chave.", true);
                         return;
                       }
-                      if (isElevenVoice(next) && !elevenKey()) {
+                      setBringing(true);
+                      fetchPortugalVoices().then(function(list) {
+                        setExtra(list);
+                        setBringing(false);
+                        pushToast("Trouxe " + list.length + " vozes de Portugal. Carrega numa para ouvir.", false);
+                      }).catch(function(error) {
+                        setBringing(false);
+                        if (error && error.code === "NO_KEY") {
+                          setAskKey(true);
+                          return;
+                        }
+                        pushToast(error && error.message ? error.message : "Não consegui ir buscar vozes.", true);
+                      });
+                    }}
+                  >{bringing ? "A procurar…" : "Ir buscar vozes de Portugal"}</button>
+                  <form
+                    onSubmit={function(event) {
+                      event.preventDefault();
+                      if (elevenBusy) return;
+                      var typed = elevenDraft.trim();
+                      if (!typed && !elevenKey()) {
                         pushToast("Cola a chave do ElevenLabs.", true);
                         return;
                       }
-                      say("Olá, Martim. Esta é a voz " + choice.label.toLowerCase() + ".");
+                      setElevenBusy(true);
+                      fetchElevenVoices(typed || elevenKey()).then(function(list) {
+                        setElevenDraft("");
+                        setElevenVoices(list);
+                        setElevenBusy(false);
+                        if (!list.length) {
+                          pushToast("Essa conta não tem vozes.", true);
+                          return;
+                        }
+                        pushToast("Escolhe a voz do ElevenLabs.", false);
+                      }).catch(function(error) {
+                        setElevenBusy(false);
+                        pushToast(error && error.message ? error.message : "Não consegui ver as vozes.", true);
+                      });
                     }}
-                  >{choice.label}</button>
-                );
-              })}
+                  >
+                    <p className="vx-cap">Vozes do ElevenLabs</p>
+                    <div className="vx-duo">
+                      <input
+                        className="ui-in"
+                        type="password"
+                        autoComplete="off"
+                        placeholder={elevenKey() ? "Chave já guardada" : "Chave do ElevenLabs"}
+                        value={elevenDraft}
+                        onChange={function(event) { setElevenDraft(event.target.value); }}
+                        aria-label="Chave do ElevenLabs"
+                      />
+                      <button type="submit" className="vx-do">{elevenBusy ? "A ver…" : "Ver vozes"}</button>
+                    </div>
+                  </form>
+                  <p className="vx-cap">Fora do site, no Windows</p>
+                  <p className="vx-note"><a href="SinapseVoz.bat" download>Descarrega o SinapseVoz</a> e abre-o uma vez. Se o Chrome avisar, confirma. A partir daí, escrever 0sina funciona em qualquer programa.</p>
+                </>
+              ) : null}
+              {tab === "palavras" ? (
+                <>
+                  <p className="vx-note">Quando ela ouve mal uma palavra, ensina-lhe a certa. Fica guardado na tua conta e vale no computador e no telemóvel.</p>
+                  <form className="vx-swap" onSubmit={addWord}>
+                    <label>Ela ouve<input className="ui-in" value={wordDraft.ouvido} placeholder="Cloto"
+                      onChange={function(event) { setWordDraft({ ouvido: event.target.value, certo: wordDraft.certo }); }} /></label>
+                    <label>Querias dizer<input className="ui-in" value={wordDraft.certo} placeholder="Clotilde"
+                      onChange={function(event) { setWordDraft({ ouvido: wordDraft.ouvido, certo: event.target.value }); }} /></label>
+                    <button type="submit" className="vx-do">Guardar</button>
+                  </form>
+                  {learned.length ? (
+                    <>
+                      <p className="vx-cap">Palavras aprendidas</p>
+                      <div className="vx-words" data-words>
+                        {learned.map(function(item) {
+                          return (
+                            <span key={item.ouvido} className="vx-word">
+                              {item.ouvido} → {item.certo}
+                              <button type="button" aria-label={"Esquecer " + item.ouvido} onClick={function() {
+                                forgetLearnedWord(item.ouvido);
+                                setLearned(loadWords());
+                              }}>×</button>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </>
+                  ) : null}
+                  <p className="vx-note">Também por voz: «não é massagem, é mensagem» ou «quando digo Cloto quero dizer Clotilde». E depois de cada pedido, «Corrigir» deixa-te emendar o que ela ouviu.</p>
+                </>
+              ) : null}
+              {tab === "site" ? (
+                <>
+                  <p className="vx-note">Diz o que queres diferente na Sinapse. Ela pergunta antes de preparar e outra vez antes de publicar.</p>
+                  <form className="vx-site" onSubmit={askSite}>
+                    <textarea className="ui-in" rows={3} value={siteDraft} placeholder="Põe o título do calendário maior" aria-label="O que mudar no site"
+                      onChange={function(event) { setSiteDraft(event.target.value); }}
+                      onKeyDown={function(event) { if (event.key === "Enter" && !event.shiftKey) askSite(event); }} />
+                    <div className="vx-acts">
+                      <button type="submit" className="vx-do">Pedir</button>
+                      <button type="button" className="vx-fetch" onClick={undoSite}>Desfazer a última alteração</button>
+                    </div>
+                  </form>
+                  <p className="vx-note">{githubToken() ? "A chave do GitHub está guardada." : "Falta a chave do GitHub. Peço-ta quando for preciso."}</p>
+                </>
+              ) : null}
             </div>
-            <form
-              className="vx-eleven"
-              onSubmit={function(event) {
-                event.preventDefault();
-                if (elevenBusy) return;
-                var typed = elevenDraft.trim();
-                if (!typed && !elevenKey()) {
-                  pushToast("Cola a chave do ElevenLabs.", true);
-                  return;
-                }
-                setElevenBusy(true);
-                fetchElevenVoices(typed || elevenKey()).then(function(list) {
-                  setElevenDraft("");
-                  setElevenVoices(list);
-                  setElevenBusy(false);
-                  if (!list.length) {
-                    pushToast("Essa conta não tem vozes.", true);
-                    return;
-                  }
-                  pushToast("Escolhe a voz do ElevenLabs.", false);
-                }).catch(function(error) {
-                  setElevenBusy(false);
-                  pushToast(error && error.message ? error.message : "Não consegui ver as vozes.", true);
-                });
-              }}
-            >
-              <p className="vx-cap">ElevenLabs</p>
-              <div className="vx-key">
-                <input
-                  type="password"
-                  autoComplete="off"
-                  placeholder={elevenKey() ? "Chave já guardada" : "Chave do ElevenLabs"}
-                  value={elevenDraft}
-                  onChange={function(event) { setElevenDraft(event.target.value); }}
-                  aria-label="Chave do ElevenLabs"
-                />
-                <button type="submit">{elevenBusy ? "…" : "Ver vozes"}</button>
-              </div>
-            </form>
-            <p className="vx-cap">Séria fala português de Portugal, sem instalar nada</p>
-            <button
-              type="button"
-              className="vx-fetch"
-              disabled={bringing}
-              onClick={function() {
-                if (bringing) return;
-                if (!hasGeminiKey()) {
-                  setAskKey(true);
-                  pushToast("Primeiro guarda a chave.", true);
-                  return;
-                }
-                setBringing(true);
-                fetchPortugalVoices().then(function(list) {
-                  setExtra(list);
-                  setBringing(false);
-                  pushToast("Trouxe " + list.length + " vozes de Portugal. Carrega numa para ouvir.", false);
-                }).catch(function(error) {
-                  setBringing(false);
-                  if (error && error.code === "NO_KEY") {
-                    setAskKey(true);
-                    return;
-                  }
-                  pushToast(error && error.message ? error.message : "Não consegui ir buscar vozes.", true);
-                });
-              }}
-            >{bringing ? "A procurar…" : "Ir buscar vozes de Portugal"}</button>
-            <p>No Windows, fora do site, <a href="SinapseVoz.bat" download>descarrega o SinapseVoz</a> e abre-o uma vez. Se o Chrome avisar, confirma. A partir daí o 0sina funciona em qualquer programa.</p>
-            <p>São {groups.reduce(function(n, group) { return n + group.items.length; }, 0)} comandos.</p>
-            {groups.map(function(group) {
-              return (
-                <div key={group.name} className="vx-group">
-                  <h3>{group.name}</h3>
-                  {group.items.map(function(item) {
-                    return <p key={item.name} className="vx-ex">«{item.example}»</p>;
-                  })}
-                </div>
-              );
-            })}
           </div>
         ) : null}
         {askKey ? (
@@ -2033,7 +2098,7 @@ export default function VoiceCommand() {
             ) : (
               <span className={"vx-live" + (phase === "talk" || phase === "think" ? "" : " is-dim")} aria-live="polite">{hint}</span>
             )}
-            <button type="button" className="vx-btn" aria-label="Lista de comandos" onClick={function() { setLearned(loadWords()); setHelp(function(open) { return !open; }); }}>?</button>
+            <button type="button" className="vx-btn" aria-label="Comandos e definições da Sina" onClick={function() { setLearned(loadWords()); setHelp(function(open) { return !open; }); }}>?</button>
             <button type="button" className="vx-mic" aria-label={phase === "listen" ? "Parar e enviar" : "Falar"} onClick={onMic}>
               {phase === "listen"
                 ? <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" /></svg>

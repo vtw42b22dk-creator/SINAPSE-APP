@@ -155,7 +155,7 @@ function ChartFrame(props) {
       })}
       {labels.map(function(label, i) {
         if (i % showEvery !== 0) return null;
-        return <text key={label + i} x={xAt(i)} y={h - 4} textAnchor="middle">{String(label).replace(/\/\d+$/, "")}</text>;
+        return <text key={label + i} x={xAt(i)} y={h - 4} textAnchor="middle">{label}</text>;
       })}
     </svg>
   );
@@ -540,7 +540,7 @@ export function ProjectStock(props) {
 
   var stats = useMemo(function() { return data ? projectModuleStore.stockStats(data) : null; }, [data]);
   var week = useMemo(function() { return data ? projectModuleStore.stockThisWeek(data) : null; }, [data]);
-  var weekly = useMemo(function() { return data ? projectModuleStore.stockWeeklySeries(data) : { labels: ["Semana Atual"], lucros: [0], compras: [0] }; }, [data]);
+  var weekly = useMemo(function() { return data ? projectModuleStore.stockWeeklySeries(data) : { labels: ["Esta semana"], lucros: [0], compras: [0] }; }, [data]);
   var disponiveis = useMemo(function() {
     if (!data) return [];
     return projectModuleStore.sortStockByPurchaseDate(data.items.filter(function(i) { return i.status === "Disponível"; }));
