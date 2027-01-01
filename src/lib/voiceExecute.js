@@ -461,7 +461,7 @@ async function listarTarefas(args) {
   return done(list.length + " tarefas: " + lines.join(", ") + more + ".", []);
 }
 
-function flatEvents(events) {
+export function flatEvents(events) {
   var list = [];
   Object.keys(events || {}).forEach(function(day) {
     (events[day] || []).forEach(function(ev) {

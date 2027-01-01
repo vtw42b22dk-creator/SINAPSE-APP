@@ -1,52 +1,51 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { HubBack } from "../components/HubBack";
-import { COLORS, MODULE_COLORS } from "../lib/theme";
+import Segmented from "../components/Segmented";
+import { PageLoader } from "../components/PageLoader";
+import * as calendarStore from "../lib/calendarStore";
+import * as tasksStore from "../lib/tasksStore";
+import { dayKey } from "../lib/focusStore";
+import { buildBrief } from "../lib/voiceBrief";
+import { flatEvents } from "../lib/voiceExecute";
 
+/** A Sina deixa aqui o dia ou a semana que pediste. */
 var KEY = "sinapse-voice-report";
-var CAL = MODULE_COLORS.calendar;
-var TASK = MODULE_COLORS.tasks;
 
 var CSS = [
-  ".br-scroll{height:100%;overflow:auto;color:" + COLORS.text + ";font-family:var(--font)}",
-  ".br{max-width:760px;margin:0 auto;padding:32px 22px 128px}",
-  ".br-kicker{margin:22px 0 0;font-size:12px;color:" + COLORS.faint + "}",
-  ".br h1{margin:8px 0 0;font-family:var(--font);font-weight:500;font-size:clamp(34px,6vw,52px);line-height:.95}",
-  ".br-range{margin:10px 0 0;color:" + COLORS.muted + ";font-size:14px}",
-  ".br-lead{margin:18px 0 0;padding:16px 18px;border-radius:20px;background:rgba(255,255,255,.05);color:" + COLORS.muted + ";font-size:16.5px;line-height:1.55}",
-  ".br-week{margin-top:22px;border-radius:28px;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(8,8,14,.32));}",
-  ".br-day{display:grid;grid-template-columns:92px 1fr;gap:10px;width:100%;padding:15px 16px;border:none;border-bottom:1px solid rgba(255,255,255,.06);background:transparent;color:inherit;font-family:inherit;text-align:left;cursor:pointer}",
-  ".br-day:last-child{border-bottom:none}",
-  ".br-day.is-free{align-items:center;padding-top:12px;padding-bottom:12px}",
-  ".br-day.is-today{background:rgba(130,180,255,.1);box-shadow:inset 3px 0 0 " + CAL + "}",
-  ".br-day.is-on{background:rgba(255,255,255,.07)}",
-  ".br-day.is-today.is-on{background:rgba(130,180,255,.16)}",
-  ".br-when b{display:block;font-family:var(--font);font-size:16px;font-weight:500;text-transform:capitalize}",
-  ".br-when span{color:" + COLORS.faint + ";font-size:13px}",
-  ".br-fill em{font-style:normal;color:" + COLORS.faint + ";font-size:14px}",
-  ".br-day.is-free .br-fill{display:flex;align-items:center;justify-content:flex-end;gap:10px}",
-  ".br-hoje{display:block;margin-bottom:6px;font-style:normal;font-size:12px;color:" + CAL + "}",
-  ".br-day.is-free .br-hoje{display:inline;margin:0}",
-  ".br-ev{display:grid;grid-template-columns:5.4rem 1fr;gap:8px;align-items:baseline;margin-top:8px}",
-  ".br-ev:first-of-type{margin-top:2px}",
-  ".br-ev time{color:" + CAL + ";font-size:13px;font-variant-numeric:tabular-nums}",
-  ".br-ev strong{font-weight:560;font-size:16.5px;line-height:1.3}",
-  ".br-do{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 0}",
-  ".br-do span{font-size:12px;color:" + TASK + "}",
-  ".br-do i{font-style:normal;padding:4px 9px;border-radius:999px;background:rgba(95,208,138,.14);font-size:13.5px}",
-  ".br-late{margin-top:16px;padding:14px 16px 8px;border-radius:20px;background:rgba(240,183,94,.08)}",
-  ".br-late h2{margin:0;font-family:var(--font);font-size:13px;color:" + COLORS.warning + "}",
-  ".br-late p{margin:10px 0 8px;font-size:15.5px}",
-  ".br-late small{display:block;margin-top:2px;color:" + COLORS.faint + ";font-size:12px}",
-  ".br-foot{margin:16px 4px 0;color:" + COLORS.muted + ";font-size:14px;line-height:1.5}",
-  "@media(max-width:1199px){.br{padding:22px 14px 120px}.br-day{grid-template-columns:78px 1fr;padding:13px 12px}.br-when b{font-size:15px}.br-ev{grid-template-columns:4.6rem 1fr}.br-ev strong{font-size:15.5px}}",
+  ".br{height:100%;min-height:0;overflow-y:auto;color:var(--text)}",
+  ".br-range{margin-top:3px;font-size:14.5px;color:var(--muted)}",
+  ".br-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:16px}",
+  ".br-days button{display:flex;flex-direction:column;align-items:center;gap:5px;min-height:82px;padding:11px 4px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--card);color:var(--text);cursor:pointer;transition:border-color var(--dur) var(--ease)}",
+  ".br-days button:hover{border-color:var(--line-2)}",
+  ".br-days button.is-on{border-color:transparent;background:rgba(215,139,247,.18);color:#e9c2fb}",
+  ".br-days span{font-size:13.5px;color:var(--muted)}",
+  ".br-days .is-on span{color:inherit}",
+  ".br-days b{font-size:21px;font-weight:350;line-height:1.1;font-variant-numeric:tabular-nums}",
+  ".br-days .is-today b{color:var(--lime)}",
+  ".br-days i{display:flex;gap:3px;height:5px}",
+  ".br-days i u{width:5px;height:5px;border-radius:50%;background:var(--muted)}",
+  ".br-two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}",
+  ".br-col{display:flex;flex-direction:column;gap:16px;min-width:0}",
+  ".br-card{min-width:0;padding:20px;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--card)}",
+  ".br-card h2{margin-bottom:8px;font-size:18px;font-weight:400}",
+  ".br-lead{font-size:19px;font-weight:350;line-height:1.5;letter-spacing:-.01em}",
+  ".br-row{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:8px 0;border:none;border-top:1px solid var(--line);background:none;color:var(--text);font-size:15.5px;line-height:1.35;text-align:left;cursor:pointer}",
+  ".br-row:first-of-type{border-top:none}",
+  ".br-row:hover span{text-decoration:underline;text-underline-offset:3px}",
+  ".br-row time{flex-shrink:0;width:78px;font-size:14.5px;color:var(--mc);font-variant-numeric:tabular-nums}",
+  ".br-row>i{flex-shrink:0;width:18px;height:18px;border:1.5px solid rgba(255,255,255,.28);border-radius:50%}",
+  ".br-row span{flex:1;min-width:0}",
+  ".br-row small{flex-shrink:0;font-size:13.5px;color:var(--faint)}",
+  ".br-row small.is-late{color:var(--warn)}",
+  ".br-free{padding:10px 0;font-size:15px;color:var(--faint)}",
+  "@media(max-width:1199px){.br-two{grid-template-columns:minmax(0,1fr)}}",
+  "@media(max-width:719px){.br-days{gap:5px}.br-days button{min-height:72px;padding:9px 0;border-radius:14px}.br-days b{font-size:18px}.br-two,.br-col{gap:12px}.br-card{padding:16px}.br-lead{font-size:17.5px}.br-row time{width:66px}}",
 ].join("");
 
-function readReport() {
+function readAsked() {
   try {
     var data = JSON.parse(sessionStorage.getItem(KEY) || "null");
-    if (!data || !data.days || !data.days.length) return null;
-    return data;
+    return data && data.focus ? { scope: data.scope, focus: data.focus } : null;
   } catch {
     return null;
   }
@@ -57,100 +56,105 @@ function cap(text) {
   return value ? value.charAt(0).toUpperCase() + value.slice(1) : "";
 }
 
+function loadSources() {
+  return Promise.all([
+    tasksStore.loadTasksLocal().catch(function() { return []; }),
+    calendarStore.loadEvents().then(flatEvents).catch(function() { return []; }),
+  ]).then(function(res) { return { tasks: res[0], events: res[1] }; });
+}
+
 export default function Brief() {
   var navigate = useNavigate();
-  var reportS = useState(readReport);
-  var report = reportS[0];
-  var setReport = reportS[1];
-  var pickS = useState(function() {
-    var first = readReport();
-    return first && (first.focus || first.today) || "";
-  });
-  var pick = pickS[0];
-  var setPick = pickS[1];
+  var today = dayKey();
+  var viewS = useState(function() { return readAsked() || { scope: "dia", focus: today }; });
+  var view = viewS[0], setView = viewS[1];
+  var dataS = useState(null);
+  var data = dataS[0], setData = dataS[1];
+
   useEffect(function() {
-    function refresh() {
-      var next = readReport();
-      setReport(next);
-      if (next && next.focus) setPick(next.focus);
+    var alive = true;
+    function load() {
+      loadSources().then(function(next) { if (alive) setData(next); });
     }
-    window.addEventListener("sinapse-voice-report", refresh);
-    return function() { window.removeEventListener("sinapse-voice-report", refresh); };
-  }, [setReport, setPick]);
-  var day = report && report.days.filter(function(item) { return item.iso === (pick || report.focus); })[0];
-  if (!day && report) day = report.days[0];
-  var title = report && report.scope === "semana" ? "Esta semana" : (day ? cap(day.label) : "");
-  var showAside = report && (report.scope === "semana" || report.focus === report.today);
+    function asked() {
+      var next = readAsked();
+      if (next) setView(next);
+      load();
+    }
+    load();
+    window.addEventListener("sinapse-voice-report", asked);
+    return function() { alive = false; window.removeEventListener("sinapse-voice-report", asked); };
+  }, [setData, setView]);
+
+  var report = useMemo(function() {
+    return data ? buildBrief(data.tasks, data.events, today, view.scope, view.focus) : null;
+  }, [data, today, view]);
+
+  if (!report) return <div className="pl-screen"><PageLoader label="Relatório" /></div>;
+
+  var week = view.scope === "semana";
+  var shown = week ? report.days : report.days.filter(function(d) { return d.iso === view.focus; });
+  var late = week || view.focus === today ? report.overdue : [];
+
   return (
-    <div className="br-scroll">
+    <div className="br" data-scrollable>
       <style>{CSS}</style>
-      <div className="br">
-        <HubBack label="Início" onClick={function() { navigate("/"); }} />
-        {report && day ? (
+      <div className="ui-page">
+        <header className="ui-head">
           <div>
-            <p className="br-kicker">Relatório</p>
-            <h1>{title}</h1>
+            <h1 className="mod-h1">{week ? "Esta semana" : cap(report.title)}</h1>
             <p className="br-range">{report.range}</p>
-            {report.spoken ? <p className="br-lead">{report.spoken}</p> : null}
-            <div className="br-week">
-              {report.days.map(function(item) {
-                var free = !item.events.length && !item.tasks.length;
-                var on = item.iso === day.iso;
+          </div>
+          <div className="ui-head-tools">
+            <Segmented label="Período" value={view.scope} options={[{ id: "dia", label: "Dia" }, { id: "semana", label: "Semana" }]}
+              onChange={function(id) { setView({ scope: id, focus: id === "semana" ? today : view.focus }); }} />
+          </div>
+        </header>
+        <main className="ui-page-body">
+          <div className="br-days">
+            {report.days.map(function(d) {
+              var on = !week && d.iso === view.focus;
+              var n = Math.min(3, d.events.length + d.tasks.length);
+              return (
+                <button key={d.iso} type="button" className={(on ? "is-on" : "") + (d.today ? " is-today" : "")} aria-pressed={on} aria-label={d.label} onClick={function() { setView({ scope: "dia", focus: d.iso }); }}>
+                  <span>{d.short}</span><b>{Number(d.number)}</b><i>{Array.from({ length: n }, function(_, i) { return <u key={i} />; })}</i>
+                </button>
+              );
+            })}
+          </div>
+          <div className="br-two">
+            <div className="br-col">
+              {shown.map(function(d) {
+                var free = !d.events.length && !d.tasks.length;
+                if (week && free) return null;
                 return (
-                  <button
-                    key={item.iso}
-                    type="button"
-                    className={"br-day" + (free ? " is-free" : "") + (item.today ? " is-today" : "") + (on ? " is-on" : "")}
-                    onClick={function() { setPick(item.iso); }}
-                    aria-pressed={on}
-                  >
-                    <div className="br-when">
-                      <b>{cap(item.name || item.short || "")}</b>
-                      <span>{String(Number(item.number || 0))}</span>
-                    </div>
-                    <div className="br-fill">
-                      {item.today ? <i className="br-hoje">Hoje</i> : null}
-                      {free ? <em>Livre</em> : null}
-                      {item.events.map(function(ev, index) {
-                        return (
-                          <div className="br-ev" key={"e" + index}>
-                            <time>{ev.when || ""}</time>
-                            <strong>{ev.title}</strong>
-                          </div>
-                        );
-                      })}
-                      {item.tasks.length ? (
-                        <div className="br-do">
-                          <span>Para fazer</span>
-                          {item.tasks.map(function(task, index) {
-                            return <i key={"t" + index}>{task.title}</i>;
-                          })}
-                        </div>
-                      ) : null}
-                    </div>
-                  </button>
+                  <section key={d.iso} className="br-card">
+                    <h2>{week ? cap(d.label) : "Agenda"}</h2>
+                    {free ? <p className="br-free">Dia livre.</p> : null}
+                    {d.events.map(function(ev, i) {
+                      return <button key={"e" + i} type="button" className="br-row" onClick={function() { navigate("/calendar"); }}><time>{ev.when}</time><span>{ev.title}</span></button>;
+                    })}
+                    {d.tasks.map(function(task, i) {
+                      return <button key={"t" + i} type="button" className="br-row" onClick={function() { navigate("/tasks"); }}><i /><span>{task.title}</span>{task.hint === "Atrasada" ? <small className="is-late">Atrasada</small> : null}</button>;
+                    })}
+                  </section>
                 );
               })}
+              {week && !shown.some(function(d) { return d.events.length || d.tasks.length; }) ? <section className="br-card"><p className="br-free">Semana livre.</p></section> : null}
             </div>
-            {showAside && report.overdue && report.overdue.length ? (
-              <section className="br-late">
-                <h2>Ainda por fazer</h2>
-                {report.overdue.map(function(item, index) {
-                  return (
-                    <p key={index}>{item.title}{item.hint ? <small>{item.hint}</small> : null}</p>
-                  );
-                })}
-              </section>
-            ) : null}
-            {showAside && report.inbox ? <p className="br-foot">{report.inbox === 1 ? "Na inbox fica uma coisa sem dia." : "Na inbox ficam " + report.inbox + " coisas sem dia."}</p> : null}
+            <div className="br-col">
+              <section className="br-card"><h2>Resumo</h2><p className="br-lead">{report.spoken}</p></section>
+              {late.length ? (
+                <section className="br-card">
+                  <h2>Ainda por fazer</h2>
+                  {late.map(function(item, i) {
+                    return <button key={i} type="button" className="br-row" onClick={function() { navigate("/tasks"); }}><i /><span>{item.title}</span><small>{item.hint}</small></button>;
+                  })}
+                </section>
+              ) : null}
+            </div>
           </div>
-        ) : (
-          <div>
-            <p className="br-kicker">Relatório</p>
-            <h1>Ainda vazio</h1>
-            <p className="br-lead">Pede o que tens hoje, numa sexta, ou nesta semana.</p>
-          </div>
-        )}
+        </main>
       </div>
     </div>
   );
