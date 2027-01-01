@@ -72,7 +72,7 @@ var MODULE_CSS = [
   ".pm-kpi-top input:hover,.pm-kpi-top input:focus{border-bottom-color:var(--line-2)}",
   ".pm-kpi-pct{display:flex;align-items:center;justify-content:space-between;font-size:22px;letter-spacing:-.02em}",
   ".pm-kpi-bar{height:7px;margin:10px 0 14px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}",
-  ".pm-kpi-bar i{display:block;height:100%;border-radius:99px;background:var(--lime);transition:width .4s ease}",
+  ".pm-kpi-bar i{display:block;height:100%;border-radius:99px;background:var(--mc);transition:width .4s ease}",
   ".pm-kpi-inputs{display:grid;grid-template-columns:1fr 1fr;gap:10px}",
   ".pm-kpi-remain{margin-top:11px;font-size:13px;color:var(--faint)}",
   "@media(max-width:1199px){.pm-wrap{padding:6px 22px 28px}.pm-duo{grid-template-columns:minmax(0,1fr)}.pm-side{order:-1}}",
@@ -81,7 +81,7 @@ var MODULE_CSS = [
 ].join("");
 
 var STATUS_META = {
-  missing: { label: "Em falta", color: "#F0B75E" },
+  missing: { label: "Em falta", color: "#f5cf4a" },
   acquired: { label: "Adquirido", color: "#5FD08A" },
   depleted: { label: "Esgotado", color: "#F2778A" },
 };
@@ -437,7 +437,7 @@ export function ProjectNotes(props) {
 
 function kpiStatusMeta(pct) {
   if (pct >= 100) return { label: "Concluído", tone: " is-pos" };
-  if (pct >= 60) return { label: "Bom caminho", tone: " is-lime" };
+  if (pct >= 60) return { label: "Bom caminho", tone: " is-accent" };
   if (pct >= 25) return { label: "Em progresso", tone: " is-warn" };
   return { label: "A começar", tone: "" };
 }
@@ -518,7 +518,7 @@ export function ProjectAnalytics(props) {
 
       {kpis.length > 0 && (
         <div className="pm-hero pm-card">
-          <div className="pm-hero-ring" role="img" aria-label={"Média de " + kpiOverview.avg + "%"} style={{ background: "conic-gradient(var(--lime) " + (kpiOverview.avg * 3.6) + "deg,rgba(255,255,255,0.08) 0)" }}>
+          <div className="pm-hero-ring" role="img" aria-label={"Média de " + kpiOverview.avg + "%"} style={{ background: "conic-gradient(var(--mc) " + (kpiOverview.avg * 3.6) + "deg,rgba(255,255,255,0.08) 0)" }}>
             <i>{kpiOverview.avg}%</i>
           </div>
           <dl>

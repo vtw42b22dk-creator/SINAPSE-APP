@@ -15,7 +15,7 @@ import BarChart from "../components/hub/BarChart";
 import { CheckIcon, CloseIcon, FocusGlyph, InboxIcon, LeftIcon, PauseIcon, PlayIcon, PlusIcon, ResetIcon, TrashIcon } from "../components/icons";
 
 var ACCENT = moduleColor("focus");
-var AMBER = "#F0B75E";
+var AMBER = "#f5cf4a";
 
 var ICONS = ["◈", "◷", "✦", "◇", "⌘", "€", "▦", "◉", "✎", "◆"];
 var CLOCK_STYLES = [
@@ -52,13 +52,13 @@ var FX_CSS = [
   ".fs-goal-l{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;color:var(--muted)}",
   ".fs-goal-l b{font-weight:450;color:var(--text)}",
   ".fs-bar{height:7px;margin-top:9px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}",
-  ".fs-bar i{display:block;height:100%;border-radius:99px;background:var(--lime);transition:width var(--dur-slow) var(--ease)}",
+  ".fs-bar i{display:block;height:100%;border-radius:99px;background:var(--mc);transition:width var(--dur-slow) var(--ease)}",
   ".fs-proj-foot{display:flex;align-items:center;gap:4px;margin-top:auto}",
   ".fs-proj-foot .ui-line-btn{margin-right:auto}",
   ".fs-proj--add{align-items:center;justify-content:center;gap:12px;border:1px dashed var(--line-2);background:transparent;color:var(--muted);font-size:15px}",
   ".fs-h2{margin:34px 0 12px;font-size:20px;font-weight:400;line-height:1.25}",
   ".fs-passed{border-radius:var(--radius-lg);transition:background-color var(--dur) var(--ease)}",
-  ".fs-passed.is-hot{background:rgba(215,139,247,.1);box-shadow:0 0 0 1.5px var(--mc)}",
+  ".fs-passed.is-hot{background:rgba(255,140,0,.1);box-shadow:0 0 0 1.5px var(--mc)}",
   ".fs-passed-list{padding:4px 18px;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--card)}",
   ".fs-passed-row{display:flex;align-items:center;gap:13px;min-height:62px;border-top:1px solid var(--line);cursor:pointer}",
   ".fs-passed-row:first-child{border-top:none}",
@@ -91,8 +91,8 @@ var FX_CSS = [
   ".fs-block{display:flex;align-items:center;justify-content:center;width:calc(var(--d)*.25);height:calc(var(--d)*.36);border-radius:calc(var(--d)*.06);background:#232428;box-shadow:inset 0 0 0 1px var(--line);font-size:calc(var(--d)*.22);font-weight:300;font-variant-numeric:tabular-nums}",
   ".fs-block-sep{font-size:calc(var(--d)*.15);color:var(--faint)}",
   ".fs-controls{display:flex;align-items:center;gap:12px}",
-  ".fs-play{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-width:184px;min-height:56px;padding:0 28px;border:none;border-radius:999px;background:var(--lime);color:var(--on-lime);font-size:17px;font-weight:500;cursor:pointer;transition:background-color var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}",
-  ".fs-play:hover{background:#c8ea4e}",
+  ".fs-play{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-width:184px;min-height:56px;padding:0 28px;border:none;border-radius:999px;background:var(--mc);color:var(--on-mc);font-size:17px;font-weight:500;cursor:pointer;transition:background-color var(--dur) var(--ease),transform var(--dur-fast) var(--ease)}",
+  ".fs-play:hover{background:#ffa230}",
   ".fs-play:active{transform:scale(.97)}",
   ".fs-play.is-run{background:rgba(255,255,255,.1);color:var(--text)}",
   ".fs-play.is-run:hover{background:rgba(255,255,255,.16)}",
@@ -121,9 +121,9 @@ var FX_CSS = [
   ".fs-task:first-child{border-top:none}",
   ".fs-task>span{flex:1;min-width:0;font-size:15px;line-height:1.35;overflow-wrap:anywhere}",
   ".fs-task.done>span{color:var(--faint);text-decoration:line-through}",
-  ".fs-task-check{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:22px;height:22px;min-height:0;padding:0;border:1.5px solid rgba(255,255,255,.28);border-radius:50%;background:transparent;color:var(--on-lime);cursor:pointer}",
-  ".fs-task-check:hover{border-color:var(--lime)}",
-  ".fs-task-check.on{border-color:var(--lime);background:var(--lime)}",
+  ".fs-task-check{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:22px;height:22px;min-height:0;padding:0;border:1.5px solid rgba(255,255,255,.28);border-radius:50%;background:transparent;color:var(--on-mc);cursor:pointer}",
+  ".fs-task-check:hover{border-color:var(--mc)}",
+  ".fs-task-check.on{border-color:var(--mc);background:var(--mc)}",
   ".fs-idea{display:flex;align-items:flex-start;gap:12px;padding:13px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.5}",
   ".fs-idea:first-child{border-top:none}",
   ".fs-idea>div{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}",
@@ -138,7 +138,7 @@ var FX_CSS = [
   ".fs-log span:last-child{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
   ".fs-icons{display:flex;gap:8px;flex-wrap:wrap}",
   ".fs-iconchip{display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:1px solid var(--line-2);border-radius:13px;background:transparent;color:var(--muted);cursor:pointer}",
-  ".fs-iconchip.on{border-color:transparent;background:rgba(215,139,247,.18);color:#dea0fa}",
+  ".fs-iconchip.on{border-color:transparent;background:rgba(255,140,0,.18);color:#ffb561}",
   ".fs-colorchip{width:32px;height:32px;min-height:0;padding:0;border:none;border-radius:50%;cursor:pointer}",
   ".fs-colorchip.on{box-shadow:0 0 0 3px var(--pop),0 0 0 5px currentColor}",
   ".fs-colors{display:flex;gap:13px;flex-wrap:wrap}",
@@ -151,8 +151,8 @@ var FX_CSS = [
   ".fs-immersive-foot small{font-size:13.5px;color:var(--faint)}",
   ".fs-immersive:not(.is-open) .fs-immersive-foot{opacity:.42}",
   ".fs-immersive:hover .fs-immersive-foot{opacity:1}",
-  ".fs-phase-flash{position:fixed;inset:0;z-index:210;pointer-events:none;background:radial-gradient(circle at 50% 45%,rgba(215,139,247,.24),transparent 65%);animation:uiFlash .85s var(--ease) both}",
-  ".fs-phase-flash--break{background:radial-gradient(circle at 50% 45%,rgba(240,183,94,.24),transparent 65%)}",
+  ".fs-phase-flash{position:fixed;inset:0;z-index:210;pointer-events:none;background:radial-gradient(circle at 50% 45%,rgba(255,140,0,.24),transparent 65%);animation:uiFlash .85s var(--ease) both}",
+  ".fs-phase-flash--break{background:radial-gradient(circle at 50% 45%,rgba(245,207,74,.24),transparent 65%)}",
   "@media(max-width:1199px){.fs-duo{grid-template-columns:minmax(0,1fr)}.fs-clockcard{min-height:560px}.fs-side{display:grid;grid-template-columns:1fr 1fr}.fs-task-check{width:26px;height:26px}.fs-iconchip{width:48px;height:48px}}",
   "@media(max-width:719px){.fs-grid{grid-template-columns:minmax(0,1fr);gap:12px}.fs-proj{min-height:0}.fs-side{display:flex;gap:12px}.fs-duo{gap:12px}.fs-clockcard{min-height:0;padding:18px 14px 24px;gap:22px}.fs-clock{--d:min(74vw,290px);min-height:min(74vw,290px)}.fs-stats{grid-template-columns:1fr 1fr;gap:10px}.fs-stat{padding:14px}.fs-log{grid-template-columns:1.1fr .8fr .7fr 1.3fr;gap:8px;font-size:14px}.fs-head .ui-seg{width:100%}.fs-head .ui-seg button{flex:1 0 auto;padding:0 11px}.fs-modes{flex-wrap:nowrap;justify-content:flex-start;max-width:100%;overflow-x:auto;scrollbar-width:none}.fs-modes .ui-chip{flex-shrink:0}.fs-titles h1{font-size:22px!important}.fs-immersive-foot small{display:none}.fs-work-head{position:relative}.fs-work-head .ui-head-tools{width:100%}.fs-work-head .fs-titles{padding-right:44px}.fs-work-head .ui-x.is-del{position:absolute;top:8px;right:0}}",
   "@media(max-width:400px){.fs-play{min-width:150px}}",

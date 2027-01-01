@@ -32,7 +32,7 @@ var VIN_CSS = [
   ".vin-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}",
   ".vin-stat{display:block;min-width:0;padding:18px;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--card);color:var(--text);text-align:left;cursor:pointer;transition:border-color var(--dur) var(--ease)}",
   ".vin-stat:hover{border-color:var(--line-2)}",
-  ".vin-stat.is-on{border-color:rgba(215,139,247,.55);background:rgba(215,139,247,.08)}",
+  ".vin-stat.is-on{border-color:rgba(255,140,0,.55);background:rgba(255,140,0,.08)}",
   ".vin-stat span,.vin-stat small{display:block;font-size:14px;color:var(--muted)}",
   ".vin-stat b{display:block;margin:9px 0 5px;font-size:clamp(22px,2vw,28px);font-weight:350;letter-spacing:-.03em;line-height:1.1;white-space:nowrap}",
   ".vin-row{display:flex;align-items:center;gap:13px;min-width:0;min-height:64px;padding:10px 0;border-top:1px solid var(--line);color:var(--text);text-decoration:none}",
@@ -671,7 +671,7 @@ function EnviosCalendario(props) {
   var y = mes.getFullYear();
   var m = mes.getMonth();
   var hoje = chaveDia(Date.now());
-  var cores = ["#82B4FF", "#5FD08A", "#F0B75E", "#D78BF7", "#F2778A", "#B9DC3C"];
+  var cores = ["#82B4FF", "#5FD08A", "#f5cf4a", "#ff8c00", "#F2778A", "#B79CF0"];
   var envios = itens.map(function(e, idx) {
     var a = Number(e.inicioTs) || Number(e.fimTs) || 0;
     var b = Number(e.fimTs) || Number(e.inicioTs) || 0;

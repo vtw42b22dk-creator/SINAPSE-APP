@@ -127,7 +127,7 @@ var SY_CSS = [
   ".sy-tools{position:absolute;z-index:20;top:4px;right:28px;display:flex;align-items:center;gap:2px;padding:4px;border:1px solid var(--line-2);border-radius:999px;background:var(--pop);box-shadow:0 8px 24px rgba(0,0,0,.28)}",
   ".sy-tools button{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;padding:0;border:none;border-radius:999px;background:transparent;color:var(--muted);cursor:pointer}",
   ".sy-tools button:hover{background:var(--hover);color:var(--text)}",
-  ".sy-tools button.is-on{background:rgba(215,139,247,.18);color:#dea0fa}",
+  ".sy-tools button.is-on{background:rgba(255,140,0,.18);color:#ffb561}",
   ".sy-tools i{width:1px;height:20px;margin:0 4px;background:var(--line-2)}",
   ".sy-tools .sy-pct{width:54px;font-size:13.5px;font-variant-numeric:tabular-nums}",
   ".sy-node{transition:stroke .25s ease,fill-opacity .25s ease}",
@@ -142,7 +142,7 @@ var SY_CSS = [
   ".sy-help div:first-child{border-top:none}",
   ".sy-help dt{color:var(--muted)}",
   ".sy-help dd{margin:0}",
-  ".sy-fab{position:absolute;z-index:25;right:16px;bottom:16px;display:flex;align-items:center;justify-content:center;width:56px;height:56px;padding:0;border:none;border-radius:20px;background:var(--lime);color:var(--on-lime);box-shadow:0 10px 26px rgba(0,0,0,.4);cursor:pointer;transition:transform var(--dur) var(--ease)}",
+  ".sy-fab{position:absolute;z-index:25;right:16px;bottom:16px;display:flex;align-items:center;justify-content:center;width:56px;height:56px;padding:0;border:none;border-radius:20px;background:var(--mc);color:var(--on-mc);box-shadow:0 10px 26px rgba(0,0,0,.4);cursor:pointer;transition:transform var(--dur) var(--ease)}",
   ".sy-fab.is-on{transform:rotate(45deg)}",
   ".sy-dock{position:absolute;z-index:26;left:12px;right:12px;bottom:12px;display:flex;justify-content:space-between;gap:4px;max-width:520px;margin:0 auto;padding:6px;border:1px solid var(--line-2);border-radius:22px;background:var(--pop);box-shadow:var(--shadow-pop)}",
   ".sy-dock button{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:58px;padding:0;border:none;border-radius:16px;background:transparent;color:var(--text);font-size:12.5px;cursor:pointer}",
@@ -196,7 +196,7 @@ var SY_CSS = [
   ".sy-drop{display:flex;align-items:center;justify-content:center;gap:14px;width:100%;min-height:96px;margin-bottom:10px;padding:16px;border:1.5px dashed var(--line-2);border-radius:var(--radius-lg);background:transparent;color:var(--text);font-size:15px;text-align:left;cursor:pointer}",
   ".sy-drop small{display:block;margin-top:2px;font-size:13.5px;color:var(--faint)}",
   ".sy-drop svg{color:var(--muted)}",
-  ".sy-drop:hover,.sy-drop.is-over{border-color:var(--mc);background:rgba(215,139,247,.07)}",
+  ".sy-drop:hover,.sy-drop.is-over{border-color:var(--mc);background:rgba(255,140,0,.07)}",
   ".sy-line{display:flex;align-items:center;gap:12px;min-height:58px;border-top:1px solid var(--line)}",
   ".sy-line:first-child{border-top:none}",
   ".sy-line>a,.sy-line>div{flex:1;min-width:0;color:var(--text);font-size:15px;text-decoration:none}",
@@ -207,8 +207,8 @@ var SY_CSS = [
   ".sy-th{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:40px;height:40px;border-radius:11px;background:rgba(255,255,255,.06);color:var(--muted);object-fit:cover}",
   ".sy-star.is-on{color:var(--warn)}",
   ".sy-star.is-on svg path{fill:currentColor}",
-  ".sy-check{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:22px;height:22px;min-height:0;padding:0;border:1.5px solid rgba(255,255,255,.28);border-radius:50%;background:transparent;color:var(--on-lime);cursor:pointer}",
-  ".sy-check.is-on{border-color:var(--lime);background:var(--lime)}",
+  ".sy-check{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:22px;height:22px;min-height:0;padding:0;border:1.5px solid rgba(255,255,255,.28);border-radius:50%;background:transparent;color:var(--on-mc);cursor:pointer}",
+  ".sy-check.is-on{border-color:var(--mc);background:var(--mc)}",
   ".sy-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}",
   ".sy-row .ui-in{flex:1;min-width:150px;min-height:42px}",
   ".sy-form{display:grid;gap:9px;margin:0 0 14px;padding:16px;border:1px solid var(--line-2);border-radius:var(--radius-lg)}",
@@ -559,7 +559,7 @@ function DocPanel(props) {
       <div key={f.id} className={"sy-line" + (isDocRecent(f) ? " doc-recent-row" : "")}>
         {f.type==="image" ? <img className="sy-th" src={f.url||f.data} alt=""/> : <span className="sy-th"><FileIcon size={19}/></span>}
         <a href={f.url||f.data} target="_blank" rel="noopener noreferrer" download={f.name}><p>{f.name}</p><small>{kind}{when ? ", " + when : ""}</small></a>
-        {isDocRecent(f) && !isMobile ? <span className="ui-pill is-lime">Novo</span> : null}
+        {isDocRecent(f) && !isMobile ? <span className="ui-pill is-accent">Novo</span> : null}
         {starBtn(f, isPinned)}
         <button type="button" className="ui-x is-del" aria-label={"Apagar " + f.name} title="Apagar" onClick={function(){rmFile(f.id);}}><TrashIcon size={16}/></button>
       </div>
@@ -1281,7 +1281,7 @@ export default function Synapse(props) {
           {connFrom && (function(){
             var f=nodes.find(function(n){return n.id===connFrom;});
             if(!f)return null;
-            return <line x1={f.x} y1={f.y} x2={mousePos.x} y2={mousePos.y} stroke="#D78BF7" strokeWidth="1.5" strokeDasharray="6 4"><animate attributeName="stroke-dashoffset" from="0" to="-20" dur="1s" repeatCount="indefinite"/></line>;
+            return <line x1={f.x} y1={f.y} x2={mousePos.x} y2={mousePos.y} stroke="#ff8c00" strokeWidth="1.5" strokeDasharray="6 4"><animate attributeName="stroke-dashoffset" from="0" to="-20" dur="1s" repeatCount="indefinite"/></line>;
           })()}
           {vis.map(function(n){
             return <NodeCircle key={n.id} node={n} mobile={touchUI} isSel={sel===n.id} isConn={connFrom===n.id} hasHid={withHidden.has(n.id)} editId={editId} onCommit={commitLabel} onPD={onNodePD} onCtx={onNodeCtx} onTap={onNodeTap}/>;
