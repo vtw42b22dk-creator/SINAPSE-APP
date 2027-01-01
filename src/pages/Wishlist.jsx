@@ -8,6 +8,7 @@ import { useCloudSync } from "../lib/useCloudSync";
 import { isCloudPullPaused } from "../lib/cloudSyncGuard";
 import { onSync } from "../lib/syncEvents";
 import { RECOVERY_EVENT, shouldSkipCloudSync } from "../lib/recoveryFlags";
+import { parseAmount } from "../lib/quickCapture";
 import { moduleColor, PALETTE, tint } from "../lib/theme";
 
 var ACCENT = moduleColor("wishlist");
@@ -274,7 +275,8 @@ export default function Wishlist() {
     if (!g) return;
     var item = wishlistStore.newItem(draft.title.trim(), g.id);
     item.url = draft.url.trim();
-    item.price = draft.price ? Number(draft.price) : null;
+    var price = parseAmount(draft.price);
+    item.price = isFinite(price) && price > 0 ? price : null;
     item.notes = draft.notes.trim();
     item.priority = draft.priority;
     item.updated = Date.now();
@@ -416,9 +418,7 @@ export default function Wishlist() {
               onChange={function(e) { setDraft(Object.assign({}, draft, { price: e.target.value })); }}
               placeholder="Preço €"
               aria-label="Preço em euros"
-              type="number"
-              min="0"
-              step="0.01"
+              inputMode="decimal"
             />
             <input
               className="wl-in"

@@ -43,7 +43,8 @@ function normKind(raw) {
 
 export function parseAmount(raw) {
   if (raw == null || String(raw).trim() === "") return NaN;
-  var s = String(raw).trim().replace(/[€eE]/g, "").replace(/\s/g, "").replace(",", ".");
+  var s = String(raw).trim().replace(/[€eE]/g, "").replace(/\s/g, "");
+  if (s.indexOf(",") >= 0) s = s.replace(/\./g, "").replace(",", ".");
   var n = parseFloat(s);
   return isFinite(n) ? n : NaN;
 }

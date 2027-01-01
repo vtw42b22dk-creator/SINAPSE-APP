@@ -3,6 +3,7 @@ import { bySequence, sequenceId } from "../lib/financeSequences";
 import { isCloudPullPaused } from "../lib/cloudSyncGuard";
 import { PencilIcon, TrashIcon } from "./icons";
 import { onSync } from "../lib/syncEvents";
+import { parseAmount } from "../lib/quickCapture";
 
 var SAVE_DEBOUNCE_MS = 1800;
 
@@ -283,10 +284,11 @@ export default function FinanceLedger(props) {
 
   function addRow() {
     if (!isHydrated) return;
-    if (!draft.title.trim() || !draft.amount) return;
+    var amount = parseAmount(draft.amount);
+    if (!draft.title.trim() || !(amount >= 0)) return;
     var cats = (draft.categories || []).slice(0, 2);
     if (!cats.length && categoryNames[0]) cats = [categoryNames[0]];
-    var row = store.newRow(draft.title.trim(), Number(draft.amount), cats, draft.day || todayForStore(store), sequence);
+    var row = store.newRow(draft.title.trim(), amount, cats, draft.day || todayForStore(store), sequence);
     clearTimeout(saveRowsTimer.current);
     skipSaveRef.current = true;
     var next = rowsRef.current.concat([row]);
@@ -417,7 +419,7 @@ export default function FinanceLedger(props) {
             <h2>{label}</h2>
             <input className="fl-in" value={draft.title} onChange={function(e) { setDraft(Object.assign({}, draft, { title: e.target.value })); }} placeholder="Descrição" aria-label="Descrição" onKeyDown={function(e) { if (e.key === "Enter") addRow(); }} />
             <div className="fl-pair">
-              <input className="fl-in" value={draft.amount} onChange={function(e) { setDraft(Object.assign({}, draft, { amount: e.target.value })); }} placeholder="Valor €" aria-label="Valor em euros" type="number" min="0" step="0.01" onKeyDown={function(e) { if (e.key === "Enter") addRow(); }} />
+              <input className="fl-in" value={draft.amount} onChange={function(e) { setDraft(Object.assign({}, draft, { amount: e.target.value })); }} placeholder="Valor €" aria-label="Valor em euros" inputMode="decimal" onKeyDown={function(e) { if (e.key === "Enter") addRow(); }} />
               <input className="fl-in" type="date" aria-label="Dia" value={draft.day} onChange={function(e) { setDraft(Object.assign({}, draft, { day: e.target.value })); }} />
             </div>
             <p className="fl-hint">Categorias, até duas</p>
