@@ -452,7 +452,8 @@ function normStock(raw) {
     apontamentos: normApontamentos(src.apontamentos),
     deleted_ids: deletedIds,
     seeded: !!src.seeded,
-    updated: Number(src.updated) || (src.updated_at ? new Date(src.updated_at).getTime() : Date.now()),
+    // 0 quer dizer "ainda não há nada neste aparelho": tem de perder sempre para a nuvem.
+    updated: src.updated === 0 ? 0 : Number(src.updated) || (src.updated_at ? new Date(src.updated_at).getTime() : Date.now()),
   };
 }
 
